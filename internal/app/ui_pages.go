@@ -6,12 +6,11 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/mobile"
 
 	"netease-music-mygo/internal/netease"
 	"netease-music-mygo/internal/player"
 )
-
-const pagePad = 40
 
 // columns returns how many cards of at least min DIPs fit across the page.
 func (a *app) columns(c *ui.Context, min float32) int {
@@ -465,125 +464,152 @@ func (a *app) trackRows(c *ui.Context, tracks []netease.Track, covers bool, head
 		playing := cur != nil && cur.ID == tr.ID
 		selecting := a.selecting
 		checked := selecting && a.selected[tr.ID] != nil
-		row := ui.ButtonBase(c.Key(tr.ID)).Height(54).PaddingX(12).Gap(14).Radius(10).AlignItems(ui.Center).FocusRing(false).Label(tr.Name)
-		a.songContext(row, tr, pid)
-		hovered := row.Hovered()
-		bg := ui.Transparent
-		switch {
-		case playing:
-			bg = p.accent.Alpha(0.09)
-		case checked:
-			bg = p.accent.Alpha(0.05)
-		case hovered:
-			bg = p.hover
-		}
-		row.Background(row.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond}))
-		if !tr.Playable() {
-			row.Opacity(0.42)
-		}
-		row.Children(func() {
-			ui.Box(c).Width(26).Center().Children(func() {
-				switch {
-				case selecting:
-					a.selectMark(c, tr)
-				case playing:
-					a.nowPlayingBars(c)
-				case hovered && tr.Playable():
-					ui.Icon(c, iconPlay).Size(13, 13).TextColor(p.text)
-				default:
-					ui.Textf(c, "%d", i+1).FontSize(13).FontFeatures("tnum").TextColor(p.faint)
-				}
-			})
-			if covers {
-				a.cover(c, tr.Album.PicURL, 96, 38, 6)
+
+		// buildRow draws the song as a normal, tappable row. On a phone an
+		// online song is also swipable: the row is wrapped in mobile.SwipeRow
+		// so a finger can reveal like and share. A local or cloud file has
+		// neither, and a row in multi-select must not steal the drag, so
+		// those keep the plain row.
+		buildRow := func() {
+			row := ui.ButtonBase(c.Key(tr.ID)).Height(54).PaddingX(12).Gap(14).Radius(10).AlignItems(ui.Center).FocusRing(false).Label(tr.Name)
+			a.songContext(row, tr, pid)
+			hovered := row.Hovered()
+			bg := ui.Transparent
+			switch {
+			case playing:
+				bg = p.accent.Alpha(0.09)
+			case checked:
+				bg = p.accent.Alpha(0.05)
+			case hovered:
+				bg = p.hover
 			}
-			ui.Column(c).Grow(3).Basis(0).MinWidth(0).Gap(3).Children(func() {
-				name := p.text
-				if playing {
-					name = p.accent
-				}
-				spans := []ui.Span{{Text: tr.Name, Weight: 500, Color: name}}
-				if len(tr.Alias) > 0 {
-					spans = append(spans, ui.Span{Text: "（" + tr.Alias[0] + "）", Color: p.faint})
-				}
-				ui.RichText(c, spans...).FontSize(14).SingleLine()
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					if tr.VIP || !tr.Playable() {
-						vipTag(c, p.accent, "VIP")
-					}
-					// Highest quality badge
-					if hq := tr.HighestQuality(); hq != "" {
-						var badgeColor ui.Color
-						switch hq {
-						case "hires":
-							badgeColor = ui.Hex("#f5d58a") // gold for Hi-Res
-						case "lossless":
-							badgeColor = ui.Hex("#8ecfc9") // teal for lossless
-						case "exhigh", "higher":
-							badgeColor = ui.Hex("#ffb86c") // orange for high
-						default:
-							badgeColor = p.muted
-						}
-						ui.Text(c, netease.QualityLabel(hq)).FontSize(9).FontWeight(800).LetterSpacing(0.5).TextColor(badgeColor).
-							Padding(1, 5).Radius(3).Border(1, badgeColor.Alpha(0.5))
-					}
-					a.artistLinks(c, tr, p.muted, p.text).FontSize(12.5).SingleLine().Shrink(1).MinWidth(0)
-					// A file says its format, where a song of KuGou's says
-					// its quality.
-					if f := localFormat(tr); f != "" {
-						ui.Text(c, f).FontSize(9).FontWeight(800).LetterSpacing(0.5).TextColor(p.muted).
-							Padding(1, 5).Radius(3).Border(1, p.muted.Alpha(0.5))
-					}
-					if tr.Reason != "" {
-						ui.Text(c, tr.Reason).FontSize(10.5).FontWeight(600).TextColor(p.accent).Padding(1, 6).Radius(999).Background(p.accent.Alpha(0.1)).SingleLine()
+			row.Background(row.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond}))
+			if !tr.Playable() {
+				row.Opacity(0.42)
+			}
+			row.Children(func() {
+				ui.Box(c).Width(26).Center().Children(func() {
+					switch {
+					case selecting:
+						a.selectMark(c, tr)
+					case playing:
+						a.nowPlayingBars(c)
+					case hovered && tr.Playable():
+						ui.Icon(c, iconPlay).Size(13, 13).TextColor(p.text)
+					default:
+						ui.Textf(c, "%d", i+1).FontSize(13).FontFeatures("tnum").TextColor(p.faint)
 					}
 				})
+				if covers {
+					a.cover(c, tr.Album.PicURL, 96, 38, 6)
+				}
+				ui.Column(c).Grow(3).Basis(0).MinWidth(0).Gap(3).Children(func() {
+					name := p.text
+					if playing {
+						name = p.accent
+					}
+					spans := []ui.Span{{Text: tr.Name, Weight: 500, Color: name}}
+					if len(tr.Alias) > 0 {
+						spans = append(spans, ui.Span{Text: "（" + tr.Alias[0] + "）", Color: p.faint})
+					}
+					ui.RichText(c, spans...).FontSize(14).SingleLine()
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+						if tr.VIP || !tr.Playable() {
+							vipTag(c, p.accent, "VIP")
+						}
+						// Highest quality badge
+						if hq := tr.HighestQuality(); hq != "" {
+							var badgeColor ui.Color
+							switch hq {
+							case "hires":
+								badgeColor = ui.Hex("#f5d58a") // gold for Hi-Res
+							case "lossless":
+								badgeColor = ui.Hex("#8ecfc9") // teal for lossless
+							case "exhigh", "higher":
+								badgeColor = ui.Hex("#ffb86c") // orange for high
+							default:
+								badgeColor = p.muted
+							}
+							ui.Text(c, netease.QualityLabel(hq)).FontSize(9).FontWeight(800).LetterSpacing(0.5).TextColor(badgeColor).
+								Padding(1, 5).Radius(3).Border(1, badgeColor.Alpha(0.5))
+						}
+						a.artistLinks(c, tr, p.muted, p.text).FontSize(12.5).SingleLine().Shrink(1).MinWidth(0)
+						// A file says its format, where a song of KuGou's says
+						// its quality.
+						if f := localFormat(tr); f != "" {
+							ui.Text(c, f).FontSize(9).FontWeight(800).LetterSpacing(0.5).TextColor(p.muted).
+								Padding(1, 5).Radius(3).Border(1, p.muted.Alpha(0.5))
+						}
+						if tr.Reason != "" {
+							ui.Text(c, tr.Reason).FontSize(10.5).FontWeight(600).TextColor(p.accent).Padding(1, 6).Radius(999).Background(p.accent.Alpha(0.1)).SingleLine()
+						}
+					})
+				})
+				if wide {
+					album := ui.RichText(c).Grow(2).Basis(0).MinWidth(0).FontSize(12.5).TextColor(p.muted).SingleLine()
+					album.Children(func() {
+						if tr.Album.ID == 0 {
+							ui.Text(c, tr.Album.Name)
+						} else {
+							a.link(c.Key("album"), tr.Album.Name, p.muted, p.text, route{page: pageAlbum, id: tr.Album.ID})
+						}
+					})
+				}
+				// A liked song's heart shows; the others' as the pointer is on them.
+				// A song of the local library has no heart: its file shows. One of
+				// the cloud has none either: KuGou keeps no like of it.
+				ui.Box(c).Size(32, 32).Center().Children(func() {
+					switch {
+					case tr.Local():
+						if hovered {
+							b := iconButton(c.Key("reveal"), iconFolder, 15, p.muted, "在文件夹中显示")
+							if b.Clicked() {
+								revealPath(tr.Path)
+							}
+						}
+					case tr.Cloud:
+						// A cloud file keeps no like of KuGou's, and no folder of
+						// the listener's to reveal.
+					case a.liked[tr.ID] || hovered:
+						a.likeButton(c.Key("like"), tr, 15, p.muted)
+					}
+				})
+				ui.Text(c, clock(tr.Length())).FontSize(12.5).FontFeatures("tnum").TextColor(p.faint).Width(44).TextAlign(ui.End)
 			})
-			if wide {
-				album := ui.RichText(c).Grow(2).Basis(0).MinWidth(0).FontSize(12.5).TextColor(p.muted).SingleLine()
-				album.Children(func() {
-					if tr.Album.ID == 0 {
-						ui.Text(c, tr.Album.Name)
+			if row.Clicked() {
+				if a.selecting {
+					if row.ClickModifiers()&ui.Shift != 0 && a.selectAnchor >= 0 {
+						a.rangeSelect(a.selectAnchor, i)
 					} else {
-						a.link(c.Key("album"), tr.Album.Name, p.muted, p.text, route{page: pageAlbum, id: tr.Album.ID})
+						a.toggleSelect(tr)
 					}
-				})
-			}
-			// A liked song's heart shows; the others' as the pointer is on them.
-			// A song of the local library has no heart: its file shows. One of
-			// the cloud has none either: KuGou keeps no like of it.
-			ui.Box(c).Size(32, 32).Center().Children(func() {
-				switch {
-				case tr.Local():
-					if hovered {
-						b := iconButton(c.Key("reveal"), iconFolder, 15, p.muted, "在文件夹中显示")
-						if b.Clicked() {
-							revealPath(tr.Path)
-						}
-					}
-				case tr.Cloud:
-					// A cloud file keeps no like of KuGou's, and no folder of
-					// the listener's to reveal.
-				case a.liked[tr.ID] || hovered:
-					a.likeButton(c.Key("like"), tr, 15, p.muted)
+					a.selectAnchor = i
+					a.redraw()
+				} else if tr.Playable() {
+					a.pl.PlayQueue(tracks, i)
 				}
-			})
-			ui.Text(c, clock(tr.Length())).FontSize(12.5).FontFeatures("tnum").TextColor(p.faint).Width(44).TextAlign(ui.End)
-		})
-		if row.Clicked() {
-			if a.selecting {
-				if row.ClickModifiers()&ui.Shift != 0 && a.selectAnchor >= 0 {
-					a.rangeSelect(a.selectAnchor, i)
-				} else {
-					a.toggleSelect(tr)
-				}
-				a.selectAnchor = i
-				a.redraw()
-			} else if tr.Playable() {
-				a.pl.PlayQueue(tracks, i)
 			}
 		}
-	}).Grow(1).Padding(top+pageGap, pagePad-12, bottom+32, pagePad-12).ScrollbarInsets(top, 0, bottom, 0)
+
+		swipable := a.phone && !selecting && !tr.Local() && !tr.Cloud && tr.ProgramID == 0
+		if !swipable {
+			buildRow()
+			return
+		}
+		likeLabel := "喜欢"
+		if a.liked[tr.ID] {
+			likeLabel = "取消喜欢"
+		}
+		mobile.SwipeRow(c.Key(swipeRowKey{id: tr.ID}), nil, mobile.SwipeOptions{
+			Trailing: []mobile.SwipeAction{
+				{Label: likeLabel, Destructive: false, OnTap: func() {
+					hapticSelection()
+					a.toggleLike(tr)
+				}},
+				{Label: "分享", OnTap: func() { a.shareTrack(tr) }},
+			},
+		}, buildRow)
+	}).Grow(1).Padding(top+pageGap, pagePadList, bottom+32, pagePadList).ScrollbarInsets(top, 0, bottom, 0)
 }
 
 // nowPlayingBars dance in the row of the track playing.

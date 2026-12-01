@@ -32,7 +32,7 @@ func (a *app) downloadsPage(c *ui.Context) {
 		}
 		// The newest first, as a list of what was asked for last reads.
 		a.downloadRow(c, &entries[n-i])
-	}).Grow(1).Padding(top+pageGap, pagePad-12, bottom+32, pagePad-12).ScrollbarInsets(top, 0, bottom, 0)
+	}).Grow(1).Padding(top+pageGap, pagePadList, bottom+32, pagePadList).ScrollbarInsets(top, 0, bottom, 0)
 }
 
 // downloadsHeader names the page, how many downloads it holds, and what can

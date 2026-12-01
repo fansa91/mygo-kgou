@@ -155,6 +155,11 @@ type app struct {
 	phoneTab int
 	phone    bool
 
+	// curLayout is the content layout for this frame, refreshed from the
+	// viewport at the top of view(). It refines phone: a tablet or a phone
+	// held sideways keeps the phone shell but spread-out content sizes.
+	curLayout layoutMode
+
 	// The list's select mode: which of its songs the listener has marked to
 	// download together, whether the page's list is selecting, the row a
 	// Shift click ranges from, and the list those are drawn from.
@@ -191,6 +196,7 @@ type app struct {
 	npPane      int              // paneLyrics, paneQueue, paneStage, paneComments, paneProgram or paneCaptions
 	npPaneTop   float32          // how far the cover beside the pane starts below its top
 	npSwipe     npSwipe          // the phone's Now Playing dragged down to close
+	npZoom      mobile.ZoomState // the phone's cover, pinched or double-tapped to enlarge
 	lyricScroll ui.ScrollState
 	lyricGlide  lyricGlide
 	lyricAt     int

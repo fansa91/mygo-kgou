@@ -46,6 +46,7 @@ func (a *app) songActions(tr *netease.Track, pid int64) []songAction {
 		{label: "复制歌名", run: func() { copyText(tr.Name) }},
 		{label: "复制歌名和歌手", run: func() { copyText(tr.Name + " - " + tr.ArtistNames()) }},
 		{label: "复制链接", sep: true, run: func() { copyText(tr.URL()) }},
+		{label: "分享…", run: func() { a.shareTrack(tr) }},
 		{label: "下载", sep: true, run: func() { a.downloads().add([]netease.Track{*tr}) }},
 	}
 	if a.selectModePages()[a.route.page] {

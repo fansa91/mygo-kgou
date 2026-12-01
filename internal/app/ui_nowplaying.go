@@ -55,6 +55,16 @@ func (a *app) npState(c *ui.Context) (open, settled bool) {
 			}
 			a.win.SetWindowButtonsTheme(buttons)
 		}
+		// On a phone the status bar sits over Now Playing's dark backdrop,
+		// so its icons turn light, then follow the theme again when the page
+		// below shows. On a desktop these calls are no-ops.
+		if a.phone {
+			style := mygo.BarStyleAuto
+			if open {
+				style = mygo.BarStyleLight
+			}
+			setSystemBars(style, false)
+		}
 	}
 	return open, now.Sub(a.npChangedAt) >= npSettle
 }
@@ -172,11 +182,20 @@ func (a *app) nowPlayingBody(c *ui.Context, tr *netease.Track, art *artwork, acc
 	{
 		// The top strip drags the window; the chevron closes the view,
 		// showing only while the pointer is in the window, as the pane tabs do.
-		ui.Row(c).Height(topBar(c)).Justify(ui.Center).AlignItems(ui.Center).DragWindow().Children(func() {
-			reveal(ui.Box(c.Key("close-reveal")), pointerIn).Children(func() {
-				if iconButton(c.Key("close"), iconDown, 22, white.Alpha(0.7), "关闭").Clicked() {
-					a.nowPlaying = false
-				}
+		// On a phone it also fills the safe area above the content, so the
+		// chevron clears the status bar and any cutout.
+		safeTop := float32(0)
+		if a.phone {
+			top, _, _, _ := safeArea(c)
+			safeTop = top
+		}
+		ui.Row(c).Height(topBar(c) + safeTop).Justify(ui.Center).AlignItems(ui.Center).DragWindow().Children(func() {
+			ui.Box(c).Padding(safeTop, 0, 0, 0).Children(func() {
+				reveal(ui.Box(c.Key("close-reveal")), pointerIn).Children(func() {
+					if iconButton(c.Key("close"), iconDown, 22, white.Alpha(0.7), "关闭").Clicked() {
+						a.nowPlaying = false
+					}
+				})
 			})
 		})
 		if a.npPane == paneStage {
@@ -212,25 +231,18 @@ func (a *app) nowPlayingBody(c *ui.Context, tr *netease.Track, art *artwork, acc
 			return
 		}
 
-		// On a phone the two desktop columns have to share a narrow
-		// screen: keep the cover around half the width with a small gap,
-		// instead of the desktop's 280px column and 72px gutter, which
-		// push the pane off the edge.
+		// The desktop shows two columns: the cover beside the pane, with
+		// a gutter between them. A phone left above, so there is no phone
+		// case to handle here any more — its pages are turned, not placed.
 		gap := float32(72)
 		side := float32(math.Min(float64(w)*0.36, 440))
-		if a.phone {
-			gap = 16
-			side = w * 0.52
-		}
 		// The cover leaves room above it for the tabs, starting as far
 		// under them as the wall's song does.
 		coverSize := min(side, h-436)
-		if !a.phone {
-			// The column is as wide as the cover, for the cover, what plays
-			// and the tabs over it to start at one edge, but wide enough for
-			// the controls. A phone has no room for that floor.
-			side = max(coverSize, 280)
-		}
+		// The column is as wide as the cover, for the cover, what plays
+		// and the tabs over it to start at one edge, but wide enough for
+		// the controls.
+		side = max(coverSize, 280)
 		padX := a.npSideX(w)
 		reveal(a.npTabsRow(c, w), pointerIn).Children(func() { a.paneTabs(c) })
 		ui.Row(c).Grow(1).Padding(0, padX, 44, padX).Gap(gap).AlignItems(ui.Stretch).Children(func() {
@@ -382,9 +394,70 @@ func paneIcon(pane int) *ui.SVG {
 
 // npPhoneCoverPage is the first page: the artwork, what plays, and all the
 // controls, including the two buttons that open the comments and the queue.
-func (a *app) npPhoneCoverPage(c *ui.Context, tr *netease.Track, art *artwork, accent ui.Color, w, h float32) {
+// npCoverControls is the song's name, progress, transport and shortcuts —
+// everything on a phone's cover page but the cover itself. It is shared by
+// the upright (stacked) and landscape (beside the cover) layouts so the two
+// keep the same controls.
+func (a *app) npCoverControls(c *ui.Context, tr *netease.Track, accent ui.Color) {
 	pl := a.pl
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Margin(24, 0, 14, 0).Children(func() {
+		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(4).Children(func() {
+			if r := pl.Radio(); r != "" {
+				a.radioChip(c, r)
+			}
+			ui.Text(c, tr.Name).FontSize(22).FontWeight(700).LetterSpacing(-0.3).SingleLine()
+			a.artistLinks(c, tr, white.Alpha(0.6), white, true).FontSize(15).SingleLine()
+		})
+		if !tr.Local() && !tr.Cloud {
+			a.likeButton(c.Key("like"), tr, 22, white.Alpha(0.7))
+		}
+		a.songMenu(c.Key("more"), tr, 22, white.Alpha(0.7)).Margin(0, -8, 0, 0)
+	})
+	a.scrubber(c.Key("np-scrub"), &a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 16, accent.Mix(white, 0.35))
+	ui.Row(c).Height(16).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, clock(pl.Position())).FontSize(11).FontFeatures("tnum").TextColor(white.Alpha(0.5))
+		ui.Spacer(c)
+		qualityBadge(c, pl.Stream())
+		ui.Spacer(c)
+		status := "-" + clock(pl.Duration()-pl.Position())
+		if pl.Loading() {
+			status = "正在缓冲…"
+		}
+		ui.Text(c, status).FontSize(11).FontFeatures("tnum").TextColor(white.Alpha(0.5))
+	})
+	ui.Box(c).Margin(14, 0, 10, 0).Children(func() {
+		a.transport(c, white, white.Alpha(0.45), accent, 28)
+	})
+	// Under the controls: the shortcuts a listener reaches for. A
+	// file of the listener's own has no comments to read, so it gets
+	// only the queue here (matching the tabs at the top).
+	ui.Row(c).Gap(12).AlignItems(ui.Center).Justify(ui.Center).Margin(8, 0, 0, 0).Children(func() {
+		if !tr.Local() && !tr.Cloud {
+			a.npPaneShortcut(c, "np-comments", iconComment, "评论", paneComments)
+		}
+		a.npPaneShortcut(c, "np-queue", iconQueue, "歌曲列表", paneQueue)
+	})
+}
+
+func (a *app) npPhoneCoverPage(c *ui.Context, tr *netease.Track, art *artwork, accent ui.Color, w, h float32) {
 	padX := a.npSideX(w)
+
+	// A phone held sideways is short but wide: stacking the cover above the
+	// controls would run them off the bottom. Put the cover beside them
+	// instead, the way the desktop does, so the page fits the short height.
+	if a.inLayout(layoutTablet) {
+		cover := min(h*0.66, w*0.36)
+		ui.Row(c).Grow(1).Basis(0).Padding(0, padX, 16, padX).Gap(20).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).Width(cover).Shrink(0).Children(func() {
+				a.npCover(c, tr, art, cover, false)
+			})
+			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Children(func() {
+				a.npCoverControls(c, tr, accent)
+			})
+		})
+		return
+	}
+
 	// The row of icons takes a strip above the page, so the cover leaves it
 	// a little more room than the view's own.
 	cover := min(w-2*padX, h*0.42)
@@ -393,45 +466,12 @@ func (a *app) npPhoneCoverPage(c *ui.Context, tr *netease.Track, art *artwork, a
 		ui.Row(c).Justify(ui.Center).Children(func() {
 			// Dragging the cover would fight the page swipe, so the phone's
 			// cover is not draggable: tracks change with the transport below.
-			a.npCover(c, tr, art, cover, false)
-		})
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Margin(24, 0, 14, 0).Children(func() {
-			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(4).Children(func() {
-				if r := pl.Radio(); r != "" {
-					a.radioChip(c, r)
-				}
-				ui.Text(c, tr.Name).FontSize(22).FontWeight(700).LetterSpacing(-0.3).SingleLine()
-				a.artistLinks(c, tr, white.Alpha(0.6), white, true).FontSize(15).SingleLine()
+			// A finger can still pinch or double-tap it to look closer.
+			mobile.Zoomable(c.Key("np-zoom"), &a.npZoom, mobile.ZoomOptions{Max: 3}, func() {
+				a.npCover(c, tr, art, cover, false)
 			})
-			if !tr.Local() && !tr.Cloud {
-				a.likeButton(c.Key("like"), tr, 22, white.Alpha(0.7))
-			}
-			a.songMenu(c.Key("more"), tr, 22, white.Alpha(0.7)).Margin(0, -8, 0, 0)
 		})
-		a.scrubber(c.Key("np-scrub"), &a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 16, accent.Mix(white, 0.35))
-		ui.Row(c).Height(16).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, clock(pl.Position())).FontSize(11).FontFeatures("tnum").TextColor(white.Alpha(0.5))
-			ui.Spacer(c)
-			qualityBadge(c, pl.Stream())
-			ui.Spacer(c)
-			status := "-" + clock(pl.Duration()-pl.Position())
-			if pl.Loading() {
-				status = "正在缓冲…"
-			}
-			ui.Text(c, status).FontSize(11).FontFeatures("tnum").TextColor(white.Alpha(0.5))
-		})
-		ui.Box(c).Margin(14, 0, 10, 0).Children(func() {
-			a.transport(c, white, white.Alpha(0.45), accent, 28)
-		})
-		// Under the controls: the shortcuts a listener reaches for. A
-		// file of the listener's own has no comments to read, so it gets
-		// only the queue here (matching the tabs at the top).
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Justify(ui.Center).Margin(8, 0, 0, 0).Children(func() {
-			if !tr.Local() && !tr.Cloud {
-				a.npPaneShortcut(c, "np-comments", iconComment, "评论", paneComments)
-			}
-			a.npPaneShortcut(c, "np-queue", iconQueue, "歌曲列表", paneQueue)
-		})
+		a.npCoverControls(c, tr, accent)
 	})
 }
 

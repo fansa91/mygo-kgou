@@ -115,7 +115,9 @@ func (a *app) downloadDir() string {
 	return home
 }
 
-// add puts tracks on the queue, and starts them.
+// add puts tracks on the queue, and starts them. On a phone over a metered
+// (cellular) link a lossless download can be large, so ask before spending
+// the listener's data. Desktop downloads and standard quality go ahead.
 func (d *downloader) add(tracks []netease.Track) {
 	if len(tracks) == 0 {
 		return
@@ -124,6 +126,36 @@ func (d *downloader) add(tracks []netease.Track) {
 	if opts.level == "" {
 		opts.level = defaultDownloadQuality
 	}
+	if d.a.phone && netease.Lossless(opts.level) && networkMetered() {
+		d.a.confirmMeteredDownload(len(tracks), func() { d.enqueue(tracks, opts) })
+		return
+	}
+	d.enqueue(tracks, opts)
+}
+
+// confirmMeteredDownload asks before a large download on a phone's cellular
+// link. The dialog waits off the main thread, as the cloud's delete does,
+// and the answer comes back to the main thread to start the download.
+func (a *app) confirmMeteredDownload(n int, proceed func()) {
+	msg := "当前正在使用移动数据，下载无损音乐会消耗较多流量。"
+	if n > 1 {
+		msg = fmt.Sprintf("当前正在使用移动数据，下载 %d 首无损音乐会消耗较多流量。", n)
+	}
+	go func() {
+		res, err := mygo.Dialog.Message(mygo.MessageOptions{
+			Type:    mygo.MessageWarning,
+			Title:   "使用移动数据",
+			Message: msg,
+			Buttons: []string{"取消", "继续下载"},
+		})
+		if err == nil && res.Button == 1 {
+			a.post(proceed)
+		}
+	}()
+}
+
+// enqueue puts tracks on the download queue and starts them.
+func (d *downloader) enqueue(tracks []netease.Track, opts downloadOptions) {
 	d.mu.Lock()
 	for i := range tracks {
 		d.seq++

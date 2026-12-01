@@ -54,6 +54,7 @@ func (a *app) scrubber(c *ui.Context, st *scrubState, track, fill ui.Color, heig
 		// Let go: there, but not right at the end, which would end the
 		// song as it begins to play.
 		st.active = false
+		hapticSelection()
 		pl.Seek(secs(min(st.v, max(0, dur-1))))
 	case s.Changed():
 		pl.Seek(secs(min(st.v, max(0, dur-1))))
@@ -321,12 +322,15 @@ func (a *app) transport(c *ui.Context, color, dim, on ui.Color, size float32) {
 			pl.ToggleShuffle()
 		}
 		if iconButton(c.Key("prev"), iconPrev, size*0.85, color, "上一首").Clicked() {
+			hapticImpact()
 			pl.Prev()
 		}
 		if playButton(c.Key("play"), pl.Playing(), size*1.25, color).Clicked() {
+			hapticImpact()
 			pl.TogglePlay()
 		}
 		if iconButton(c.Key("next"), iconNext, size*0.85, color, "下一首").Clicked() {
+			hapticImpact()
 			pl.Next()
 		}
 		repeat, ricon := dim, iconRepeat

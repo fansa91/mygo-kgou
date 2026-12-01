@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/mobile"
 	"github.com/egoist/mygo/ui/shader"
 
 	"netease-music-mygo/internal/netease"
@@ -112,6 +113,8 @@ func (a *app) npCover(c *ui.Context, tr *netease.Track, art *artwork, size float
 			enter = &ui.Motion{X: dir * size * 0.5, Scale: 0.92}
 		}
 		cs.track, cs.at, cs.exit = tr.ID, at, &ui.Motion{Scale: 0.92}
+		// A zoom from the previous song should not carry over to this one.
+		a.npZoom = mobile.ZoomState{}
 	}
 	exit := cs.exit
 	if cs.flung != 0 {

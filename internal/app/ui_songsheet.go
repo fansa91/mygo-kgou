@@ -62,6 +62,7 @@ func (a *app) songContext(row ui.Element, tr *netease.Track, pid int64) {
 	}
 	s := &a.songSheet
 	s.track, s.pid, s.open = *tr, pid, true
+	hapticImpact()
 }
 
 // songMenu is the three dots of a song, on a phone opening the same sheet

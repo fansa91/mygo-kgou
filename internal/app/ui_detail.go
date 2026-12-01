@@ -11,28 +11,42 @@ import (
 
 // detailCoverSize is how wide the cover of such a page is. A phone keeps
 // the name room beside it: the desktop's 212px leaves too little of a
-// narrow screen, and folds the name into a strip.
+// narrow screen, and folds the name into a strip. A tablet or a phone in
+// landscape has the width for a middle size, so its cover is not left at
+// the upright phone's 120px.
 func (a *app) detailCoverSize() float32 {
-	if a.phone {
+	switch a.layout() {
+	case layoutTablet:
+		return 168
+	case layoutPhone:
 		return 120
+	default:
+		return 212
 	}
-	return 212
 }
 
 // detailGap is the space between that cover and the text beside it.
 func (a *app) detailGap() float32 {
-	if a.phone {
+	switch a.layout() {
+	case layoutTablet:
+		return 22
+	case layoutPhone:
 		return 16
+	default:
+		return 28
 	}
-	return 28
 }
 
 // detailNameSize is the size of the name on such a page.
 func (a *app) detailNameSize() float32 {
-	if a.phone {
+	switch a.layout() {
+	case layoutTablet:
+		return 25
+	case layoutPhone:
 		return 21
+	default:
+		return 30
 	}
-	return 30
 }
 
 // phoneDetailHead is the head of a playlist's, an album's or an artist's

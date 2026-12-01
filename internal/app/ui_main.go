@@ -13,6 +13,9 @@ import (
 const sidebarWidth = 232
 
 func (a *app) view(c *ui.Context) {
+	// Decide the content layout once, before any page builds, so rotating
+	// a phone or resizing a window reshapes every page on the same frame.
+	a.layoutFromContext(c)
 	t := *c.Theme()
 	a.pal = paletteFor(&t)
 	p := a.pal
