@@ -57,13 +57,19 @@ func (a *app) npState(c *ui.Context) (open, settled bool) {
 		}
 		// On a phone the status bar sits over Now Playing's dark backdrop,
 		// so its icons turn light, then follow the theme again when the page
-		// below shows. On a desktop these calls are no-ops.
+		// below shows — including when that page is light and light icons
+		// would vanish into it. On a desktop these calls are no-ops.
 		if a.phone {
 			style := mygo.BarStyleAuto
 			if open {
 				style = mygo.BarStyleLight
 			}
-			setSystemBars(style, false)
+			// Asked once per change: the system bar is another process's
+			// view, and setting it every frame of the animation is waste.
+			if style != a.barStyle {
+				a.barStyle = style
+				setSystemBars(style, false)
+			}
 		}
 	}
 	return open, now.Sub(a.npChangedAt) >= npSettle
@@ -75,24 +81,33 @@ func (a *app) npState(c *ui.Context) (open, settled bool) {
 // would, under the rest of the window: that would show it going over the
 // sidebar's material while the page above it hid it at once. Its pose
 // moves it in frames that only paint, building nothing.
+//
+// It is built in the window's Overlay, not in its root: the root keeps its
+// content inside the phone's bars and cutout, which left Now Playing
+// starting below the status bar and stopping above the home indicator,
+// with the window's own colour showing above and below as two stripes. In
+// the Overlay it fills the screen — what a player looks like — while the
+// chevron and the transport keep clear of the bars by reading SafeArea.
 func (a *app) nowPlayingLayer(c *ui.Context, open, settled bool) {
-	layer := ui.Box(c.Key("now-playing-layer")).Absolute().Top(0).Left(0).Right(0).Bottom(0)
-	pose := ui.Pose{Y: 60, Fade: 1}
-	if open {
-		pose = ui.Pose{}
-	}
-	layer.AnimatePose(pose, npSpring)
-	if !open && settled || a.pl.Current() == nil {
-		// Closed: nothing to paint or click.
-		layer.Invisible()
-		a.queueAt, a.wallState.track = -1, 0
-		return
-	}
-	if !open {
-		// On its way out, the window under it takes the clicks.
-		layer.PassThrough()
-	}
-	layer.Children(func() { a.nowPlayingView(c) })
+	ui.Overlay(c, func() {
+		layer := ui.Box(c.Key("now-playing-layer")).Absolute().Top(0).Left(0).Right(0).Bottom(0)
+		pose := ui.Pose{Y: 60, Fade: 1}
+		if open {
+			pose = ui.Pose{}
+		}
+		layer.AnimatePose(pose, npSpring)
+		if !open && settled || a.pl.Current() == nil {
+			// Closed: nothing to paint or click.
+			layer.Invisible()
+			a.queueAt, a.wallState.track = -1, 0
+			return
+		}
+		if !open {
+			// On its way out, the window under it takes the clicks.
+			layer.PassThrough()
+		}
+		layer.Children(func() { a.nowPlayingView(c) })
+	})
 }
 
 // nowPlayingView fills the window with what plays: its cover over a slow
@@ -238,7 +253,7 @@ func (a *app) nowPlayingBody(c *ui.Context, tr *netease.Track, art *artwork, acc
 			// over it, the style button in its corner.
 			if a.phone {
 				a.npPhoneTabs(c)
-				ui.Box(c).Absolute().Top(topBar(c)).Right(6).Height(npTabsHeight + 20).
+				ui.Box(c).Absolute().Top(topBar(c) + safeTop).Right(6).Height(npTabsHeight + 20).
 					Row().AlignItems(ui.Center).Children(func() {
 					a.stageStyleButton(c)
 				})
@@ -489,13 +504,16 @@ func (a *app) npCoverControls(c *ui.Context, tr *netease.Track, accent ui.Color)
 
 func (a *app) npPhoneCoverPage(c *ui.Context, tr *netease.Track, art *artwork, accent ui.Color, w, h float32) {
 	padX := a.npSideX(w)
+	// Full screen: the backdrop runs under the home indicator, and the
+	// transport keeps clear of it, as the top clears the status bar.
+	_, _, safeBottom, _ := safeArea(c)
 
 	// A phone held sideways is short but wide: stacking the cover above the
 	// controls would run them off the bottom. Put the cover beside them
 	// instead, the way the desktop does, so the page fits the short height.
 	if a.inLayout(layoutTablet) {
 		cover := min(h*0.66, w*0.36)
-		ui.Row(c).Grow(1).Basis(0).Padding(0, padX, 16, padX).Gap(20).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Grow(1).Basis(0).Padding(0, padX, 16+safeBottom, padX).Gap(20).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Width(cover).Shrink(0).Children(func() {
 				a.npCover(c, tr, art, cover, false)
 			})
@@ -510,7 +528,7 @@ func (a *app) npPhoneCoverPage(c *ui.Context, tr *netease.Track, art *artwork, a
 	// a little more room than the view's own.
 	cover := min(w-2*padX, h*0.42)
 	cover = max(cover, 180)
-	ui.Column(c).Grow(1).Basis(0).Padding(0, padX, 24, padX).Justify(ui.Center).Gap(0).Children(func() {
+	ui.Column(c).Grow(1).Basis(0).Padding(0, padX, 24+safeBottom, padX).Justify(ui.Center).Gap(0).Children(func() {
 		ui.Row(c).Justify(ui.Center).Children(func() {
 			// Dragging the cover would fight the page swipe, so the phone's
 			// cover is not draggable: tracks change with the transport below.
@@ -728,7 +746,14 @@ func qualityBadge(c *ui.Context, st *netease.Stream) {
 // it is, and the controls.
 func (a *app) stageBar(c *ui.Context, tr *netease.Track, art *artwork, accent ui.Color) {
 	pl := a.pl
-	ui.Column(c).Padding(0, 48, 28, 48).Gap(10).Children(func() {
+	padBottom := float32(28)
+	if a.phone {
+		// The stage fills the screen; its transport keeps clear of the
+		// home indicator, as the rest of the view does.
+		_, _, safeBottom, _ := safeArea(c)
+		padBottom += safeBottom
+	}
+	ui.Column(c).Padding(0, 48, padBottom, 48).Gap(10).Children(func() {
 		a.scrubber(c.Key("stage-scrub"), &a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 14, accent.Mix(white, 0.35))
 		ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
 			ui.Row(c).Grow(1).Basis(0).MinWidth(0).Gap(12).AlignItems(ui.Center).Children(func() {

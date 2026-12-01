@@ -672,7 +672,7 @@ func (a *app) trackRows(c *ui.Context, tracks []netease.Track, covers bool, head
 	if a.route.page == pageDaily && songList.PullToRefresh(&a.refresh) {
 		a.refreshPage()
 	}
-	songList.Grow(1).Padding(top+pageGap, pagePadList, bottom+32, pagePadList).ScrollbarInsets(top, 0, bottom, 0)
+	songList.Grow(1).Padding(top+pageGap, a.listPad(), bottom+32, a.listPad()).ScrollbarInsets(top, 0, bottom, 0)
 }
 
 // nowPlayingBars dance in the row of the track playing.

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"image"
 	"testing"
 	"time"
 
@@ -181,5 +182,26 @@ func TestPhoneLocalGroupFits(t *testing.T) {
 	}
 	if err := tt.Click("返回"); err != nil {
 		t.Fatalf("the group's head has no way back: %v", err)
+	}
+}
+
+// Now Playing fills a phone's screen. Built in the window's root it was kept
+// between the bars, and the window's own colour showed above and below it as
+// two stripes; in the Overlay it reaches every edge, dark under the status
+// bar's light icons.
+func TestPhoneNowPlayingFillsPastTheBars(t *testing.T) {
+	a := phonePlayingApp(t)
+	a.nowPlaying = true
+	tt := ui.NewTester(a.view, 390, 844)
+	tt.SetInsets(44, 0, 34, 0)
+	tt.Frame()
+	advanceFrames(tt, 700*time.Millisecond)
+
+	img := tt.Image()
+	for _, p := range []image.Point{{4, 2}, {4, 440}, {4, 841}} {
+		r, g, b, _ := img.At(p.X, p.Y).RGBA()
+		if lum := (r + g + b) / 3 / 257; lum > 200 {
+			t.Errorf("the window shows through at %v: #%02x%02x%02x", p, r/257, g/257, b/257)
+		}
 	}
 }

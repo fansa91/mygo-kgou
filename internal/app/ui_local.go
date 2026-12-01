@@ -993,7 +993,7 @@ func (a *app) localGroupsPage(c *ui.Context, kind int) {
 				}
 			}
 		})
-	}).Grow(1).Padding(top+pageGap, pagePadList, bottom+32, pagePadList).ScrollbarInsets(top, 0, bottom, 0)
+	}).Grow(1).Padding(top+pageGap, a.listPad(), bottom+32, a.listPad()).ScrollbarInsets(top, 0, bottom, 0)
 }
 
 // localArtistCard is an artist's picture of one of their songs, round, over

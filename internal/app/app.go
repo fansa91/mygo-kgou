@@ -246,6 +246,7 @@ type app struct {
 	npPaneTop      float32          // how far the cover beside the pane starts below its top
 	npSwipe        npSwipe          // the phone's Now Playing dragged down to close
 	npZoom         mobile.ZoomState // the phone's cover, pinched or double-tapped to enlarge
+	barStyle       mygo.BarStyle    // the phone's bars as last asked for, to ask once, not every frame
 	lyricScroll    ui.ScrollState
 	lyricGlide     lyricGlide
 	lyricAt        int

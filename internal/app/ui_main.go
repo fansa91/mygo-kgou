@@ -80,8 +80,10 @@ func (a *app) view(c *ui.Context) {
 				})
 			})
 		}
-		a.nowPlayingLayer(c, npOpen, npSettled)
 	})
+	// In the window's Overlay, so a phone's Now Playing fills the screen
+	// past the bars rather than between them (see nowPlayingLayer).
+	a.nowPlayingLayer(c, npOpen, npSettled)
 	a.loginDialog(c)
 	a.playlistNameDialog(c)
 	a.deletePlaylistDialog(c)

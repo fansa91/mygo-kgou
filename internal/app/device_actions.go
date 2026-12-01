@@ -55,10 +55,12 @@ var safeArea = func(c *ui.Context) (top, right, bottom, left float32) {
 
 // setSystemBars styles the phone's status and navigation bars. Tests replace
 // it; on a desktop MyGo turns the call into a no-op.
+//
+// The style is always sent, Auto included: leaving it out left the bars light
+// after Now Playing closed, and light icons over a light page are invisible,
+// which is a status bar the listener cannot see.
 var setSystemBars = func(style mygo.BarStyle, hidden bool) {
-	if style != mygo.BarStyleAuto {
-		mygo.SystemBars.SetStyle(style)
-	}
+	mygo.SystemBars.SetStyle(style)
 	mygo.SystemBars.SetHidden(hidden)
 }
 

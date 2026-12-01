@@ -18,7 +18,22 @@ const (
 	// written inline as pagePad - 12 in five files; the value, 28, is what
 	// those pages actually laid out with.
 	pagePadList float32 = pagePad - 12
+
+	// pagePadListPhone is pagePadList on a narrow phone. A row has 12 of
+	// its own on each side; 28 outside that left a phone's songs floating
+	// with 40 to the screen edge, a column visibly narrower than the pages
+	// of cards around them. 10 puts the words at 22, close to a system
+	// list's 16, and gives the name and the artist the width back.
+	pagePadListPhone float32 = 10
 )
+
+// listPad is the inset on each side of a list of rows, this frame.
+func (a *app) listPad() float32 {
+	if a.inLayout(layoutPhone) {
+		return pagePadListPhone
+	}
+	return pagePadList
+}
 
 // layoutMode is how much room the content of a page has. It is decided by
 // the viewport each frame, not fixed to the OS: a phone turned sideways or

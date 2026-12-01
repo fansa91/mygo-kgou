@@ -154,7 +154,7 @@ func (a *app) trackSkeleton(c *ui.Context, s shimmer, covers bool, header func(c
 	wide := inner > 820
 	top, bottom := a.insets(c)
 	a.underTop, a.underBottom = false, true
-	ui.Column(c.Key("skeleton")).Grow(1).Padding(top+pageGap, pagePadList, bottom+32, pagePadList).Children(func() {
+	ui.Column(c.Key("skeleton")).Grow(1).Padding(top+pageGap, a.listPad(), bottom+32, a.listPad()).Children(func() {
 		a.startMark(c)
 		header(c)
 		for i := range max(8, int(h/54)) {
