@@ -1,6 +1,8 @@
 package app
 
 import (
+	"strings"
+
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/mobile"
 
@@ -25,14 +27,30 @@ func (a *app) songSheetView(c *ui.Context) {
 				continue
 			}
 			if act.sub != nil {
+				// A submenu, which a sheet draws as the sheet after it.
+				sub := act.sub
 				toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: func() {
-					s.open, s.askPlaylist = false, true
+					s.open = false
+					if act.pickPlaylist {
+						s.askPlaylist = true
+						return
+					}
+					s.subTitle, s.subOpen = strings.TrimSuffix(act.label, "…"), true
+					s.subActs = sub
 				}})
 				continue
 			}
 			toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: act.run})
 		}
 		a.sheetActions(c, &s.open, s.track.Name, a.nowPlaying, toSheet)
+	}
+	if s.subOpen {
+		toSheet := make([]mobile.Action, 0, len(s.subActs))
+		for i := range s.subActs {
+			act := s.subActs[i]
+			toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: act.run})
+		}
+		a.sheetActions(c, &s.subOpen, s.subTitle, a.nowPlaying, toSheet)
 	}
 	if s.askPlaylist {
 		tr := s.track

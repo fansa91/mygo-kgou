@@ -324,6 +324,20 @@ func (a *app) scrollPage(c *ui.Context, content func()) {
 	})
 }
 
+// scrollPageFlush is scrollPage without the insets at its sides, for a page
+// that holds something at its top as it scrolls: an element keeps to the
+// scroll's edge, which is its padding box, so a heading that stays put has
+// to span the page's full width to cover what passes under it. Its blocks
+// carry the insets themselves.
+func (a *app) scrollPageFlush(c *ui.Context, content func()) {
+	top, bottom := a.insets(c)
+	ui.Scroll(c.Key(a.route)).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, 0, bottom+32, 0).ScrollbarInsets(top, 0, bottom, 0).Children(func() {
+		a.startMark(c)
+		defer a.endMark(c)
+		content()
+	})
+}
+
 // empty says a list has nothing in it.
 func (a *app) empty(c *ui.Context, msg string) {
 	ui.Text(c, msg).FontSize(13).TextColor(a.pal.muted).Padding(40, 0).AlignSelf(ui.Center)

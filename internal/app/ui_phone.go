@@ -192,11 +192,14 @@ func phoneUsesPageScroll(p pageKind) bool {
 // npPageTurn is how long a page takes to slide away and the next to arrive,
 // and npTabFade the crossfade a tab switch makes in its place: the page
 // arriving goes over the one leaving, which fades out a little slower, so
-// that the two are never both half seen.
+// that the two are never both half seen. A turn is short because both pages
+// are drawn while it lasts: on a phone that is twice the work of one frame,
+// and a long turn shows the reader every frame the phone could not keep up
+// with.
 const (
-	npPageTurn   = 240 * time.Millisecond
+	npPageTurn   = 200 * time.Millisecond
 	npTabFadeIn  = 140 * time.Millisecond
-	npTabFadeOut = 220 * time.Millisecond
+	npTabFadeOut = 200 * time.Millisecond
 )
 
 // npPageShift is how far a page comes from, and goes to, as the pages turn:
@@ -273,11 +276,24 @@ func (a *app) phoneTop(c *ui.Context) {
 				Radius(20).FocusRing(false).Label("返回")
 			b.Children(func() { ui.Icon(c, iconBack).Size(20, 20) })
 			if b.Clicked() {
+				// Searching is not a step away from another page: a search
+				// the field made replaces the discover page rather than
+				// opening one, so back returns to it with the field empty.
+				if a.route.page == pageSearch {
+					a.navDir = -1
+					a.show(route{page: pageSearch})
+					return
+				}
 				a.back()
 			}
 		},
 		Trailing: func() {
-			if a.route.page == pageSearch {
+			// The four tabs search from the 发现 tab of the bar below, so
+			// their own pages need no search button beside the title, and
+			// a page of results is a search already. A page opened from
+			// one of them keeps it, a step back to searching for what it
+			// shows.
+			if a.route.page == pageSearch || a.isPhoneTabRoot(a.route) {
 				return
 			}
 			b := ui.ButtonBase(c.Key("phone-search")).Size(40, 40).Center().

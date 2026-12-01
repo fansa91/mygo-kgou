@@ -271,64 +271,74 @@ func (a *app) minePage(c *ui.Context) {
 	id := a.profile.UserID
 	d := a.users[id]
 	size := a.profilePhotoSize()
-	a.scrollPage(c, func() {
+	pad := a.listPad()
+	// The page scrolls without insets at its sides, so that the heading of
+	// 歌单 can hold the page's full width while it stays at the top: what
+	// scrolls under it would show at its sides otherwise. Each block
+	// carries the insets itself.
+	a.scrollPageFlush(c, func() {
 		// Profile card: avatar, name and the account's standing.
-		ui.Row(c).Gap(a.profileGap()).AlignItems(ui.Center).Margin(0, 0, 8, 0).Children(func() {
-			ui.Box(c).Size(size, size).Radius(size/2).Shadow(0, 18, 40, -10, p.cardShade).Children(func() {
-				a.coverFill(c, a.profile.AvatarURL, 600, size/2)
-			})
-			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
-				ui.Text(c, a.profile.Nickname).FontSize(24).FontWeight(800).LetterSpacing(-0.5).MaxLines(2).LineHeight(1.2)
-				if d != nil && d.user != nil {
-					ui.Text(c, fmt.Sprintf("%s 关注 · %s 粉丝", count(d.user.Follows), count(d.user.Followeds))).FontSize(13).TextColor(p.muted)
-				} else if a.profile.Label != "" {
-					ui.Text(c, a.profile.Label).FontSize(12.5).TextColor(p.accent)
-				}
-				if a.profile.VIP || a.profile.Lite {
-					a.memberRow(c)
-				}
+		ui.Column(c).Padding(0, pad).Children(func() {
+			ui.Row(c).Gap(a.profileGap()).AlignItems(ui.Center).Margin(0, 0, 8, 0).Children(func() {
+				ui.Box(c).Size(size, size).Radius(size/2).Shadow(0, 18, 40, -10, p.cardShade).Children(func() {
+					a.coverFill(c, a.profile.AvatarURL, 600, size/2)
+				})
+				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
+					ui.Text(c, a.profile.Nickname).FontSize(24).FontWeight(800).LetterSpacing(-0.5).MaxLines(2).LineHeight(1.2)
+					if d != nil && d.user != nil {
+						ui.Text(c, fmt.Sprintf("%s 关注 · %s 粉丝", count(d.user.Follows), count(d.user.Followeds))).FontSize(13).TextColor(p.muted)
+					} else if a.profile.Label != "" {
+						ui.Text(c, a.profile.Label).FontSize(12.5).TextColor(p.accent)
+					}
+					if a.profile.VIP || a.profile.Lite {
+						a.memberRow(c)
+					}
+				})
 			})
 		})
 
 		// Entries to the library and to settings, as a grid of tiles.
-		entry := func(key string, icon *ui.SVG, label string, act func()) {
-			tile := ui.ButtonBase(c.Key(key)).Column().Gap(10).AlignItems(ui.Center).Justify(ui.Center).
-				Padding(16, 4).Radius(14).Background(p.hover).FocusRing(false).Label(label)
-			if tile.Hovered() {
-				tile.Background(p.press)
+		ui.Column(c).Padding(0, pad).Children(func() {
+			entry := func(key string, icon *ui.SVG, label string, act func()) {
+				tile := ui.ButtonBase(c.Key(key)).Column().Gap(10).AlignItems(ui.Center).Justify(ui.Center).
+					Padding(16, 4).Radius(14).Background(p.hover).FocusRing(false).Label(label)
+				if tile.Hovered() {
+					tile.Background(p.press)
+				}
+				tile.Children(func() {
+					ui.Icon(c, icon).Size(24, 24).TextColor(p.accent)
+					ui.Text(c, label).FontSize(12.5).FontWeight(600).SingleLine()
+				})
+				if tile.Clicked() {
+					act()
+				}
 			}
-			tile.Children(func() {
-				ui.Icon(c, icon).Size(24, 24).TextColor(p.accent)
-				ui.Text(c, label).FontSize(12.5).FontWeight(600).SingleLine()
+			a.section(c, "我的音乐")
+			ui.Grid(c).Columns(4).Gap(10).Children(func() {
+				entry("mine-daily", iconDaily, "每日推荐", func() { a.open(route{page: pageDaily}) })
+				entry("mine-charts", iconCharts, "排行榜", func() { a.open(route{page: pageCharts}) })
+				entry("mine-liked", iconHeart, "我喜欢的", func() { a.openLiked() })
+				entry("mine-download", iconDownload, "下载", func() { a.open(route{page: pageDownloads}) })
+				entry("mine-recent", iconClock, "最近播放", func() { a.open(route{page: pagePlaylist, id: recentID}) })
+				entry("mine-local", iconFolder, "本地音乐", func() { a.open(route{page: pageLocal}) })
+				entry("mine-cloud", iconCloud, "音乐云盘", func() { a.open(route{page: pageCloud}) })
+				entry("mine-podcast", iconPodcast, "听书", func() { a.open(route{page: pagePodcasts}) })
+				entry("mine-home", iconUser, "我的主页", func() { a.open(route{page: pageUser, id: id}) })
+				entry("mine-fm", iconRadio, "私人 FM", func() { a.open(route{page: pageFM}) })
+				entry("mine-settings", iconSettings, "设置", func() { a.open(route{page: pageSettings}) })
 			})
-			if tile.Clicked() {
-				act()
-			}
-		}
-		a.section(c, "我的音乐")
-		ui.Grid(c).Columns(4).Gap(10).Children(func() {
-			entry("mine-daily", iconDaily, "每日推荐", func() { a.open(route{page: pageDaily}) })
-			entry("mine-charts", iconCharts, "排行榜", func() { a.open(route{page: pageCharts}) })
-			entry("mine-liked", iconHeart, "我喜欢的", func() { a.openLiked() })
-			entry("mine-download", iconDownload, "下载", func() { a.open(route{page: pageDownloads}) })
-			entry("mine-recent", iconClock, "最近播放", func() { a.open(route{page: pagePlaylist, id: recentID}) })
-			entry("mine-local", iconFolder, "本地音乐", func() { a.open(route{page: pageLocal}) })
-			entry("mine-cloud", iconCloud, "音乐云盘", func() { a.open(route{page: pageCloud}) })
-			entry("mine-podcast", iconPodcast, "听书", func() { a.open(route{page: pagePodcasts}) })
-			entry("mine-home", iconUser, "我的主页", func() { a.open(route{page: pageUser, id: id}) })
-			entry("mine-fm", iconRadio, "私人 FM", func() { a.open(route{page: pageFM}) })
-			entry("mine-settings", iconSettings, "设置", func() { a.open(route{page: pageSettings}) })
 		})
 
 		// 歌单: what they made and what they saved, behind one control, with
-		// the way to make one beside it, as the sidebar has.
-		ui.Row(c).AlignItems(ui.Center).Margin(34, 0, 14, 0).Children(func() {
-			ui.Text(c, "歌单").FontSize(19).FontWeight(700).LetterSpacing(-0.3).Grow(1)
-			if pillButtonSized(c.Key("mine-new"), iconPlus, "新建", p.hover.Over(p.bg), p.text, true).Clicked() {
-				a.newPlaylist(nil)
-			}
-		})
-		a.minePlaylists(c)
+		// the way to make one beside it, as the sidebar has. A phone holds
+		// them at the top of the page while the covers scroll under them:
+		// switching between the two lists, or making one, then never means
+		// scrolling back up for the control.
+		ui.Box(c).Height(34)
+		head := ui.Column(c).FillWidth().Background(p.bg).Padding(0, pad, 14, pad)
+		head.Sticky().Top(0)
+		head.Children(func() { a.minePlaylistHead(c) })
+		ui.Column(c).Padding(0, pad).Children(func() { a.minePlaylistGrid(c) })
 	})
 }
 
@@ -339,11 +349,30 @@ const (
 	mineTabSaved
 )
 
-// minePlaylists is 我的 playlists: the ones made and the ones saved, one
-// list at a time behind mygo's segmented control, as the system's own
-// libraries are. Stacked, the second grid began a screen and a half down
-// and the page read as one long list of the same covers.
-func (a *app) minePlaylists(c *ui.Context) {
+// minePlaylistHead is 我的 歌单's heading, the control choosing between the
+// playlists made and the ones saved, and the way to make one: it holds at
+// the top of the page as the covers below scroll under it.
+func (a *app) minePlaylistHead(c *ui.Context) {
+	p := a.pal
+	ui.Row(c).AlignItems(ui.Center).Margin(0, 0, 14, 0).Children(func() {
+		ui.Text(c, "歌单").FontSize(19).FontWeight(700).LetterSpacing(-0.3).Grow(1)
+		if pillButtonSized(c.Key("mine-new"), iconPlus, "新建", p.hover.Over(p.bg), p.text, true).Clicked() {
+			a.newPlaylist(nil)
+		}
+	})
+	if !a.mineLoaded {
+		return
+	}
+	a.segmentedTabs(c, &a.mineTab,
+		[]string{fmt.Sprintf("创建 %d", len(a.mine)), fmt.Sprintf("收藏 %d", len(a.saved))}, "歌单：创建与收藏")
+}
+
+// minePlaylistGrid is the playlists the control chose: the ones made, or the
+// ones saved from others, one list at a time behind mygo's segmented
+// control, as the system's own libraries are. Stacked, the second grid began
+// a screen and a half down and the page read as one long list of the same
+// covers.
+func (a *app) minePlaylistGrid(c *ui.Context) {
 	if !a.mineLoaded {
 		// Read once they sign in, and again when a list changes: the page
 		// asks for them itself, in case it opened before they arrived.
@@ -353,12 +382,9 @@ func (a *app) minePlaylists(c *ui.Context) {
 		a.playlistCardsSkeleton(c, a.pageShimmer(c), a.columns(c, 168), 168, false)
 		return
 	}
-	made, saved := a.mine, a.saved
-	a.segmentedTabs(c, &a.mineTab,
-		[]string{fmt.Sprintf("创建 %d", len(made)), fmt.Sprintf("收藏 %d", len(saved))}, "歌单：创建与收藏")
-	lists, none := made, "还没有创建歌单"
+	lists, none := a.mine, "还没有创建歌单"
 	if a.mineTab == mineTabSaved {
-		lists, none = saved, "还没有收藏的歌单"
+		lists, none = a.saved, "还没有收藏的歌单"
 	}
 	if len(lists) == 0 {
 		a.empty(c, none)

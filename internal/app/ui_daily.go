@@ -87,6 +87,11 @@ func (a *app) dailyCard(c *ui.Context, now time.Time) {
 	turn := 0.0
 	switch {
 	case still:
+	case playing && a.phone:
+		// A phone draws the card again for the grooves as the record turns,
+		// and drawing it again is the whole page: the card, its colours,
+		// the blurred cover and its shadows, sixty times a second. On a
+		// phone the record holds still, and the button says it plays.
 	case playing:
 		turn = 1
 	case hovered:
@@ -96,23 +101,32 @@ func (a *app) dailyCard(c *ui.Context, now time.Time) {
 	backdrop := backdrop(art)
 
 	card.Children(func() {
+		// The card is painted in layers, because most of it holds still
+		// while the record turns: the cover's colours, the blurred cover in
+		// them and the light over it are drawn once and kept, and only the
+		// grooves traveling out from the record are drawn again as it
+		// turns. Redrawn as one, the card cost the whole page a frame: a
+		// gradient, a blurred cover and two wide blurs, sixty times a
+		// second, on a phone as well.
+		cx := inner - dailyPadX - 120
+		if showStack {
+			cx = inner - dailyPadX - stackWidth + sleeveLeft + sleeveSize/2 + recordOut(out)
+		}
 		ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) {
-			spin := &a.dailySpin
-			if spin.step(p.Now(), turn) {
-				p.AnimationFrameRate(dailyRate)
-			}
-			// Where the record turns: at the right, in its sleeve's stack.
-			cx := r.X + r.W - dailyPadX - 120
-			if showStack {
-				cx = r.X + r.W - dailyPadX - stackWidth + sleeveLeft + sleeveSize/2 + recordOut(out)
-			}
-			drawDailyBackdrop(p, r, backdrop, deep, rich, glow, cx, float32(spin.angle), sweep)
+			drawDailyBackdrop(p, r, backdrop, deep, rich, glow, r.X+cx, sweep)
 			// The day, set huge and faint after the words, cut off by the
 			// foot, where the covers leave it room.
 			if showDay {
 				day := ui.Span{Text: fmt.Sprint(now.Day()), Size: 240, Weight: 800, LetterSpacing: -12, Features: "tnum", Color: white.Alpha(0.055)}
 				p.Clip(r, dailyRadius, func() { p.RichText(r.X+dailyPadX+300, r.Y+r.H*0.22, 0, day) })
 			}
+		})
+		ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) {
+			spin := &a.dailySpin
+			if spin.step(p.Now(), turn) {
+				p.AnimationFrameRate(dailyRate)
+			}
+			drawDailyGrooves(p, r, r.X+cx, float32(spin.angle))
 		})
 		ui.Row(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Padding(0, dailyPadX).Gap(28).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(6).Children(func() {
@@ -186,12 +200,13 @@ func dailyColors(art *artwork) (deep, rich, glow ui.Color) {
 	return hsvColor(h, s, 0.24), hsvColor(math.Mod(h+16, 360), s*0.9, 0.5), hsvColor(math.Mod(h+32, 360), s*0.55, 1)
 }
 
-// drawDailyBackdrop paints the daily card in r: a gradient of the cover's
-// colors, the cover itself blurred faintly through it, a glow where the
-// record turns at cx, and grooves rippling out from it, which travel as
-// the record turns to angle; and, as sweep goes from 0 to 1, a sheen
-// crossing it.
-func drawDailyBackdrop(p *ui.Painter, r ui.Rect, blurred *ui.Bitmap, deep, rich, glow ui.Color, cx, angle, sweep float32) {
+// drawDailyBackdrop paints what holds still on the daily card in r: a
+// gradient of the cover's colors, the cover itself blurred faintly through
+// it, a glow where the record turns at cx, and light from above; and, as
+// sweep goes from 0 to 1, a sheen crossing it. Its grooves are the layer
+// above it (drawDailyGrooves), which is the only part redrawn as the record
+// turns.
+func drawDailyBackdrop(p *ui.Painter, r ui.Rect, blurred *ui.Bitmap, deep, rich, glow ui.Color, cx, sweep float32) {
 	cy := r.Y + r.H/2
 	p.Clip(r, dailyRadius, func() {
 		p.FillGradient(r, ui.LinearGradient{Angle: 100, Oklab: true, Stops: []ui.GradientStop{
@@ -207,21 +222,6 @@ func drawDailyBackdrop(p *ui.Painter, r ui.Rect, blurred *ui.Bitmap, deep, rich,
 		// The glow behind the record, and light from above.
 		p.Shadow(ui.Rect{X: cx - 60, Y: cy - 60, W: 120, H: 120}, 60, 0, 0, 140, 30, glow.Alpha(0.32))
 		p.Shadow(ui.Rect{X: r.X + r.W*0.3, Y: r.Y - 80, W: r.W * 0.4, H: 40}, 20, 0, 0, 120, 0, white.Alpha(0.08))
-		// Grooves rippling out, fainter as they go, travelling a groove a
-		// turn by whole pixels of the screen, which the rings are drawn
-		// at: the card around the record is drawn again only as they move
-		// one, not for each frame the record turns.
-		const gap = 18
-		off := float32(math.Round(float64(angle/360*gap*p.Scale()))) / p.Scale()
-		for rr := float32(recordSize/2+6) + off; rr < r.W; rr += gap {
-			a := 0.05 * (1 - (rr-recordSize/2)/(r.H*1.6))
-			if a <= 0.004 {
-				break
-			}
-			// Faded in as each leaves the record.
-			a *= min(1, (rr-recordSize/2-6)/gap)
-			p.Stroke(ui.Rect{X: cx - rr, Y: cy - rr, W: 2 * rr, H: 2 * rr}, white.Alpha(a), rr, 1)
-		}
 		if sweep > 0 && sweep < 1 {
 			at := -0.25 + 1.5*sweep
 			p.FillGradient(r, ui.LinearGradient{Angle: 110, Stops: []ui.GradientStop{
@@ -233,6 +233,28 @@ func drawDailyBackdrop(p *ui.Painter, r ui.Rect, blurred *ui.Bitmap, deep, rich,
 	})
 	// A hairline of light around its edge, as on glass.
 	p.Stroke(r, white.Alpha(0.1), dailyRadius, 1)
+}
+
+// drawDailyGrooves paints the grooves rippling out from the record at cx,
+// fainter as they go, which travel as the record turns to angle: a groove a
+// turn, and each ring drawn at whole pixels of the screen, so that the card
+// is drawn again as the rings move one, not for every frame the record
+// turns in between.
+func drawDailyGrooves(p *ui.Painter, r ui.Rect, cx, angle float32) {
+	cy := r.Y + r.H/2
+	p.Clip(r, dailyRadius, func() {
+		const gap = 18
+		off := float32(math.Round(float64(angle/360*gap*p.Scale()))) / p.Scale()
+		for rr := float32(recordSize/2+6) + off; rr < r.W; rr += gap {
+			a := 0.05 * (1 - (rr-recordSize/2)/(r.H*1.6))
+			if a <= 0.004 {
+				break
+			}
+			// Faded in as each leaves the record.
+			a *= min(1, (rr-recordSize/2-6)/gap)
+			p.Stroke(ui.Rect{X: cx - rr, Y: cy - rr, W: 2 * rr, H: 2 * rr}, white.Alpha(a), rr, 1)
+		}
+	})
 }
 
 func b2f(b bool) float32 {
@@ -320,7 +342,10 @@ func (a *app) dailyPlayButton(c *ui.Context, songs []netease.Track, ours, playin
 	}
 	b.Label(label)
 	b.Children(func() {
-		if playing && !b.Hovered() {
+		// The bars dance while the day's songs play, on a desktop whose
+		// card is not the page; a phone shows the pause icon instead, the
+		// bars redrawing the card every frame with it.
+		if playing && !b.Hovered() && !a.phone {
 			accent := a.pal.accent
 			ui.Box(c).Size(14, 13).Draw(func(p *ui.Painter, r ui.Rect) {
 				lv, live := a.pl.Levels()

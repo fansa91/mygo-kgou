@@ -37,12 +37,29 @@ func mineWithPlaylist(t *testing.T) *app {
 	return a
 }
 
+// scrollMineToPlaylist brings 我的 playlists up the page. Their first row
+// starts at the foot of it, under the player strip, so a tap or a long press
+// on a card needs the page scrolled to it first.
+func scrollMineToPlaylist(t *testing.T, tt *ui.Tester) {
+	t.Helper()
+	tt.FingerDown(200, 600)
+	for i := 1; i <= 10; i++ {
+		tt.FingerMove(200, 600-float32(i)*18)
+		tt.Advance(16 * time.Millisecond)
+		tt.Frame()
+	}
+	tt.FingerUp(200, 420)
+	advanceFrames(tt, 400*time.Millisecond)
+	tt.Frame()
+}
+
 // A long press on a playlist's card asks what its page's "more" asks, in
 // the phone's sheet, without also opening the page.
 func TestMinePlaylistHoldOpensSheet(t *testing.T) {
 	a := mineWithPlaylist(t)
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.Frame()
+	scrollMineToPlaylist(t, tt)
 	holdText(t, tt, "我的测试歌单")
 	if !a.plSheet.open {
 		t.Fatalf("长按没有打开歌单菜单：%v", tt.Texts())
@@ -63,6 +80,7 @@ func TestPlaylistSheetDeleteAsks(t *testing.T) {
 	a := mineWithPlaylist(t)
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.Frame()
+	scrollMineToPlaylist(t, tt)
 	holdText(t, tt, "我的测试歌单")
 	if err := tt.Click("删除歌单"); err != nil {
 		t.Fatalf("菜单里点不到删除：%v", err)
@@ -113,6 +131,7 @@ func TestPlaylistSheetCancelCloses(t *testing.T) {
 	a := mineWithPlaylist(t)
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.Frame()
+	scrollMineToPlaylist(t, tt)
 	holdText(t, tt, "我的测试歌单")
 	if !tt.HasText("取消") {
 		t.Fatalf("菜单里没有取消：%v", tt.Texts())

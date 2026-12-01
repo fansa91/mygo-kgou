@@ -92,6 +92,7 @@ func TestMobileNativeStackMyPlaylistOpens(t *testing.T) {
 	a.mine, a.mineLoaded = []netease.Playlist{{ID: 13, Name: "我的测试歌单"}}, true
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.Frame()
+	scrollMineToPlaylist(t, tt)
 	tapText(t, tt, "我的测试歌单")
 	tt.Frame()
 	if a.route.page != pagePlaylist || a.route.id != 13 {

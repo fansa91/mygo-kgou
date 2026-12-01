@@ -95,15 +95,34 @@ class LocalFolderPlugin : MyGoPlugin {
             }
             "list" -> {
                 val tree = prefs.getString("uri", "") ?: ""
+                if (tree.isEmpty()) {
+                    // Nothing picked, or a folder kept by a build that saved
+                    // only its path: the app has no tree to list, and says so
+                    // rather than reading an empty library it cannot explain.
+                    reply.failure(PluginFailure("NoTree", "no folder was picked"))
+                    return
+                }
+                val uri = Uri.parse(tree)
                 val paths = JSONArray()
                 var unread = 0
-                if (tree.isNotEmpty() && granted(tree)) {
-                    try {
-                        val uri = Uri.parse(tree)
-                        unread = walk(uri, DocumentsContract.getTreeDocumentId(uri), paths, 0)
-                    } catch (_: Exception) {
-                        // A permission the system took back: no files to read.
-                    }
+                var failed: Exception? = null
+                try {
+                    unread = walk(uri, DocumentsContract.getTreeDocumentId(uri), paths, 0)
+                } catch (e: Exception) {
+                    // A permission the system took back, or a provider that
+                    // stopped answering: no files to read, and a reason to say.
+                    failed = e
+                }
+                if (paths.length() == 0 && !granted(tree)) {
+                    // The grant is gone, and nothing came of the tree: the
+                    // page has to ask for the folder again, not show itself
+                    // empty as if the folder had no songs.
+                    reply.failure(PluginFailure("Denied", "the system no longer lets the app read the folder"))
+                    return
+                }
+                if (paths.length() == 0 && failed != null) {
+                    reply.failure(PluginFailure("Unreadable", failed.message ?: "the folder could not be read"))
+                    return
                 }
                 reply.success(JSONObject().put("paths", paths).put("unread", unread))
             }

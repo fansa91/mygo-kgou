@@ -68,6 +68,13 @@ final class LocalFolderPlugin: NSObject, MyGoPlugin, UIDocumentPickerDelegate {
             return
         }
         keep(url)
+        // A folder of a provider that keeps its files in the cloud hands over
+        // a place the app cannot list: saying so is better than a library
+        // that stays empty without a word.
+        guard (try? FileManager.default.contentsOfDirectory(atPath: url.path)) != nil else {
+            reply?(.failure(PluginFailure("Unreadable", "the folder cannot be read")))
+            return
+        }
         reply?(.success(["path": url.path, "saved": true]))
     }
 

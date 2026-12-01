@@ -8,12 +8,17 @@ import (
 
 // songAction is what can be done with a song, told apart from how it is
 // asked for: the desktop puts these in a system menu, a phone in a sheet
-// from the bottom. A submenu holds the playlists the song can go into.
+// from the bottom. A submenu holds the playlists the song can go into, or
+// the ways to copy it.
 type songAction struct {
 	label string
 	run   func()
 	sep   bool // a separator goes before this action
 	sub   []songAction
+	// pickPlaylist marks a submenu of the listener's own playlists, which
+	// the song goes into: the desktop drops it from the action's row, a
+	// phone opens the playlists instead of the ways to copy.
+	pickPlaylist bool
 }
 
 // songActions lists what can be done with tr, in the order the desktop's
@@ -50,13 +55,29 @@ func (a *app) songActions(tr *netease.Track, pid int64) []songAction {
 		}
 	}
 
-	out := []songAction{
-		{label: "复制歌名", run: func() { copyText(tr.Name) }},
-		{label: "复制歌名和歌手", run: func() { copyText(tr.Name + " - " + tr.ArtistNames()) }},
-		{label: "复制链接", sep: true, run: func() { copyText(tr.URL()) }},
-		{label: "分享…", run: func() { a.shareTrack(tr) }},
-		{label: "下载", sep: true, run: func() { a.downloads().add([]netease.Track{*tr}) }},
+	copyName := func() { copyText(tr.Name) }
+	copyBoth := func() { copyText(tr.Name + " - " + tr.ArtistNames()) }
+	copyLink := func() { copyText(tr.URL()) }
+	var out []songAction
+	if a.phone {
+		// Three rows of the same clipboard is three rows of a sheet that
+		// is already long: a phone opens them from one.
+		out = append(out, songAction{label: "复制…", sub: []songAction{
+			{label: "复制歌名", run: copyName},
+			{label: "复制歌名和歌手", run: copyBoth},
+			{label: "复制链接", run: copyLink},
+		}})
+	} else {
+		out = append(out,
+			songAction{label: "复制歌名", run: copyName},
+			songAction{label: "复制歌名和歌手", run: copyBoth},
+			songAction{label: "复制链接", sep: true, run: copyLink},
+		)
 	}
+	out = append(out,
+		songAction{label: "分享…", run: func() { a.shareTrack(tr) }},
+		songAction{label: "下载", sep: true, run: func() { a.downloads().add([]netease.Track{*tr}) }},
+	)
 	if a.selectModePages()[a.route.page] {
 		label := "多选"
 		if a.selecting {
@@ -86,7 +107,7 @@ func (a *app) songActions(tr *netease.Track, pid int64) []songAction {
 		}})
 	}
 	if a.profile != nil {
-		out = append(out, songAction{label: "添加到歌单", sep: true, sub: a.addToPlaylists(tr, pid)})
+		out = append(out, songAction{label: "添加到歌单", sep: true, pickPlaylist: true, sub: a.addToPlaylists(tr, pid)})
 		if a.editable(pid) != nil {
 			out = append(out, songAction{label: "从歌单中移除", run: func() { a.removeFrom(pid, tr) }})
 		}

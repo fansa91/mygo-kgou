@@ -59,6 +59,13 @@ type liveSearch struct {
 	timer   *time.Timer // waiting for typing to pause
 	keep    *time.Timer // waiting to keep the query in the history
 	pending bool        // whether a search for draft is waiting to start
+	// refocus asks the page to give its field the focus back in the frame
+	// it next builds. Searching from the discover page moves the page to a
+	// new route, which is a new page to mygo: the field it was typed in is
+	// gone, and with it the focus and the phone's keyboard, so a second
+	// letter had nowhere to go. The page that takes its place focuses the
+	// field again on that frame.
+	refocus bool
 }
 
 // reset shows q in the page's field and in its results, as opening a search
@@ -125,6 +132,9 @@ func (a *app) liveSearch(q string) {
 	}
 	l.query = q
 	a.route, a.searched, a.query = r, r, q
+	// The page is about to be replaced, field and all: the next one gives
+	// it the focus back, so that typing goes on where it left off.
+	l.refocus = true
 	if d := a.searches[r]; d != nil && d.page.loaded {
 		// Searched for before: what it found is still the answer.
 		delete(a.searches, old)
@@ -373,21 +383,14 @@ func (a *app) searchHeader(c *ui.Context, d *searchData) {
 	a.heading(c, "“"+r.query+"”", sub)
 	// The page searches on its own as the field is typed, so refining a
 	// query does not mean going back to the sidebar's field.
-	in := ui.TextInput(c.Key("search-live"), &a.live.draft).
-		Placeholder("搜索歌曲、歌手、听书").Label("搜索").FontSize(14).
-		Height(36).Margin(0, 0, 14, 0)
+	in := a.searchLiveField(c, 36)
+	in.Margin(0, 0, 14, 0)
 	// A fixed field runs off a phone's screen; on a desktop it keeps the
 	// width the sidebar was laid out for.
 	if a.phone {
 		in.FillWidth()
 	} else {
 		in.Width(400)
-	}
-	if in.Changed() {
-		a.liveTyped()
-	}
-	if in.Submitted() {
-		a.liveSubmit()
 	}
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Margin(0, 0, 18, 0).Children(func() {
 		labels := make([]string, len(searchKinds))
@@ -417,6 +420,29 @@ func (a *app) searchHeader(c *ui.Context, d *searchData) {
 			a.show(r)
 		}
 	})
+}
+
+// searchField is the field that searches as it is typed, on the discover
+// page and in the header of the results: one key, so that the field a
+// search moves from one to the other is the same element, and the focus
+// given back to it when the page under it changed.
+func (a *app) searchLiveField(c *ui.Context, height float32) ui.Element {
+	in := ui.TextInput(c.Key("search-field"), &a.live.draft).
+		Placeholder("搜索歌曲、歌手、听书").Label("搜索").FontSize(14).Height(height)
+	if a.live.refocus {
+		// The page was replaced by this search: the field it is typed in
+		// is new, and a phone would have put its keyboard away with the
+		// old one.
+		in.AutoFocus()
+		a.live.refocus = false
+	}
+	if in.Changed() {
+		a.liveTyped()
+	}
+	if in.Submitted() {
+		a.liveSubmit()
+	}
+	return in
 }
 
 // artistCard is an artist's round photo over their name, opening their page.
@@ -465,15 +491,7 @@ func (a *app) discoverPage(c *ui.Context) {
 	p := a.pal
 	a.scrollPage(c, func() {
 		ui.Text(c, "发现音乐").FontSize(26).FontWeight(800).LetterSpacing(-0.6).Margin(0, 0, 16, 0)
-		in := ui.TextInput(c.Key("discover-field"), &a.live.draft).
-			Placeholder("搜索歌曲、歌手、听书").Label("搜索").FontSize(14).
-			Height(40).Margin(0, 0, 24, 0).FillWidth()
-		if in.Changed() {
-			a.liveTyped()
-		}
-		if in.Submitted() {
-			a.liveSubmit()
-		}
+		a.searchLiveField(c, 40).Margin(0, 0, 24, 0).FillWidth()
 
 		if len(a.hot) > 0 {
 			a.section(c, "热搜榜")

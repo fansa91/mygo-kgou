@@ -156,12 +156,17 @@ func (a *app) nowPlayingView(c *ui.Context) {
 
 // npPhoneSheets are the queue and the comments as sheets over the cover,
 // rather than a page of their own: a finger keeps the song in sight while
-// it reads what comes next, and the sheet brings its grabber, its detents,
-// its drag down and Android's back key, which a page of the pager none of.
+// it reads what comes next, and the sheet brings its grabber, its drag down
+// and Android's back key, which a page of the pager none of.
+//
+// Each rests at one detent, high: a sheet lays what it holds out at its
+// tallest detent and shows the top of it at a lower one, so a list in a
+// sheet of two left its last rows below the window however far it was
+// scrolled, and the composer of the comments out of sight with them.
 func (a *app) npPhoneSheets(c *ui.Context, tr *netease.Track) {
 	dark := ui.Hex("#0b0b0d")
 	mobile.Sheet(c, &a.npQueueOpen, mobile.SheetOptions{
-		Detents:    []float32{0.5, 0.92},
+		Detents:    []float32{0.92},
 		Background: &dark,
 		Label:      "待播清单",
 	}, func() {
@@ -177,7 +182,7 @@ func (a *app) npPhoneSheets(c *ui.Context, tr *netease.Track) {
 		})
 	})
 	mobile.Sheet(c, &a.npCommentsOpen, mobile.SheetOptions{
-		Detents:    []float32{0.72, 0.94},
+		Detents:    []float32{0.92},
 		Background: &dark,
 		Label:      "评论",
 	}, func() {
@@ -222,7 +227,11 @@ func (a *app) nowPlayingBody(c *ui.Context, tr *netease.Track, art *artwork, acc
 		// A file of the listener's own has no comments to read.
 		a.npPane = a.lyricsPaneChosen()
 	}
-	if a.npPane != paneQueue {
+	// A phone shows the queue as a sheet over the cover rather than as a
+	// pane, so whether the queue shows is not only what the pane says:
+	// reading it as hidden reset its place every frame, and scrolling it
+	// went back to the song playing as the finger lifted.
+	if a.npPane != paneQueue && !(a.phone && a.npQueueOpen) {
 		a.queueAt = -1
 	}
 	if a.npPane != paneWall {

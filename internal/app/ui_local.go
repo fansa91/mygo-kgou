@@ -154,36 +154,70 @@ func (a *app) loadLocal() {
 // scanLocal reads the folder of the local library again. A scan already
 // under way is not started again.
 func (a *app) scanLocal() {
-	if a.localLoading {
-		return
-	}
-	dir := a.localDir()
+	a.scanFolder(a.localDir(), false)
+}
+
+// scanFolder reads dir into the library, off the UI thread. picked says the
+// listener has just chosen dir, which a scan under way does not stand in the
+// way of: reading the folder of the library before it would have left the
+// one just picked unread, the page empty, and nothing said of it.
+func (a *app) scanFolder(dir string, picked bool) {
 	if dir == "" {
 		// A phone's folder is gone until the listener picks it again.
 		a.localTracks, a.localSkipped, a.localErr = nil, 0, ""
 		return
 	}
+	if a.localLoading {
+		if !picked {
+			return
+		}
+		// The scan under way is of another folder: it stops, and what it
+		// has read so far is dropped.
+		a.stopLocalScan()
+	}
 	a.localLoading, a.localErr = true, ""
 	a.localProg.reset()
+	a.localGen++
+	gen := a.localGen
 	ctx, cancel := context.WithCancel(context.Background())
 	a.localScanStop = cancel
 	go func() {
 		tracks, skipped, unread, err := a.readLocal(ctx, dir)
-		a.post(func() {
-			a.localLoading, a.localScanStop = false, nil
-			if ctx.Err() != nil {
-				a.toast = "已停止扫描"
-				return
-			}
-			if err != nil {
-				a.localErr = "无法读取这个文件夹，请重新选择"
-				return
-			}
-			a.setLocal(tracks, skipped)
-			a.localUnread = unread
-			a.localScannedDir, a.localStamp = dir, localStamp(dir)
-		})
+		stopped := ctx.Err() != nil
+		a.post(func() { a.scannedLocal(gen, dir, picked, tracks, skipped, unread, err, stopped) })
 	}()
+}
+
+// scannedLocal is what a scan of dir, read off the UI thread, makes of the
+// library: its songs, how many files it passed over, and what went wrong.
+// picked says the listener chose dir just now, so a folder that yields
+// nothing says so rather than leaving the page looking untouched. A scan
+// that another has taken the place of changes nothing.
+func (a *app) scannedLocal(gen int, dir string, picked bool, tracks []local.Track, skipped, unread int, err error, stopped bool) {
+	if a.localGen != gen {
+		return // another scan took over, as a folder picked does
+	}
+	a.localLoading, a.localScanStop = false, nil
+	if stopped {
+		a.toast = "已停止扫描"
+		return
+	}
+	if err != nil {
+		a.localErr = "无法读取这个文件夹，请重新选择"
+		return
+	}
+	a.setLocal(tracks, skipped)
+	a.localUnread = unread
+	a.localScannedDir, a.localStamp = dir, localStamp(dir)
+	if picked && len(tracks) == 0 {
+		// Nothing read, and nothing wrong said: the folder holds no song the
+		// app can play, or a provider gave it none it may read.
+		if unread > 0 {
+			a.toast = fmt.Sprintf("有 %d 个文件读不出来，换一个文件夹试试", unread)
+		} else {
+			a.toast = "这个文件夹里没有读到歌"
+		}
+	}
 }
 
 // invalidateLocal forgets the scan of the local library, which something
@@ -541,7 +575,7 @@ func (a *app) readLocalFolder(path string) {
 	a.settings.LocalPicked = a.phone
 	a.localLost = false
 	a.changed()
-	a.scanLocal()
+	a.scanFolder(path, true)
 }
 
 // reopenLocalFolder takes back the permission to the folder a phone read in an

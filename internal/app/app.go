@@ -140,11 +140,14 @@ type app struct {
 	localProg scanProgress
 	// localScanStop stops the scan under way, when the listener asks it to.
 	localScanStop context.CancelFunc
-	localFilter   string
-	localTab      int    // what the page lists: localTabSongs, localTabArtists or localTabAlbums
-	localPickRef  string // the group of songs picked from those views, "" for all
-	localArtistN  int    // how many artists and albums the library holds
-	localAlbumN   int
+	// localGen numbers the scans, so that what a scan of a folder the app
+	// has left behind reads is dropped when it arrives.
+	localGen     int
+	localFilter  string
+	localTab     int    // what the page lists: localTabSongs, localTabArtists or localTabAlbums
+	localPickRef string // the group of songs picked from those views, "" for all
+	localArtistN int    // how many artists and albums the library holds
+	localAlbumN  int
 	// localLost says a phone's library lost the folder it read: the system
 	// took its permission back, so the page asks for the folder again.
 	localLost bool
@@ -203,8 +206,13 @@ type app struct {
 	songSheet struct {
 		open        bool
 		askPlaylist bool // the "添加到歌单" second sheet is showing
-		track       netease.Track
-		pid         int64
+		// A sheet has no submenus: an action that opens more, as the ways
+		// to copy a song do, shows them in a second sheet of their own.
+		subOpen  bool
+		subTitle string
+		subActs  []songAction
+		track    netease.Track
+		pid      int64
 	}
 
 	mineCollapsed, savedCollapsed bool

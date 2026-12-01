@@ -600,3 +600,91 @@ func TestAndroidLocalReadsTheDocumentTree(t *testing.T) {
 		t.Error("a folder that cannot be listed read as an empty library")
 	}
 }
+
+// A folder the listener picks is read even while the folder before it is
+// being read: the scan under way stops, and what it had read is dropped.
+func TestPhoneLocalPicksWhileScanning(t *testing.T) {
+	dir := t.TempDir()
+
+	a := phoneApp(t)
+	a.settings = defaultSettings()
+	a.settings.LocalDir = t.TempDir() // the folder the scan under way reads
+	ctx, cancel := context.WithCancel(context.Background())
+	a.localScanStop = cancel
+	a.localLoading = true
+	gen := a.localGen
+
+	a.scanFolder(dir, true)
+	if !a.localLoading {
+		t.Error("the folder picked is not being read")
+	}
+	if a.localGen == gen {
+		t.Error("the scan of the folder before went on")
+	}
+	if ctx.Err() == nil {
+		t.Error("the scan of the folder before was not stopped")
+	}
+	if a.localScanStop == nil {
+		t.Error("the folder picked has no scan to stop")
+	}
+	a.stopLocalScan()
+}
+
+// What a scan that another has taken the place of reads is dropped: the
+// rows of the folder before it would otherwise land in the library.
+func TestLocalDropsTheScanTakenOver(t *testing.T) {
+	a := phoneApp(t)
+	a.settings = defaultSettings()
+	a.localGen = 2
+	a.localTracks = []netease.Track{{ID: 1, Name: "晴天"}}
+
+	a.scannedLocal(1, "/old", false, nil, 0, 0, nil, false)
+	if len(a.localTracks) != 1 {
+		t.Errorf("a scan taken over emptied the library: %+v", a.localTracks)
+	}
+	if a.localScannedDir != "" {
+		t.Errorf("a scan taken over set the folder: %q", a.localScannedDir)
+	}
+}
+
+// A folder just picked that yields no song says so, rather than leaving the
+// page looking untouched: the listener has to know the pick did nothing.
+func TestLocalSaysAFolderReadNothing(t *testing.T) {
+	dir := t.TempDir()
+
+	a := phoneApp(t)
+	a.settings = defaultSettings()
+	a.localGen = 1
+	a.localLoading = true
+	a.toast = ""
+
+	a.scannedLocal(1, dir, true, nil, 0, 0, nil, false)
+	if a.toast != "这个文件夹里没有读到歌" {
+		t.Errorf("a folder that read nothing said %q", a.toast)
+	}
+	if a.localLoading {
+		t.Error("the scan is still running")
+	}
+	if a.localScannedDir != dir {
+		t.Errorf("the folder scanned is %q, not %q", a.localScannedDir, dir)
+	}
+
+	// A scan of the library's own folder, with no pick behind it, says
+	// nothing: an empty library is not news every time the page shows.
+	a.toast = ""
+	a.scannedLocal(1, dir, false, nil, 0, 0, nil, false)
+	if a.toast != "" {
+		t.Errorf("a plain scan said %q", a.toast)
+	}
+
+	// And one that read songs says nothing either.
+	a.toast = ""
+	tracks := []local.Track{{Path: filepath.Join(dir, "02 江南.flac"), Name: "江南"}}
+	a.scannedLocal(1, dir, true, tracks, 0, 0, nil, false)
+	if a.toast != "" {
+		t.Errorf("a folder that read songs said %q", a.toast)
+	}
+	if len(a.localTracks) != 1 || a.localTracks[0].Name != "江南" {
+		t.Errorf("the songs read are %+v", a.localTracks)
+	}
+}
