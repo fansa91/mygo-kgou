@@ -326,7 +326,7 @@ func (a *app) fmPage(c *ui.Context) {
 			}
 		}
 		ui.Row(c).AlignItems(ui.End).Children(func() {
-			ui.Box(c).Grow(1).Children(func() { a.heading(c, "私人 FM", "无尽推荐") })
+			ui.Box(c).Grow(1).Children(func() { a.pageHeading(c, "私人 FM", "无尽推荐") })
 			mode := a.fmMode
 			ui.Box(c).Margin(0, 0, 22, 0).Children(func() {
 				labels := make([]string, len(fmModes))

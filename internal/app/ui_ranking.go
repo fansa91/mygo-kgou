@@ -36,6 +36,7 @@ func (a *app) loadRanking(id int64) {
 		rec, err := songRanking(id)
 		a.post(func() {
 			a.rankingLoading = false
+			a.refresh.Refreshing = false
 			if err != nil {
 				a.rankingErr = "成绩单暂时无法读取"
 				return
@@ -51,28 +52,50 @@ func (a *app) rankingPage(c *ui.Context) {
 	tr := a.rankingTrack
 	a.loadRanking(tr.ID)
 	top, bottom := a.insets(c)
-	ui.Scroll(c.Key("ranking")).TrackScroll(&a.pageScroll).Grow(1).
-		Padding(top+pageGap, pagePad, bottom+48, pagePad).ScrollbarInsets(top, 0, bottom, 0).Children(func() {
+	rankScroll := ui.Scroll(c.Key("ranking")).TrackScroll(&a.pageScroll).Grow(1).
+		Padding(top+pageGap, pagePad, bottom+48, pagePad).ScrollbarInsets(top, 0, bottom, 0)
+	if rankScroll.PullToRefresh(&a.refresh) {
+		a.refreshPage()
+	}
+	rankScroll.Children(func() {
 		a.startMark(c)
 		defer a.endMark(c)
-		ui.Row(c).Gap(26).AlignItems(ui.End).Padding(0, 0, 28, 0).Children(func() {
-			ui.Box(c).Size(172, 172).Radius(12).Shadow(0, 16, 36, -10, p.cardShade).Children(func() {
-				a.coverFill(c, tr.Album.PicURL, 500, 12)
-			})
-			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(7).Children(func() {
-				ui.Text(c, "歌曲成绩单").FontSize(12).FontWeight(600).TextColor(p.accent)
-				ui.Text(c, tr.Name).FontSize(28).FontWeight(800).LetterSpacing(-0.5).MaxLines(2).LineHeight(1.2)
-				ui.Text(c, tr.ArtistNames()).FontSize(14).TextColor(p.muted).SingleLine()
-				if r := a.ranking; r != nil {
+		if a.phone {
+			// A phone sets the cover beside the name as every other detail
+			// page does, rather than the desktop's larger sleeve.
+			a.phoneDetailHead(c, tr.Album.PicURL, "歌曲成绩单", tr.Name, tr.ArtistNames(), "", false)
+			if r := a.ranking; r != nil && (r.Title != "" || r.Note != "") {
+				ui.Column(c).Gap(4).Padding(0, 0, 24, 0).Children(func() {
 					if r.Title != "" {
-						ui.Text(c, r.Title).FontSize(20).FontWeight(700).Margin(6, 0, 0, 0)
+						ui.Text(c, r.Title).FontSize(17).FontWeight(700)
 					}
 					if r.Note != "" {
-						ui.Text(c, r.Note).FontSize(12.5).TextColor(p.muted).MaxLines(2).LineHeight(1.45)
+						ui.Text(c, r.Note).FontSize(12.5).TextColor(p.muted).MaxLines(3).LineHeight(1.45)
 					}
-				}
+				})
+			} else {
+				ui.Box(c).Height(20)
+			}
+		} else {
+			ui.Row(c).Gap(26).AlignItems(ui.End).Padding(0, 0, 28, 0).Children(func() {
+				ui.Box(c).Size(172, 172).Radius(12).Shadow(0, 16, 36, -10, p.cardShade).Children(func() {
+					a.coverFill(c, tr.Album.PicURL, 500, 12)
+				})
+				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(7).Children(func() {
+					ui.Text(c, "歌曲成绩单").FontSize(12).FontWeight(600).TextColor(p.accent)
+					ui.Text(c, tr.Name).FontSize(28).FontWeight(800).LetterSpacing(-0.5).MaxLines(2).LineHeight(1.2)
+					ui.Text(c, tr.ArtistNames()).FontSize(14).TextColor(p.muted).SingleLine()
+					if r := a.ranking; r != nil {
+						if r.Title != "" {
+							ui.Text(c, r.Title).FontSize(20).FontWeight(700).Margin(6, 0, 0, 0)
+						}
+						if r.Note != "" {
+							ui.Text(c, r.Note).FontSize(12.5).TextColor(p.muted).MaxLines(2).LineHeight(1.45)
+						}
+					}
+				})
 			})
-		})
+		}
 		switch {
 		case a.rankingErr != "":
 			ui.Column(c).Padding(0, 0, 40, 0).Center().Gap(12).Children(func() {
@@ -108,13 +131,34 @@ func (a *app) rankingPage(c *ui.Context) {
 // song took there, how long it stayed, and when it was last seen.
 func (a *app) rankingRow(c *ui.Context, pl *netease.RankingPlatform) {
 	p := a.pal
+	rank := "—"
+	if pl.Rank > 0 {
+		rank = fmt.Sprintf("最高第 %d 名", pl.Rank)
+	}
+	if a.phone {
+		// Four columns of fixed widths do not fit across a phone: the
+		// platform and its best place share a line, and the rest follows
+		// under them.
+		ui.Row(c).Padding(10, 12).Gap(12).Radius(12).AlignItems(ui.Center).Background(p.hover).Children(func() {
+			a.avatar(c, pl.Logo, 26, p.press)
+			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(3).Children(func() {
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, pl.Name).FontSize(14).FontWeight(600).SingleLine().Shrink(1).MinWidth(0)
+					ui.Spacer(c)
+					ui.Text(c, rank).FontSize(13).FontWeight(600).TextColor(p.accent).SingleLine()
+				})
+				meta := fmt.Sprintf("在榜 %s 次", count(pl.Times))
+				if pl.Last != "" {
+					meta += " · " + strings.ReplaceAll(pl.Last, "-", "/")
+				}
+				ui.Text(c, meta).FontSize(12).TextColor(p.muted).SingleLine()
+			})
+		})
+		return
+	}
 	ui.Row(c).Padding(12, 14).Gap(14).Radius(12).AlignItems(ui.Center).Background(p.hover).Children(func() {
 		a.avatar(c, pl.Logo, 26, p.press)
 		ui.Text(c, pl.Name).FontSize(14).FontWeight(600).Width(110).SingleLine()
-		rank := "—"
-		if pl.Rank > 0 {
-			rank = fmt.Sprintf("最高第 %d 名", pl.Rank)
-		}
 		ui.Text(c, rank).FontSize(13).Width(110).TextColor(p.text)
 		ui.Text(c, fmt.Sprintf("在榜 %s 次", count(pl.Times))).FontSize(12.5).TextColor(p.muted).Width(110)
 		ui.Box(c).Grow(1)

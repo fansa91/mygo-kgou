@@ -32,9 +32,7 @@ func (a *app) songSheetView(c *ui.Context) {
 			}
 			toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: act.run})
 		}
-		mobile.ActionSheet(c, &s.open, mobile.ActionSheetOptions{
-			Title: s.track.Name, Cancel: "取消",
-		}, toSheet...)
+		a.sheetActions(c, &s.open, s.track.Name, a.nowPlaying, toSheet)
 	}
 	if s.askPlaylist {
 		tr := s.track
@@ -44,9 +42,7 @@ func (a *app) songSheetView(c *ui.Context) {
 			act := acts[i]
 			toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: act.run})
 		}
-		mobile.ActionSheet(c, &s.askPlaylist, mobile.ActionSheetOptions{
-			Title: "添加到歌单", Cancel: "取消",
-		}, toSheet...)
+		a.sheetActions(c, &s.askPlaylist, "添加到歌单", a.nowPlaying, toSheet)
 	}
 }
 

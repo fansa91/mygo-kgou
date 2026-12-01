@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/mobile"
 
 	"netease-music-mygo/internal/netease"
 )
@@ -131,4 +132,52 @@ func (a *app) rankVolItems(pl *netease.Playlist) func(m *ui.Menu) {
 			a.closeRankVol(pl)
 		}
 	}
+}
+
+// phoneChartVols is how many of a chart's past numbers the phone's sheet
+// offers: the sheet rests at no more than nine tenths of the window, and a
+// row is 52 points, so the list has to be shorter than the desktop's.
+const phoneChartVols = 8
+
+// rankVolActions are that list as the sheet's actions, the one shown marked.
+func (a *app) rankVolActions(pl *netease.Playlist) []mobile.Action {
+	vs := a.rankVols[pl.ID]
+	if len(vs) == 0 {
+		return []mobile.Action{{Label: "正在读取往期…", Disabled: true}}
+	}
+	cur := a.rankVolAt[pl.ID]
+	acts := make([]mobile.Action, 0, phoneChartVols+1)
+	for i, v := range vs {
+		if i >= phoneChartVols {
+			break
+		}
+		label := v.Name
+		if v.Date != "" {
+			label += " · " + v.Date
+		}
+		if v.ID == cur {
+			label += "（当前）"
+		}
+		acts = append(acts, mobile.Action{Label: label, OnTap: func() { a.openRankVol(pl, v) }})
+	}
+	if cur == 0 {
+		return append(acts, mobile.Action{Label: "最新一期", Disabled: true})
+	}
+	return append(acts, mobile.Action{Label: "回到最新一期", OnTap: func() { a.closeRankVol(pl) }})
+}
+
+// openRankVolSheet asks for the past numbers of chart pl: a phone has no
+// menu to drop from the button, so the list comes up as a sheet.
+func (a *app) openRankVolSheet(pl netease.Playlist) {
+	a.rankVolSheet = playlistSheet{open: true, pl: pl}
+	hapticImpact()
+}
+
+// rankVolSheetView shows them, in the phone's sheet.
+func (a *app) rankVolSheetView(c *ui.Context) {
+	s := &a.rankVolSheet
+	if !a.phone || !s.open {
+		return
+	}
+	a.sheetActions(c, &s.open, s.pl.Name+" · 往期", false, a.rankVolActions(&s.pl))
 }

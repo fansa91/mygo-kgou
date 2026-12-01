@@ -105,12 +105,18 @@ func TestLikeEpisode(t *testing.T) {
 // signed out since is dropped.
 func TestEpisodeLikeClickBeatsAnswer(t *testing.T) {
 	programsLiked = func([]int64) (map[int64]bool, error) { return nil, nil }
-	likeProgram = func(int64, bool) error { return nil }
+	sent := make(chan int64, 4)
+	likeProgram = func(id int64, like bool) error { sent <- id; return nil }
 	defer func() { programsLiked, likeProgram = netease.ProgramsLiked, netease.LikeProgram }()
 	a := newTestApp()
 	a.profile = &netease.Profile{UserID: 1}
 	a.askProgramLikes([]int64{3, 4})
 	a.toggleLike(&netease.Track{ID: 13, ProgramID: 3})
+	// The like goes out on its own goroutine: waited for, it is not still on
+	// its way when the next test sets likeProgram to its own.
+	if id := wait(t, sent, "the like"); id != 3 {
+		t.Errorf("liked %d, want 3", id)
+	}
 	a.programLikesAnswered(1, []int64{3, 4}, map[int64]bool{4: true})
 	if !a.likedPrograms[3] || !a.likedPrograms[4] {
 		t.Fatalf("liked %v", a.likedPrograms)

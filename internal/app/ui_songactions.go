@@ -20,10 +20,18 @@ type songAction struct {
 // menu shows it. pid is the playlist tr is listed in, if any.
 func (a *app) songActions(tr *netease.Track, pid int64) []songAction {
 	if tr.Local() {
+		// A phone has no file manager to show the file in: the same call
+		// hands it to another app, so it says that instead.
+		file := "在文件夹中显示"
+		run := func() { revealPath(tr.Path) }
+		if a.phone {
+			file = "分享文件…"
+			run = func() { a.shareFile(tr.Path) }
+		}
 		return []songAction{
 			{label: "复制歌名", run: func() { copyText(tr.Name) }},
 			{label: "复制歌名和歌手", run: func() { copyText(tr.Name + " - " + tr.ArtistNames()) }},
-			{label: "在文件夹中显示", sep: true, run: func() { revealPath(tr.Path) }},
+			{label: file, sep: true, run: run},
 		}
 	}
 	if tr.Cloud {

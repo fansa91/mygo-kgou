@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"testing"
@@ -141,5 +142,51 @@ func TestCloudSizeText(t *testing.T) {
 		if got := cloudSizeText(c.n); got != c.want {
 			t.Errorf("%d is %q, want %q", c.n, got, c.want)
 		}
+	}
+}
+
+// A phone picks the files to upload with the system's picker, which reaches
+// what a desktop dialog cannot, and gives the access back once they are read.
+func TestCloudUploadPicksWithThePhonesPicker(t *testing.T) {
+	a := phoneApp(t)
+	oldIn, oldPick, oldRelease := folderInPlace, pickAudioFiles, releaseAudioFiles
+	t.Cleanup(func() { folderInPlace, pickAudioFiles, releaseAudioFiles = oldIn, oldPick, oldRelease })
+	folderInPlace = func() bool { return true }
+	picked := false
+	pickAudioFiles = func(context.Context) ([]string, error) {
+		picked = true
+		return []string{"/storage/emulated/0/Music/晴天.mp3"}, nil
+	}
+	released := 0
+	releaseAudioFiles = func(context.Context) error { released++; return nil }
+
+	paths, release, err := a.pickAudio("上传到音乐云盘", "上传")
+	if err != nil || !picked || len(paths) != 1 {
+		t.Fatalf("没有用手机的选择器：picked=%v paths=%v err=%v", picked, paths, err)
+	}
+	release()
+	if released != 1 {
+		t.Errorf("读完没有交还访问权限：%d 次", released)
+	}
+}
+
+// Choosing nothing gives the access back at once, rather than holding it
+// until the app quits.
+func TestCloudUploadCancelReleases(t *testing.T) {
+	a := phoneApp(t)
+	oldIn, oldPick, oldRelease := folderInPlace, pickAudioFiles, releaseAudioFiles
+	t.Cleanup(func() { folderInPlace, pickAudioFiles, releaseAudioFiles = oldIn, oldPick, oldRelease })
+	folderInPlace = func() bool { return true }
+	pickAudioFiles = func(context.Context) ([]string, error) { return nil, nil }
+	released := 0
+	releaseAudioFiles = func(context.Context) error { released++; return nil }
+
+	paths, release, err := a.pickAudio("上传到音乐云盘", "上传")
+	release()
+	if err != nil || len(paths) != 0 {
+		t.Fatalf("取消后 paths=%v err=%v", paths, err)
+	}
+	if released != 1 {
+		t.Errorf("取消后没有交还访问权限：%d 次", released)
 	}
 }

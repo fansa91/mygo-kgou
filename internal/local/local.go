@@ -5,6 +5,7 @@
 package local
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -32,6 +33,22 @@ const (
 
 // ErrFormat reports a file of a format the app does not read.
 var ErrFormat = errors.New("local: a file of a format the app does not play")
+
+// SidecarStat names which of paths the platform can read beside a song, for
+// a platform whose shared storage stops Go opening anything but the songs
+// themselves, as Android's does. The app sets it on a phone; it is nil
+// elsewhere, where os.Stat sees every file.
+var SidecarStat func(paths []string) map[string]bool
+
+// SidecarRead reads a file beside a song that Go cannot open by path. The
+// app sets it on a phone, as it sets SidecarStat; a tree it has no
+// permission to reads back as an error.
+var SidecarRead func(path string) ([]byte, error)
+
+// maxScanDepth bounds how deep a scan goes: a folder that links to a folder
+// above it is stopped by the folders already walked, but a tree of links
+// deeper than any library is not worth the walk.
+const maxScanDepth = 48
 
 // A Track is a song found in a folder of the listener's.
 type Track struct {
@@ -120,8 +137,17 @@ func Read(path string) (Track, error) {
 // library lists them: by artist, then album, then the album's order. It
 // skips the folders and the files that start with a dot, and counts the
 // songs it cannot play, which are returned as skipped; a folder it cannot
-// read is passed over rather than failing the scan.
+// read is passed over rather than failing the scan. A folder that is a link
+// is followed, so that a library kept on another disk is read too, and one
+// linked to twice is read once.
 func Scan(dir string) (tracks []Track, skipped int, err error) {
+	return ScanDir(context.Background(), dir, nil)
+}
+
+// ScanDir is Scan with a way out: progress is told how many of how many files
+// have been read as the scan goes, and the scan gives up when ctx is done,
+// returning what it had read and ctx's error.
+func ScanDir(ctx context.Context, dir string, progress func(done, total int)) (tracks []Track, skipped int, err error) {
 	st, err := os.Stat(dir)
 	if err != nil {
 		return nil, 0, err
@@ -129,34 +155,87 @@ func Scan(dir string) (tracks []Track, skipped int, err error) {
 	if !st.IsDir() {
 		return nil, 0, fmt.Errorf("local: %s is not a folder", dir)
 	}
-	var paths []string
-	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		if d.IsDir() {
-			if path != dir && strings.HasPrefix(d.Name(), ".") {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if strings.HasPrefix(d.Name(), ".") {
-			return nil
-		}
-		if playable(d.Name()) {
-			paths = append(paths, path)
-			return nil
-		}
-		if audioName(d.Name()) {
-			skipped++
-		}
-		return nil
-	})
+	paths, skipped, err := songPaths(ctx, dir)
 	if err != nil {
 		return nil, skipped, err
 	}
-	tracks, failed, err := scanPaths(paths)
+	tracks, failed, err := scanPaths(ctx, paths, progress)
 	return tracks, skipped + failed, err
+}
+
+// songPaths names the songs of dir and of the folders under it, in no order
+// yet: the scan sorts them. A folder it cannot read is passed over, as a
+// library with a folder the listener may not look into is read anyway.
+func songPaths(ctx context.Context, dir string) (paths []string, skipped int, err error) {
+	seen := map[string]bool{}
+	var walk func(dir string, depth int) error
+	walk = func(dir string, depth int) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if depth > maxScanDepth {
+			return nil
+		}
+		// The folder's real place, so that a link back to a folder above it
+		// — and a library linked to from two places — is walked once.
+		key := realPath(dir)
+		if seen[key] {
+			return nil
+		}
+		seen[key] = true
+		ents, err := os.ReadDir(dir)
+		if err != nil {
+			return nil
+		}
+		for _, e := range ents {
+			name := e.Name()
+			if strings.HasPrefix(name, ".") {
+				continue
+			}
+			path := filepath.Join(dir, name)
+			if isFolder(path, e) {
+				if err := walk(path, depth+1); err != nil {
+					return err
+				}
+				continue
+			}
+			if playable(name) {
+				paths = append(paths, path)
+				continue
+			}
+			if audioName(name) {
+				skipped++
+			}
+		}
+		return nil
+	}
+	err = walk(dir, 0)
+	return paths, skipped, err
+}
+
+// isFolder reports whether an entry is a folder, following a link that
+// points at one.
+func isFolder(path string, e fs.DirEntry) bool {
+	if e.IsDir() {
+		return true
+	}
+	if e.Type()&fs.ModeSymlink == 0 {
+		return false
+	}
+	st, err := os.Stat(path)
+	return err == nil && st.IsDir()
+}
+
+// realPath is where a folder really is, so that two links to one folder count
+// as the one folder.
+func realPath(dir string) string {
+	if p, err := filepath.EvalSymlinks(dir); err == nil {
+		return p
+	}
+	if p, err := filepath.Abs(dir); err == nil {
+		return p
+	}
+	return dir
 }
 
 // ScanFiles reads the songs in paths, for a caller that cannot list a folder
@@ -176,41 +255,66 @@ func ScanFiles(paths []string) (tracks []Track, skipped int, err error) {
 			skipped++
 		}
 	}
-	tracks, failed, err := scanPaths(files)
+	tracks, failed, err := scanPaths(context.Background(), files, nil)
 	return tracks, skipped + failed, err
 }
 
 // scanPaths reads the tags of a list of songs and puts them in the library's
-// order. Sidecar pictures are looked up beside the files; on a phone's shared
-// storage they may not be readable, and the song's own cover still is.
-func scanPaths(paths []string) (tracks []Track, skipped int, err error) {
-	tracks, skipped = readAll(paths)
-	covers := map[string]bool{}
+// order. Pictures beside the songs are looked for by name, which is all a
+// desktop needs; the folders that answer nothing are asked of the platform
+// once for all of them, as Android's shared storage stops Go reading a
+// picture beside a song.
+func scanPaths(ctx context.Context, paths []string, progress func(done, total int)) (tracks []Track, skipped int, err error) {
+	tracks, skipped = readAll(ctx, paths, progress)
+	if err := ctx.Err(); err != nil {
+		return nil, skipped, err
+	}
+	covers := make(map[string]bool, len(paths))
+	var unknown []string
 	for i := range tracks {
 		if tracks[i].Covered {
 			continue
 		}
 		dir := filepath.Dir(tracks[i].Path)
-		has, seen := covers[dir]
-		if !seen {
-			has = folderCover(dir) != nil
-			covers[dir] = has
+		if _, seen := covers[dir]; seen {
+			continue
 		}
-		tracks[i].Covered = has
+		if folderCoverName(dir) != "" {
+			covers[dir] = true
+			continue
+		}
+		covers[dir] = false
+		for _, name := range coverNames {
+			unknown = append(unknown, filepath.Join(dir, name))
+		}
+	}
+	if len(unknown) > 0 && SidecarStat != nil {
+		have := SidecarStat(unknown)
+		for _, path := range unknown {
+			if have[path] {
+				covers[filepath.Dir(path)] = true
+			}
+		}
+	}
+	for i := range tracks {
+		if !tracks[i].Covered {
+			tracks[i].Covered = covers[filepath.Dir(tracks[i].Path)]
+		}
 	}
 	sortLib(tracks)
 	return tracks, skipped, nil
 }
 
 // readAll reads the tags of every path, a few at a time, and returns the
-// songs it read and how many it could not.
-func readAll(paths []string) ([]Track, int) {
+// songs it read and how many it could not. It stops early when ctx is done.
+func readAll(ctx context.Context, paths []string, progress func(done, total int)) ([]Track, int) {
 	if len(paths) == 0 {
 		return nil, 0
 	}
 	out := make([]Track, len(paths))
 	bad := make([]bool, len(paths))
-	var next atomic.Int64
+	total := len(paths)
+	var next, done atomic.Int64
 	var wg sync.WaitGroup
 	workers := min(runtime.NumCPU(), 6)
 	for range workers {
@@ -218,6 +322,9 @@ func readAll(paths []string) ([]Track, int) {
 		go func() {
 			defer wg.Done()
 			for {
+				if ctx.Err() != nil {
+					return
+				}
 				i := int(next.Add(1) - 1)
 				if i >= len(paths) {
 					return
@@ -225,12 +332,15 @@ func readAll(paths []string) ([]Track, int) {
 				t, err := Read(paths[i])
 				if err != nil {
 					bad[i] = true
-					continue
+				} else {
+					// The picture stays out of the library: it loads again
+					// when the row or the song shows it.
+					t.Cover = nil
+					out[i] = t
 				}
-				// The picture stays out of the library: it loads again
-				// when the row or the song shows it.
-				t.Cover = nil
-				out[i] = t
+				if progress != nil {
+					progress(int(done.Add(1)), total)
+				}
 			}
 		}()
 	}
@@ -240,6 +350,10 @@ func readAll(paths []string) ([]Track, int) {
 	for i, t := range out {
 		if bad[i] {
 			failed++
+			continue
+		}
+		if t.Path == "" {
+			// A file the walk had not reached when the scan was given up.
 			continue
 		}
 		tracks = append(tracks, t)
@@ -292,11 +406,27 @@ func Lyrics(path string) string {
 	if t, err := Read(path); err == nil && strings.TrimSpace(t.Lyrics) != "" {
 		return t.Lyrics
 	}
-	b, err := os.ReadFile(strings.TrimSuffix(path, filepath.Ext(path)) + ".lrc")
+	b, err := readSidecar(strings.TrimSuffix(path, filepath.Ext(path)) + ".lrc")
 	if err != nil {
 		return ""
 	}
 	return decodeFile(b)
+}
+
+// readSidecar reads a file beside a song: by path where the platform lets Go
+// open it, and through the platform where it does not, as a phone's shared
+// storage stops Go reading anything but the songs themselves.
+func readSidecar(path string) ([]byte, error) {
+	b, err := os.ReadFile(path)
+	if err == nil {
+		return b, nil
+	}
+	if SidecarRead != nil {
+		if b, serr := SidecarRead(path); serr == nil && len(b) > 0 {
+			return b, nil
+		}
+	}
+	return nil, err
 }
 
 // coverNames are the names a folder's picture goes by.
@@ -305,12 +435,24 @@ var coverNames = []string{"cover.jpg", "folder.jpg", "front.jpg", "cover.png", "
 // folderCover returns the picture stored beside the songs of dir, or nil.
 func folderCover(dir string) []byte {
 	for _, name := range coverNames {
-		b, err := os.ReadFile(filepath.Join(dir, name))
+		b, err := readSidecar(filepath.Join(dir, name))
 		if err == nil && len(b) > 0 {
 			return b
 		}
 	}
 	return nil
+}
+
+// folderCoverName is the name of the picture stored beside the songs of dir,
+// as Go itself sees it, or "" when it sees none: a scan asks only for what it
+// can see, leaving the rest to the platform in one ask.
+func folderCoverName(dir string) string {
+	for _, name := range coverNames {
+		if st, err := os.Stat(filepath.Join(dir, name)); err == nil && st.Mode().IsRegular() && st.Size() > 0 {
+			return name
+		}
+	}
+	return ""
 }
 
 // playable reports whether the file of this name is one the app plays.

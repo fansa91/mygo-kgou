@@ -8,6 +8,10 @@ import UniformTypeIdentifiers
 final class LocalFolderPlugin: NSObject, MyGoPlugin, UIDocumentPickerDelegate {
     /// The answer waiting for the picker to close.
     private var picking: PluginReply?
+    /// The answer waiting for the files picker to close.
+    private var opening: PluginReply?
+    /// The files whose permission this run holds, until they are read.
+    private var opened: [URL] = []
     /// The folder whose permission this run holds.
     private var open: URL?
 
@@ -28,12 +32,35 @@ final class LocalFolderPlugin: NSObject, MyGoPlugin, UIDocumentPickerDelegate {
         case "forget":
             forget()
             reply(.success(["path": "", "saved": false]))
+        case "open":
+            opening = reply
+            let p = UIDocumentPickerViewController(forOpeningContentTypes: [.audio], asCopy: false)
+            p.allowsMultipleSelection = true
+            p.delegate = self
+            PluginHost.present(p)
+        case "release":
+            for u in opened {
+                u.stopAccessingSecurityScopedResource()
+            }
+            opened = []
+            reply(.success(["saved": false]))
         default:
             reply(.failure(PluginFailure("NoMethod", method)))
         }
     }
 
     func documentPicker(_ p: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        // Two pickers share this delegate: the folder's, and the files' of
+        // what goes to the cloud.
+        if let reply = opening {
+            opening = nil
+            for u in urls {
+                _ = u.startAccessingSecurityScopedResource()
+            }
+            opened.append(contentsOf: urls)
+            reply(.success(["paths": urls.map { $0.path }]))
+            return
+        }
         let reply = picking
         picking = nil
         guard let url = urls.first else {
@@ -45,6 +72,11 @@ final class LocalFolderPlugin: NSObject, MyGoPlugin, UIDocumentPickerDelegate {
     }
 
     func documentPickerWasCancelled(_ p: UIDocumentPickerViewController) {
+        if let reply = opening {
+            opening = nil
+            reply(.success(["paths": []]))
+            return
+        }
         let reply = picking
         picking = nil
         reply?(.success(["path": "", "saved": false]))

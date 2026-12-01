@@ -398,10 +398,21 @@ func (a *app) artistHeader(c *ui.Context, d *artistData) {
 			})
 		})
 	}
+	tabs := []string{"热门", "最新", "专辑", "动态"}
+	if a.phone {
+		// The desktop's 24pt segments put four targets a finger cannot hit
+		// in the strip beside the title. On a phone the title keeps its row
+		// and the choice comes under it, as wide as the page.
+		ui.Text(c, artistTabTitles[a.artistTab]).FontSize(19).FontWeight(700).LetterSpacing(-0.3).Margin(12, 0, 12, 0)
+		if a.segmentedTabs(c, &a.artistTab, tabs, "歌手的内容") {
+			a.loadArtist(ar.ID)
+		}
+		return
+	}
 	ui.Row(c).AlignItems(ui.Center).Margin(34, 0, 14, 0).Children(func() {
 		ui.Text(c, artistTabTitles[a.artistTab]).FontSize(19).FontWeight(700).LetterSpacing(-0.3)
 		ui.Spacer(c)
-		if segmented(c.Key("tab"), &a.artistTab, "热门", "最新", "专辑", "动态") {
+		if segmented(c.Key("tab"), &a.artistTab, tabs...) {
 			a.loadArtist(ar.ID)
 		}
 	})

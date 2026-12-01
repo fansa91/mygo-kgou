@@ -76,6 +76,11 @@ func (a *app) changeAppIcon() {
 // applyTray adds or removes the icon in the menu bar or notification area,
 // as the settings say.
 func (a *app) applyTray() {
+	if a.phone {
+		// A phone has no menu bar and no notification area: its app is the
+		// screen, and the ask would only come back unsupported.
+		return
+	}
 	switch show := showsTray(a.settings); {
 	case show && a.tray == nil:
 		icon, template := trayColor, false

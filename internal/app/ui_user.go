@@ -74,6 +74,11 @@ func (a *app) loadUser(id int64) {
 // podcasts they subscribe to, each time their page shows: they follow and
 // subscribe on other pages, and these keep up. What they had shows while
 // the lists are on their way.
+//
+// KuGou hands this client neither list — followedArtists and
+// subscribedPodcasts answer ErrUnsupported — so the page shows these blocks
+// only for a service that does, and the 我的 page has no entries of its own
+// for them.
 func (a *app) loadSubscriptions(d *userData) {
 	if d.subsLoading > 0 {
 		return
@@ -224,6 +229,24 @@ func (a *app) memberRow(c *ui.Context) {
 	})
 }
 
+// openLiked shows the playlist the listener's liked songs are in. The lists
+// of their own are read when they sign in, so the id is usually there to open;
+// a page asking for it before they arrived waits for them, rather than saying
+// there is nothing to show.
+func (a *app) openLiked() {
+	if pid := a.likedPlaylist(); pid != 0 {
+		a.open(route{page: pagePlaylist, id: pid})
+		return
+	}
+	if a.profile == nil {
+		a.toast = "登录后查看你喜欢的音乐"
+		return
+	}
+	a.likedWhenReady = true
+	a.loadMine(a.profile.UserID)
+	a.toast = "正在读取你喜欢的音乐…"
+}
+
 // minePage is the phone's account home: the listener's profile, entries to
 // the parts of their library, and the way into settings. It is the root of
 // the 我的 tab; settings is one page pushed on top of it.
@@ -286,14 +309,9 @@ func (a *app) minePage(c *ui.Context) {
 		ui.Grid(c).Columns(4).Gap(10).Children(func() {
 			entry("mine-daily", iconDaily, "每日推荐", func() { a.open(route{page: pageDaily}) })
 			entry("mine-charts", iconCharts, "排行榜", func() { a.open(route{page: pageCharts}) })
-			entry("mine-liked", iconHeart, "我喜欢的", func() {
-				if len(a.liked) == 0 {
-					a.toast = "还没有喜欢的歌曲"
-					return
-				}
-				a.open(route{page: pageUser, id: id})
-			})
+			entry("mine-liked", iconHeart, "我喜欢的", func() { a.openLiked() })
 			entry("mine-download", iconDownload, "下载", func() { a.open(route{page: pageDownloads}) })
+			entry("mine-recent", iconClock, "最近播放", func() { a.open(route{page: pagePlaylist, id: recentID}) })
 			entry("mine-local", iconFolder, "本地音乐", func() { a.open(route{page: pageLocal}) })
 			entry("mine-cloud", iconCloud, "音乐云盘", func() { a.open(route{page: pageCloud}) })
 			entry("mine-podcast", iconPodcast, "听书", func() { a.open(route{page: pagePodcasts}) })
@@ -302,26 +320,53 @@ func (a *app) minePage(c *ui.Context) {
 			entry("mine-settings", iconSettings, "设置", func() { a.open(route{page: pageSettings}) })
 		})
 
-		a.section(c, "创建的歌单")
-		switch {
-		case d == nil || d.loading > 0:
-			a.playlistCardsSkeleton(c, a.pageShimmer(c), a.columns(c, 168), 168, false)
-		case len(d.playlists) == 0:
-			a.empty(c, "还没有创建歌单")
-		default:
-			ui.Grid(c).Columns(a.columns(c, 168)).GapX(20).GapY(28).Children(func() {
-				for i := range d.playlists {
-					a.playlistCard(c.Key(fmt.Sprintf("mine-%d", d.playlists[i].ID)), &d.playlists[i])
-				}
-			})
+		// 歌单: what they made and what they saved, behind one control, with
+		// the way to make one beside it, as the sidebar has.
+		ui.Row(c).AlignItems(ui.Center).Margin(34, 0, 14, 0).Children(func() {
+			ui.Text(c, "歌单").FontSize(19).FontWeight(700).LetterSpacing(-0.3).Grow(1)
+			if pillButtonSized(c.Key("mine-new"), iconPlus, "新建", p.hover.Over(p.bg), p.text, true).Clicked() {
+				a.newPlaylist(nil)
+			}
+		})
+		a.minePlaylists(c)
+	})
+}
+
+// mineTabMade and mineTabSaved are the two lists 我的 switches between: the
+// playlists the listener made, and the ones they saved from others.
+const (
+	mineTabMade = iota
+	mineTabSaved
+)
+
+// minePlaylists is 我的 playlists: the ones made and the ones saved, one
+// list at a time behind mygo's segmented control, as the system's own
+// libraries are. Stacked, the second grid began a screen and a half down
+// and the page read as one long list of the same covers.
+func (a *app) minePlaylists(c *ui.Context) {
+	if !a.mineLoaded {
+		// Read once they sign in, and again when a list changes: the page
+		// asks for them itself, in case it opened before they arrived.
+		if a.profile != nil && !a.mineAsking {
+			a.loadMine(a.profile.UserID)
 		}
-		if len(a.saved) > 0 {
-			a.section(c, "收藏的歌单")
-			ui.Grid(c).Columns(a.columns(c, 168)).GapX(20).GapY(28).Children(func() {
-				for i := range a.saved {
-					a.playlistCard(c.Key(fmt.Sprintf("saved-%d", a.saved[i].ID)), &a.saved[i])
-				}
-			})
+		a.playlistCardsSkeleton(c, a.pageShimmer(c), a.columns(c, 168), 168, false)
+		return
+	}
+	made, saved := a.mine, a.saved
+	a.segmentedTabs(c, &a.mineTab,
+		[]string{fmt.Sprintf("创建 %d", len(made)), fmt.Sprintf("收藏 %d", len(saved))}, "歌单：创建与收藏")
+	lists, none := made, "还没有创建歌单"
+	if a.mineTab == mineTabSaved {
+		lists, none = saved, "还没有收藏的歌单"
+	}
+	if len(lists) == 0 {
+		a.empty(c, none)
+		return
+	}
+	ui.Grid(c).Columns(a.columns(c, 168)).GapX(20).GapY(28).Children(func() {
+		for i := range lists {
+			a.playlistCard(c.Key(fmt.Sprintf("mine-%d", lists[i].ID)), &lists[i])
 		}
 	})
 }

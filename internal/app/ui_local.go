@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -132,10 +133,20 @@ func (a *app) localDir() string {
 }
 
 // loadLocal shows the songs of the local library, scanning its folder the
-// first time the page shows, or once the folder has changed.
+// first time the page shows, once the folder has changed, and again when what
+// is in the folder has: a download that landed in it, or a song copied in from
+// a computer, is read without the listener asking for a scan.
 func (a *app) loadLocal() {
-	if a.localLoading || !a.localScanned.IsZero() && a.localScannedDir == a.localDir() {
+	if a.localLoading {
 		return
+	}
+	dir := a.localDir()
+	if !a.localScanned.IsZero() && a.localScannedDir == dir {
+		// Nothing named what the folder holds, as a phone's shared storage
+		// names nothing: the scan stands until it is asked for again.
+		if stamp := localStamp(dir); stamp == "" || stamp == a.localStamp {
+			return
+		}
 	}
 	a.scanLocal()
 }
@@ -153,34 +164,161 @@ func (a *app) scanLocal() {
 		return
 	}
 	a.localLoading, a.localErr = true, ""
+	a.localProg.reset()
+	ctx, cancel := context.WithCancel(context.Background())
+	a.localScanStop = cancel
 	go func() {
-		tracks, skipped, err := a.readLocal(dir)
+		tracks, skipped, unread, err := a.readLocal(ctx, dir)
 		a.post(func() {
-			a.localLoading = false
+			a.localLoading, a.localScanStop = false, nil
+			if ctx.Err() != nil {
+				a.toast = "已停止扫描"
+				return
+			}
 			if err != nil {
 				a.localErr = "无法读取这个文件夹，请重新选择"
 				return
 			}
 			a.setLocal(tracks, skipped)
-			a.localScannedDir = dir
+			a.localUnread = unread
+			a.localScannedDir, a.localStamp = dir, localStamp(dir)
 		})
 	}()
+}
+
+// invalidateLocal forgets the scan of the local library, which something
+// outside the page may have changed: a download that landed in its folder, or
+// a song added to it. The page reads the folder again when it shows, and at
+// once when it is the page showing.
+func (a *app) invalidateLocal() {
+	a.localScanned, a.localStamp = time.Time{}, ""
+	if a.route.page == pageLocal {
+		a.scanLocal()
+	}
+}
+
+// stopLocalScan stops the scan under way. What it had read is dropped: a
+// library read halfway would list songs the listener did not ask to see.
+func (a *app) stopLocalScan() {
+	if a.localScanStop != nil {
+		a.localScanStop()
+	}
+}
+
+// localScanProgress says how far the scan has got, and asks the view to draw
+// it now and then rather than for every file.
+func (a *app) localScanProgress(done, total int) {
+	a.localProg.seen(done, total)
+	if a.localProg.due() {
+		a.post(func() {})
+	}
 }
 
 // readLocal reads the songs of a folder, off the UI thread. Android 11 and
 // later hide shared folders from a Go directory walk: there the native plugin
 // lists the document tree the listener picked, and Go reads the files it
 // names where they are. The other platforms, and the app's own folder, are
-// walked as always.
-func (a *app) readLocal(dir string) ([]local.Track, int, error) {
+// walked as always. It also answers how many files the platform found in a
+// place it could not name, which a cloud provider's folder is.
+func (a *app) readLocal(ctx context.Context, dir string) (tracks []local.Track, skipped, unread int, err error) {
 	if scansDocumentTree && a.settings.LocalPicked {
-		paths, err := listLocalFolder(context.Background())
+		paths, unread, err := listLocalFolder(context.Background())
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, 0, err
 		}
-		return local.ScanFiles(paths)
+		tracks, skipped, err := local.ScanFiles(paths)
+		return tracks, skipped, unread, err
 	}
-	return local.Scan(dir)
+	tracks, skipped, err = local.ScanDir(ctx, dir, a.localScanProgress)
+	return tracks, skipped, 0, err
+}
+
+// localStamp is what a folder of songs looks like: how many things sit in it,
+// how big they are, and the newest of their changes. A song downloaded into
+// it, or a folder copied in from elsewhere, changes it — and so does a song
+// put in one of its folders, whose own change the folder above it shows.
+func localStamp(dir string) string {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return ""
+	}
+	var newest, size int64
+	for _, e := range ents {
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		if mt := info.ModTime().UnixNano(); mt > newest {
+			newest = mt
+		}
+		size += info.Size()
+	}
+	return fmt.Sprintf("%d:%d:%d", len(ents), newest, size)
+}
+
+// scanProgress is how far a scan has got: the files it has read of the files
+// it found. The scan reads a few at a time, so the counts are kept apart from
+// the view, which reads them as it draws, and are held by pointer so that a
+// copy of the app shares the counts it was reading.
+type scanProgress struct {
+	done, total, told *atomic.Int64
+}
+
+func (p *scanProgress) reset() {
+	if p.done == nil {
+		p.done, p.total, p.told = new(atomic.Int64), new(atomic.Int64), new(atomic.Int64)
+		return
+	}
+	p.done.Store(0)
+	p.total.Store(0)
+	p.told.Store(0)
+}
+
+func (p *scanProgress) seen(done, total int) {
+	if p.done == nil {
+		return
+	}
+	p.done.Store(int64(done))
+	p.total.Store(int64(total))
+}
+
+func (p *scanProgress) get() (done, total int) {
+	if p.done == nil {
+		return 0, 0
+	}
+	return int(p.done.Load()), int(p.total.Load())
+}
+
+// due reports whether the view may be told how far the scan has got now: a
+// few times a second rather than for every file.
+func (p *scanProgress) due() bool {
+	if p.told == nil {
+		return false
+	}
+	now, last := time.Now().UnixNano(), p.told.Load()
+	if now-last < int64(200*time.Millisecond) {
+		return false
+	}
+	return p.told.CompareAndSwap(last, now)
+}
+
+// wireLocalSidecars gives the local library a way to read what sits beside a
+// song on a phone, where the audio permission reaches the songs and nothing
+// else: the words and the picture go through the folder the listener picked.
+func (a *app) wireLocalSidecars() {
+	if !scansDocumentTree || !folderInPlace() {
+		return
+	}
+	local.SidecarStat = func(paths []string) map[string]bool {
+		have, err := localfolder.Stat(context.Background(), paths)
+		if err != nil {
+			return nil
+		}
+		return have
+	}
+	local.SidecarRead = func(path string) ([]byte, error) {
+		return localfolder.Read(context.Background(), path)
+	}
 }
 
 // setLocal makes tracks the local library, as a scan of it found them.
@@ -476,22 +614,15 @@ func localMusicDir() (string, error) {
 // localMusicDirPath is localMusicDir; tests replace it.
 var localMusicDirPath = localMusicDir
 
-// addLocalSongs picks songs on a phone and copies them into the app's
-// folder, which the local library then reads. A phone gives an app no folder
-// of another app's: the copies a picker hands over are temporary, and
-// Android's folder picker answers with a tree the dialog cannot read, so
-// with a folder chosen nothing happens. Songs copied here stay.
+// addLocalSongs picks songs and copies them into the app's folder, which the
+// local library then reads. It is the one place the app keeps a copy of a
+// song: a folder chosen instead is read where it lies. A phone picks with the
+// system's picker, which reaches the phone's storage; the desktop with its
+// dialog, which has no backend on a phone and would answer nothing.
 func (a *app) addLocalSongs() {
 	go func() {
-		paths, err := openLocalDialog(mygo.OpenDialogOptions{
-			Title:       "添加歌曲",
-			ButtonLabel: "添加",
-			Multiple:    true,
-			Filters: []mygo.FileFilter{{
-				Name:       "音频",
-				Extensions: []string{"mp3", "flac", "ogg", "oga", "opus", "m4a", "mp4", "m4b", "wav"},
-			}},
-		})
+		paths, release, err := a.pickAudio("添加歌曲", "添加")
+		defer release()
 		if err != nil || len(paths) == 0 {
 			return
 		}
@@ -655,6 +786,21 @@ func (a *app) localGroupHeader(c *ui.Context, kind int, name, artist string, son
 	if kind == localPickAlbum {
 		radius = 14
 	}
+	if a.phone {
+		// A phone has no width for a 148-point sleeve beside 28-point type
+		// and a row of buttons: the page's head is the same as an album's,
+		// and the buttons follow under it.
+		a.phoneDetailHead(c, cover, sub, name, "", "", kind != localPickAlbum)
+		ui.Row(c).Gap(10).Wrap().Margin(0, 0, 20, 0).Children(func() {
+			if pillButton(c.Key("play"), iconPlay, "播放全部", p.accent, p.onAccent).Clicked() {
+				a.pl.PlayQueue(songs, firstPlayable(songs))
+			}
+			if pillButton(c.Key("back"), iconBack, "返回", p.hover.Over(p.bg), p.text).Clicked() {
+				a.localPick("")
+			}
+		})
+		return
+	}
 	ui.Row(c).Gap(24).AlignItems(ui.End).Padding(0, 0, 24, 0).Children(func() {
 		ui.Box(c).Size(148, 148).Radius(radius).Shadow(0, 14, 32, -10, p.cardShade).Children(func() {
 			a.coverFill(c, cover, 400, radius)
@@ -682,6 +828,11 @@ func (a *app) localHeader(c *ui.Context) {
 	switch {
 	case a.localLoading:
 		sub = "正在扫描…"
+		if done, total := a.localProg.get(); total > 0 {
+			// A library of thousands takes a while: say how far it has got,
+			// so that the page is not one word that never changes.
+			sub = fmt.Sprintf("正在扫描… %d/%d", done, total)
+		}
 	case len(a.localTracks) > 0:
 		sub = fmt.Sprintf("%d 首", len(a.localTracks))
 		if a.localArtistN > 0 {
@@ -690,8 +841,13 @@ func (a *app) localHeader(c *ui.Context) {
 		if a.localSkipped > 0 {
 			sub += fmt.Sprintf(" · %d 首暂不支持", a.localSkipped)
 		}
+		if a.localUnread > 0 {
+			// Files inside a folder the system will not name, as a cloud
+			// provider's are: said rather than passed over in silence.
+			sub += fmt.Sprintf(" · %d 首无法读取", a.localUnread)
+		}
 	}
-	a.heading(c, "本地音乐", sub)
+	a.pageHeading(c, "本地音乐", sub)
 	pill := pillButton
 	if a.phone {
 		// Three full-size pills do not fit a phone's content width.
@@ -710,6 +866,12 @@ func (a *app) localHeader(c *ui.Context) {
 		pickLabel = "重新选择"
 	}
 	buttons := func() {
+		if a.localLoading {
+			// A scan of a large library takes minutes: it can be given up.
+			if iconButton(c.Key("local-stop"), iconX, 18, p.text, "停止扫描").Clicked() {
+				a.stopLocalScan()
+			}
+		}
 		if pill(c.Key("local-dir"), iconFolder, pickLabel, p.hover.Over(p.bg), p.text).Clicked() {
 			a.chooseLocalDir()
 		}
@@ -742,7 +904,7 @@ func (a *app) localHeader(c *ui.Context) {
 	// edge, and an empty library offers the same actions below, so the
 	// header would only say it twice.
 	if a.phone {
-		if len(a.localTracks) > 0 {
+		if a.localLoading || len(a.localTracks) > 0 {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Margin(0, 0, 10, 0).Children(buttons)
 		}
 	} else {

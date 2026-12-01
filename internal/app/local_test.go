@@ -341,6 +341,60 @@ func TestPhoneLocalAddsSongs(t *testing.T) {
 	t.Fatal("the song picked was not copied into the app's folder")
 }
 
+// With the folder plugin, a phone picks songs with the system's picker: the
+// desktop's dialog has no backend on it, and would answer nothing, so the
+// button would look dead.
+func TestPhoneLocalAddsSongsWithItsPicker(t *testing.T) {
+	folderInPlace = func() bool { return true }
+	t.Cleanup(func() { folderInPlace = localfolder.Available })
+	src := t.TempDir()
+	song := filepath.Join(src, "晴天.mp3")
+	if err := os.WriteFile(song, []byte("song"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "Music")
+
+	oldPick, oldRelease := pickAudioFiles, releaseAudioFiles
+	t.Cleanup(func() { pickAudioFiles, releaseAudioFiles = oldPick, oldRelease })
+	picked := 0
+	pickAudioFiles = func(context.Context) ([]string, error) { picked++; return []string{song}, nil }
+	released := 0
+	releaseAudioFiles = func(context.Context) error { released++; return nil }
+	// The dialog is the desktop's, and a phone has none.
+	openLocalDialog = func(mygo.OpenDialogOptions) ([]string, error) {
+		t.Error("the phone opened the desktop's dialog")
+		return nil, nil
+	}
+	t.Cleanup(func() { openLocalDialog = mygo.Dialog.Open })
+	localMusicDirPath = func() (string, error) { return dir, nil }
+	t.Cleanup(func() { localMusicDirPath = localMusicDir })
+
+	a := phoneApp(t)
+	a.settings = defaultSettings()
+	a.settings.LocalDir = t.TempDir()
+	a.localScanned, a.localScannedDir = time.Now(), a.settings.LocalDir
+	a.route = route{page: pageLocal}
+	tt := ui.NewTester(a.view, 390, 844)
+	tt.Frame()
+	if err := tt.Click("添加歌曲"); err != nil {
+		t.Fatalf("the phone's local page has no way to add songs: %v", err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if b, err := os.ReadFile(filepath.Join(dir, "晴天.mp3")); err == nil && string(b) == "song" {
+			if picked != 1 {
+				t.Errorf("the picker was asked %d times", picked)
+			}
+			if released == 0 {
+				t.Error("the picker's hold on the file was never given back")
+			}
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("the song picked was not copied into the app's folder")
+}
+
 // The desktop keeps picking a folder, whose songs the library reads where
 // they are.
 func TestDesktopLocalPicksAFolder(t *testing.T) {
@@ -513,13 +567,13 @@ func TestAndroidLocalReadsTheDocumentTree(t *testing.T) {
 	scansDocumentTree = true
 	t.Cleanup(func() { scansDocumentTree = runtime.GOOS == "android" })
 	called := false
-	listLocalFolder = func(context.Context) ([]string, error) {
+	listLocalFolder = func(context.Context) ([]string, int, error) {
 		called = true
 		return []string{
 			filepath.Join(sub, "01 晴天.mp3"),
 			filepath.Join(sub, "02 江南.flac"),
 			filepath.Join(dir, "cover.jpg"),
-		}, nil
+		}, 0, nil
 	}
 	t.Cleanup(func() { listLocalFolder = localfolder.List })
 
@@ -527,7 +581,7 @@ func TestAndroidLocalReadsTheDocumentTree(t *testing.T) {
 	a.settings = defaultSettings()
 	a.settings.LocalDir = dir
 	a.settings.LocalPicked = true
-	tracks, _, err := a.readLocal(dir)
+	tracks, _, _, err := a.readLocal(context.Background(), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -539,10 +593,10 @@ func TestAndroidLocalReadsTheDocumentTree(t *testing.T) {
 	}
 
 	// A tree that cannot be listed is an error, not an empty library.
-	listLocalFolder = func(context.Context) ([]string, error) {
-		return nil, errors.New("permission gone")
+	listLocalFolder = func(context.Context) ([]string, int, error) {
+		return nil, 0, errors.New("permission gone")
 	}
-	if _, _, err := a.readLocal(dir); err == nil {
+	if _, _, _, err := a.readLocal(context.Background(), dir); err == nil {
 		t.Error("a folder that cannot be listed read as an empty library")
 	}
 }

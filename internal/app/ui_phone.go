@@ -70,6 +70,9 @@ func (a *app) phoneTitle() string {
 	case pageCharts, pageRanking:
 		return "排行榜"
 	case pagePlaylist:
+		if a.route.id == recentID {
+			return "最近播放"
+		}
 		return "歌单"
 	case pageSearch:
 		if a.route.query == "" {
@@ -147,12 +150,43 @@ func (a *app) phoneView(c *ui.Context, npOpen, npSettled bool) {
 	ui.Column(c).Fill().Children(func() {
 		a.phoneTop(c)
 		a.phonePages(c)
+		a.selectBarPhone(c)
 		a.phonePlayer(c)
 		mobile.BottomBar(c, &selected, phoneBarButtons...)
+		a.phoneBackToTop(c)
 	})
 	if selected != startedOn {
 		a.phoneSelectTab(selected)
 	}
+}
+
+// phoneBackToTop is a floating button on long pages once a finger has
+// scrolled well down: one tap returns to the top. It only appears on the
+// pages that keep their place in a.pageScroll, which is what it scrolls
+// back. Pages listing songs in a ListState keep their offset there, so they
+// are left alone rather than given a button that would not move them.
+func (a *app) phoneBackToTop(c *ui.Context) {
+	if !a.phone || a.nowPlaying || !phoneUsesPageScroll(a.route.page) || a.pageScroll.Y < 320 {
+		return
+	}
+	b := mobile.FloatingButton(c.Key("back-to-top"), "回到顶部", func(p *ui.Painter, r ui.Rect, color ui.Color) {
+		p.Icon(iconUp, r, color)
+	})
+	b.Absolute().Right(16).Bottom(playerBarHeight + 76)
+	if b.Clicked() {
+		hapticSelection()
+		a.pageScroll.ScrollTo(0, 0, ui.Smooth)
+	}
+}
+
+// phoneUsesPageScroll reports whether a page keeps its scroll in the shared
+// a.pageScroll, the ones a back-to-top button can actually scroll.
+func phoneUsesPageScroll(p pageKind) bool {
+	switch p {
+	case pageHome, pageCharts, pageRanking, pageFM, pagePodcasts, pageArtist:
+		return true
+	}
+	return false
 }
 
 // npPageTurn is how long a page takes to slide away and the next to arrive,
@@ -196,10 +230,40 @@ func (a *app) phonePages(c *ui.Context) {
 	})
 }
 
+// phoneStackPage is the full-window page of a system-stack screen. The
+// router is outside it (see view); only the system bar is omitted, while the
+// app's player and tabs remain inside every screen.
+func (a *app) phoneStackPage(c *ui.Context, npOpen, npSettled bool) {
+	if npOpen && npSettled && a.npSwipe.offset.Y <= 0 {
+		return
+	}
+	selected := a.phoneTabOf(a.route)
+	startedOn := selected
+	ui.Column(c).Fill().Children(func() {
+		if !a.stack.InSystemStack(c) {
+			a.phoneTop(c)
+		}
+		ui.Box(c).Grow(1).Basis(0).FillWidth().Clip().Children(func() { a.content(c) })
+		a.selectBarPhone(c)
+		a.phonePlayer(c)
+		mobile.BottomBar(c, &selected, phoneBarButtons...)
+		a.phoneBackToTop(c)
+	})
+	if selected != startedOn {
+		a.phoneSelectTab(selected)
+	}
+}
+
 func (a *app) phoneTop(c *ui.Context) {
 	mobile.TopBar(c, mobile.TopBarOptions{
 		Title: a.phoneTitle(),
 		Leading: func() {
+			// Where the system shows a stack it draws its own back button,
+			// and handles the edge swipe; drawing ours as well would put
+			// two back arrows on the screen.
+			if a.systemStackActive() && a.stack.InSystemStack(c) {
+				return
+			}
 			// The root page of a tab has no back button, even when earlier
 			// tab switches left entries in the history.
 			if len(a.history) == 0 || a.isPhoneTabRoot(a.route) {

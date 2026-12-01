@@ -78,9 +78,18 @@ func TestPhoneNowPlayingControls(t *testing.T) {
 		t.Fatalf("Now Playing has no tappable pane tab: %v", err)
 	}
 	tt.Frame()
-	if a.npPane != paneQueue {
-		t.Errorf("tapping 待播清单 left pane %d, want queue", a.npPane)
+	if !a.npQueueOpen {
+		t.Error("tapping 待播清单 did not bring the queue up")
 	}
+	if a.npPager.Page != 0 {
+		t.Errorf("the queue turned the page to %d; the cover stays in sight", a.npPager.Page)
+	}
+	// The sheet is over the view: close it before reaching the chevron
+	// under it.
+	a.npQueueOpen = false
+	tt.Frame()
+	advanceFrames(tt, 500*time.Millisecond)
+	tt.Frame()
 	if err := tt.Click("关闭"); err != nil {
 		t.Fatalf("Now Playing has no tappable close: %v", err)
 	}
@@ -91,12 +100,17 @@ func TestPhoneNowPlayingControls(t *testing.T) {
 }
 
 // The phone's Now Playing opens on the cover, and the two buttons under the
-// controls open the comments and the queue on the second page.
-func TestPhonePlayerPages(t *testing.T) {
+// controls bring the comments and the queue up as sheets over it: the song
+// stays in sight, and neither turns the page away from the cover.
+func TestPhonePlayerSheets(t *testing.T) {
 	for _, tc := range []struct {
 		button string
-		pane   int
-	}{{"评论按钮", paneComments}, {"歌曲列表按钮", paneQueue}} {
+		open   func(a *app) bool
+		label  string
+	}{
+		{"评论按钮", func(a *app) bool { return a.npCommentsOpen }, "评论"},
+		{"歌曲列表按钮", func(a *app) bool { return a.npQueueOpen }, "待播清单"},
+	} {
 		t.Run(tc.button, func(t *testing.T) {
 			a := phonePlayingApp(t)
 			a.pl.SetLyrics(nil)
@@ -113,13 +127,16 @@ func TestPhonePlayerPages(t *testing.T) {
 				t.Fatalf("no tappable %s under the controls: %v", tc.button, err)
 			}
 			tt.Frame()
-			advanceFrames(tt, 700*time.Millisecond)
+			advanceFrames(tt, 500*time.Millisecond)
 			tt.Frame()
-			if a.npPane != tc.pane {
-				t.Errorf("%s left pane %d, want %d", tc.button, a.npPane, tc.pane)
+			if !tc.open(a) {
+				t.Errorf("%s did not bring its sheet up", tc.button)
 			}
-			if a.npPager.Page != 1 {
-				t.Errorf("%s left page %d, want the pane page (1)", tc.button, a.npPager.Page)
+			if a.npPager.Page != 0 {
+				t.Errorf("%s turned the page to %d; the cover stays", tc.button, a.npPager.Page)
+			}
+			if !tt.HasText(tc.label) {
+				t.Errorf("the sheet says nothing: %v", tt.Texts())
 			}
 		})
 	}

@@ -34,6 +34,18 @@ func (a *app) shareTrack(tr *netease.Track) {
 	_ = share(o)
 }
 
+// shareFile hands a file of the listener's own to another app through the
+// system sheet. A phone has no file manager to show the file in, so this is
+// what its "share" asks for; the desktops keep revealPath.
+func (a *app) shareFile(path string) {
+	if path == "" {
+		return
+	}
+	if err := share(mygo.ShareOptions{Files: []string{path}}); err != nil {
+		a.toast = "分享失败"
+	}
+}
+
 // safeArea reports the insets the system draws over a window, in DIPs:
 // a phone's bars, cutout and keyboard. Tests replace it. On a desktop MyGo
 // reports zeros.

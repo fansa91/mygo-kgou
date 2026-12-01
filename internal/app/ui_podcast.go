@@ -189,41 +189,66 @@ func (a *app) podcastPage(c *ui.Context) {
 	pod := d.podcast
 	cur := a.pl.Current()
 	a.scrollPage(c, func() {
-		ui.Row(c).Gap(28).AlignItems(ui.End).Padding(0, 0, 8, 0).Children(func() {
-			ui.Box(c).Size(212, 212).Radius(14).Shadow(0, 18, 40, -10, p.cardShade).Children(func() {
-				a.coverFill(c, pod.PicURL, 600, 14)
-			})
-			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
-				kind := "听书"
-				if pod.Category != "" {
-					kind += " · " + pod.Category
+		kind := "听书"
+		if pod.Category != "" {
+			kind += " · " + pod.Category
+		}
+		meta := fmt.Sprintf("%d 期 · %s 人订阅", pod.ProgramCount, count(int(pod.SubCount)))
+		if pod.DJ.Nickname != "" {
+			meta = pod.DJ.Nickname + " · " + meta
+		}
+		desc := strings.TrimSpace(pod.Description)
+		if a.phone {
+			// A phone sets the cover beside the name, the way an album's
+			// page does, and puts the buttons on a row of their own: the
+			// desktop's 212 points beside 30-point type leave no width for
+			// them across 390.
+			a.phoneDetailHead(c, pod.PicURL, kind, pod.Name, meta, strings.ReplaceAll(desc, "\n", " "), false)
+			ui.Row(c).Gap(10).Wrap().Margin(0, 0, 22, 0).Children(func() {
+				if pillButton(c.Key("play"), iconPlay, "播放", p.accent, p.onAccent).Clicked() {
+					a.playProgram(d, 0)
 				}
-				ui.Text(c, kind).FontSize(12).FontWeight(600).TextColor(p.accent)
-				ui.Text(c, pod.Name).FontSize(30).FontWeight(800).LetterSpacing(-0.6).MaxLines(2).LineHeight(1.2)
-				ui.RichText(c).FontSize(13).TextColor(p.muted).Children(func() {
-					if pod.DJ.UserID != 0 {
-						a.link(c.Key("dj"), pod.DJ.Nickname, p.muted, p.text, route{page: pageUser, id: pod.DJ.UserID})
-						ui.Text(c, " · ")
-					}
-					ui.Text(c, fmt.Sprintf("%d 期 · %s 人订阅", pod.ProgramCount, count(int(pod.SubCount))))
-				})
-				if desc := strings.TrimSpace(pod.Description); desc != "" {
-					ui.Text(c, strings.ReplaceAll(desc, "\n", " ")).FontSize(12.5).TextColor(p.muted).MaxLines(2).LineHeight(1.45).Margin(2, 0, 0, 0)
+				icon, label := iconPlus, "订阅"
+				if pod.Subed {
+					icon, label = iconCheck, "已订阅"
 				}
-				ui.Row(c).Gap(10).Margin(10, 0, 0, 0).Children(func() {
-					if pillButton(c.Key("play"), iconPlay, "播放", p.accent, p.onAccent).Clicked() {
-						a.playProgram(d, 0)
+				if pillButton(c.Key("subscribe"), icon, label, p.hover.Over(p.bg), p.text).Clicked() {
+					a.toggleSubscribe(d)
+				}
+			})
+		} else {
+			ui.Row(c).Gap(28).AlignItems(ui.End).Padding(0, 0, 8, 0).Children(func() {
+				ui.Box(c).Size(212, 212).Radius(14).Shadow(0, 18, 40, -10, p.cardShade).Children(func() {
+					a.coverFill(c, pod.PicURL, 600, 14)
+				})
+				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
+					ui.Text(c, kind).FontSize(12).FontWeight(600).TextColor(p.accent)
+					ui.Text(c, pod.Name).FontSize(30).FontWeight(800).LetterSpacing(-0.6).MaxLines(2).LineHeight(1.2)
+					ui.RichText(c).FontSize(13).TextColor(p.muted).Children(func() {
+						if pod.DJ.UserID != 0 {
+							a.link(c.Key("dj"), pod.DJ.Nickname, p.muted, p.text, route{page: pageUser, id: pod.DJ.UserID})
+							ui.Text(c, " · ")
+						}
+						ui.Text(c, fmt.Sprintf("%d 期 · %s 人订阅", pod.ProgramCount, count(int(pod.SubCount))))
+					})
+					if desc != "" {
+						ui.Text(c, strings.ReplaceAll(desc, "\n", " ")).FontSize(12.5).TextColor(p.muted).MaxLines(2).LineHeight(1.45).Margin(2, 0, 0, 0)
 					}
-					icon, label := iconPlus, "订阅"
-					if pod.Subed {
-						icon, label = iconCheck, "已订阅"
-					}
-					if pillButton(c.Key("subscribe"), icon, label, p.hover.Over(p.bg), p.text).Clicked() {
-						a.toggleSubscribe(d)
-					}
+					ui.Row(c).Gap(10).Margin(10, 0, 0, 0).Children(func() {
+						if pillButton(c.Key("play"), iconPlay, "播放", p.accent, p.onAccent).Clicked() {
+							a.playProgram(d, 0)
+						}
+						icon, label := iconPlus, "订阅"
+						if pod.Subed {
+							icon, label = iconCheck, "已订阅"
+						}
+						if pillButton(c.Key("subscribe"), icon, label, p.hover.Over(p.bg), p.text).Clicked() {
+							a.toggleSubscribe(d)
+						}
+					})
 				})
 			})
-		})
+		}
 		// The episodes' section and, beside its name, the order's switch:
 		// the newest first, or the oldest. The choice stays across restarts.
 		orderLabel := "正序"
@@ -448,7 +473,7 @@ func (a *app) podcastsPage(c *ui.Context) {
 	ui.Scroll(c.Key("podcasts")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pagePad, bottom+48, pagePad).ScrollbarInsets(top, 0, bottom, 0).Children(func() {
 		a.startMark(c)
 		defer a.endMark(c)
-		a.heading(c, "听书", "")
+		a.pageHeading(c, "听书", "")
 		cols := a.columns(c, 150)
 		if !t.hotPage.loaded {
 			s := a.pageShimmer(c)
@@ -474,9 +499,9 @@ func (a *app) podcastsPage(c *ui.Context) {
 				}
 			})
 		}
-list("我的订阅", t.subs)
-	list("精选听书", t.picks)
-	list("热门听书", t.hot)
+		list("我的订阅", t.subs)
+		list("精选听书", t.picks)
+		list("热门听书", t.hot)
 		a.pageFoot(c, &t.hotPage, a.loadHotPodcasts)
 	})
 }
@@ -493,7 +518,7 @@ func (a *app) podcastCard(c *ui.Context, pod *netease.Podcast) {
 		sub = pod.DJ.Nickname
 	}
 	id := pod.ID
-	if a.coverCard(c, pod.Name, pod.PicURL, pod.PlayCount, sub, func() { a.playPodcast(id) }) {
+	if a.coverCard(c, pod.Name, pod.PicURL, pod.PlayCount, sub, func() { a.playPodcast(id) }, nil, nil) {
 		a.open(route{page: pagePodcast, id: id})
 	}
 }

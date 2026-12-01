@@ -242,7 +242,7 @@ func TestPhonePageTapDoesNotBounceBackToTheTab(t *testing.T) {
 
 	// A playlist card of the same page opens its playlist, not the tab.
 	a.phoneSelectTab(3)
-	a.users[42] = &userData{playlists: []netease.Playlist{{ID: 7, Name: "我的歌单"}}}
+	a.mine, a.mineLoaded = []netease.Playlist{{ID: 7, Name: "我的歌单"}}, true
 	tt.Frame()
 	if err := tt.Click("我的歌单"); err != nil {
 		t.Fatal(err)
@@ -351,8 +351,10 @@ func TestPhoneMineEntriesOpenTheirPages(t *testing.T) {
 	}{
 		{"每日推荐", pageDaily},
 		{"排行榜", pageCharts},
-		{"我喜欢的", pageUser},
+		// 我喜欢的 opens the playlist of the liked songs, which
+		// TestPhoneMineOpensTheLikedSongs covers: it has a page of its own.
 		{"下载", pageDownloads},
+		{"最近播放", pagePlaylist},
 		{"本地音乐", pageLocal},
 		{"音乐云盘", pageCloud},
 		{"听书", pagePodcasts},

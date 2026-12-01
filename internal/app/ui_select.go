@@ -99,44 +99,76 @@ func (a *app) selectBar(c *ui.Context) {
 	ui.Row(c.Key("select-bar")).Absolute().Left(0).Right(0).Bottom(playerBarHeight).
 		Height(48).PaddingX(20).Gap(14).AlignItems(ui.Center).
 		Background(p.sidebar).BorderWidth(0, 1, 0, 0).BorderColor(p.hairline).Children(func() {
-		// Selecting: what is marked, how to mark it all, and where it goes.
-		n := len(a.selected)
-		if n > 0 {
-			ui.Textf(c, "已选 %d 首", n).FontSize(13).FontWeight(600)
-		} else {
-			ui.Text(c, "点歌曲勾选，或全选").FontSize(13).TextColor(p.muted)
-		}
-		// All or none of the list's songs.
-		markedAll := false
-		if len(a.selectTracks) > 0 {
-			markedAll = true
-			for _, tr := range a.selectTracks {
-				if a.selected[tr.ID] == nil {
-					markedAll = false
-					break
-				}
+		a.selectActions(c, false)
+	})
+}
+
+// selectBarPhone is the same bar on a phone, where it takes its place in the
+// column over the player strip rather than floating at the height of the
+// desktop's player bar: a phone has no such bar, and the select had no bar
+// at all there — a page could be put into selecting with no way to mark all
+// of it, to download, or to leave.
+func (a *app) selectBarPhone(c *ui.Context) {
+	if !a.selectPage() || !a.selecting {
+		return
+	}
+	p := a.pal
+	ui.Row(c.Key("select-bar")).FillWidth().Padding(8, 12).Gap(8).AlignItems(ui.Center).
+		Background(p.sidebar).BorderWidth(0, 1, 0, 0).BorderColor(p.hairline).Children(func() {
+		a.selectActions(c, true)
+	})
+}
+
+// selectActions is what both bars hold: what is marked, the two ways to mark
+// more or none, where the marked songs go, and the way out. compact is the
+// phone's, where three full-size pills and a count run off the screen.
+func (a *app) selectActions(c *ui.Context, compact bool) {
+	p := a.pal
+	// Selecting: what is marked, how to mark it all, and where it goes.
+	n := len(a.selected)
+	if n > 0 {
+		ui.Textf(c, "已选 %d 首", n).FontSize(13).FontWeight(600)
+	} else {
+		ui.Text(c, "点歌曲勾选，或全选").FontSize(13).TextColor(p.muted)
+	}
+	if compact {
+		ui.Spacer(c)
+	}
+	// All or none of the list's songs.
+	markedAll := false
+	if len(a.selectTracks) > 0 {
+		markedAll = true
+		for _, tr := range a.selectTracks {
+			if a.selected[tr.ID] == nil {
+				markedAll = false
+				break
 			}
 		}
-		allLabel := "取消全选"
-		if !markedAll {
-			allLabel = "全选"
-		}
-		if pillButton(c.Key("select-all"), iconCheck, allLabel, p.hover.Over(p.bg), p.text).Clicked() {
-			a.selectAll()
-		}
-		// The marked songs to the downloads.
-		dl := pillButton(c.Key("select-download"), iconDown, "下载所选", p.accent, p.onAccent)
-		if n == 0 {
-			dl.Disabled(true).Opacity(0.5)
-		}
-		if dl.Clicked() {
-			a.downloadSelected()
-		}
-		// Back to the list playing.
-		if pillButton(c.Key("select-cancel"), iconX, "取消", p.hover.Over(p.bg), p.text).Clicked() {
-			a.toggleSelectMode()
-		}
-	})
+	}
+	allLabel := "取消全选"
+	if !markedAll {
+		allLabel = "全选"
+	}
+	if pillButtonSized(c.Key("select-all"), iconCheck, allLabel, p.hover.Over(p.bg), p.text, compact).Clicked() {
+		a.selectAll()
+	}
+	// The marked songs to the downloads. A phone has no room for the
+	// words and the count both.
+	dlLabel := "下载所选"
+	if compact {
+		dlLabel = "下载"
+	}
+	dl := pillButtonSized(c.Key("select-download"), iconDown, dlLabel, p.accent, p.onAccent, compact)
+	if n == 0 {
+		dl.Disabled(true).Opacity(0.5)
+	}
+	if dl.Clicked() {
+		a.downloadSelected()
+	}
+	// Back to the list playing.
+	if pillButtonSized(c.Key("select-cancel"), iconX, "取消", p.hover.Over(p.bg), p.text, compact).Clicked() {
+		a.toggleSelectMode()
+	}
 }
 
 // selectMark draws a row's check while the list selects: a filled ring when

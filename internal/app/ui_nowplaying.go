@@ -134,6 +134,40 @@ func (a *app) nowPlayingView(c *ui.Context) {
 		// paint over those in the flow.
 		ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Children(func() { a.nowPlayingBody(c, tr, art, accent, w, h, pointerIn) })
 	})
+	if a.phone {
+		a.npPhoneSheets(c, tr)
+	}
+}
+
+// npPhoneSheets are the queue and the comments as sheets over the cover,
+// rather than a page of their own: a finger keeps the song in sight while
+// it reads what comes next, and the sheet brings its grabber, its detents,
+// its drag down and Android's back key, which a page of the pager none of.
+func (a *app) npPhoneSheets(c *ui.Context, tr *netease.Track) {
+	dark := ui.Hex("#0b0b0d")
+	mobile.Sheet(c, &a.npQueueOpen, mobile.SheetOptions{
+		Detents:    []float32{0.5, 0.92},
+		Background: &dark,
+		Label:      "待播清单",
+	}, func() {
+		// The sheet is over the view, not in it: the view's white text
+		// does not reach here, so the pane says it again.
+		ui.Column(c).Grow(1).Basis(0).TextColor(white).Children(func() {
+			ui.Row(c).Height(34).Padding(0, 12, 0, 12).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, "待播清单").FontSize(16).FontWeight(700)
+				ui.Spacer(c)
+				ui.Textf(c, "%d 首", len(a.pl.Queue())).FontSize(12).TextColor(white.Alpha(0.5))
+			})
+			a.queuePane(c)
+		})
+	})
+	mobile.Sheet(c, &a.npCommentsOpen, mobile.SheetOptions{
+		Detents:    []float32{0.72, 0.94},
+		Background: &dark,
+		Label:      "评论",
+	}, func() {
+		ui.Column(c).Grow(1).Basis(0).TextColor(white).Children(func() { a.commentsPane(c, tr) })
+	})
 }
 
 // swipeDown lets a finger drag the phone's Now Playing down to close it, as
@@ -336,13 +370,18 @@ func (a *app) npPhonePages(c *ui.Context, tr *netease.Track, art *artwork, accen
 		a.npPager.Page = 0
 	}
 	a.npPhoneTabs(c)
-	mobile.PageView(c, &a.npPager, 2, func(i int) {
-		if i == 0 {
-			a.npPhoneCoverPage(c, tr, art, accent, w, h)
-		} else {
-			a.npPhonePanePage(c, tr, h)
-		}
-	}).Grow(1).Basis(0)
+	ui.Column(c).Grow(1).Basis(0).Children(func() {
+		mobile.PageView(c, &a.npPager, 2, func(i int) {
+			if i == 0 {
+				a.npPhoneCoverPage(c, tr, art, accent, w, h)
+			} else {
+				a.npPhonePanePage(c, tr, h)
+			}
+		}).Grow(1).Basis(0)
+		// Two pages, but nothing said a second one existed: the dots follow
+		// the swipe so the lyrics page is discoverable.
+		mobile.PageDots(c, a.npPager.Page, 2)
+	})
 }
 
 // npPhoneTabs is the row of icons that chooses what the phone's Now Playing
@@ -360,8 +399,17 @@ func (a *app) npPhoneTabs(c *ui.Context) {
 
 func (a *app) npPhoneTab(c *ui.Context, pane int, label string) {
 	b := ui.ButtonBase(c.Key(pane)).Size(38, 38).Center().Radius(19).FocusRing(false).Label(label)
+	// The queue and the comments are sheets rather than pages, so a tab
+	// lights for the sheet it opened, not for a page that is shown.
+	on := a.npPane == pane
+	switch pane {
+	case paneQueue:
+		on = a.npQueueOpen
+	case paneComments:
+		on = a.npCommentsOpen
+	}
 	bg, fg := ui.Transparent, white.Alpha(0.55)
-	if a.npPane == pane {
+	if on {
 		bg, fg = white.Alpha(0.14), white
 	}
 	b.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
@@ -494,21 +542,27 @@ func (a *app) npPaneShortcut(c *ui.Context, key string, icon *ui.SVG, label stri
 }
 
 // npPhonePanePage is the second page: whatever pane is selected, drawn under
-// the row of icons above the pages.
+// the row of icons above the pages. The queue and the comments never rest
+// here: they are sheets, so a state left by the desktop shows the lyrics.
 func (a *app) npPhonePanePage(c *ui.Context, tr *netease.Track, h float32) {
+	pane := a.npPane
+	if pane == paneQueue || pane == paneComments {
+		pane = paneLyrics
+		if tr.ProgramID != 0 {
+			pane = paneProgram
+		}
+	}
 	ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
 		ui.Box(c).Height(8)
-		switch a.npPane {
+		switch pane {
 		case paneLyrics:
 			a.lyricsPane(c, tr, h)
-		case paneComments:
-			a.commentsPane(c, tr)
 		case paneProgram:
 			a.programPane(c, tr)
 		case paneCaptions:
 			a.captionsPane(c, tr, h)
 		default:
-			a.queuePane(c)
+			a.lyricsPane(c, tr, h)
 		}
 	})
 }
@@ -605,8 +659,19 @@ func (a *app) paneTabs(c *ui.Context) {
 }
 
 // choosePane shows pane i in Now Playing, remembering lyrics or the stage,
-// whichever was chosen, for the next song.
+// whichever was chosen, for the next song. On a phone the queue and the
+// comments come up as sheets over the cover instead of a page of their own.
 func (a *app) choosePane(i int) {
+	if a.phone {
+		switch i {
+		case paneQueue:
+			a.npQueueOpen = true
+			return
+		case paneComments:
+			a.npCommentsOpen = true
+			return
+		}
+	}
 	a.npPane = i
 	if (i == paneLyrics || i == paneStage) && a.settings.LyricsStage != (i == paneStage) {
 		a.settings.LyricsStage = i == paneStage

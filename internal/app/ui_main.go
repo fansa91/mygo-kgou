@@ -16,6 +16,7 @@ func (a *app) view(c *ui.Context) {
 	// Decide the content layout once, before any page builds, so rotating
 	// a phone or resizing a window reshapes every page on the same frame.
 	a.layoutFromContext(c)
+	a.initStack()
 	t := *c.Theme()
 	a.pal = paletteFor(&t)
 	p := a.pal
@@ -41,7 +42,16 @@ func (a *app) view(c *ui.Context) {
 	}
 	npOpen, npSettled := a.npState(c)
 	root.Children(func() {
-		if a.phone {
+		if a.systemStackActive() {
+			// SystemStack must be the window's first router and fill it.
+			// Nesting it inside the phone bars makes UIKit's screen and
+			// the app's touch surface disagree, so cards cannot be tapped.
+			a.stack.View(c, func(r *ui.Route) {
+				a.followStackRoute()
+				r.Title(a.phoneTitle())
+				a.phoneStackPage(c, npOpen, npSettled)
+			}).Fill()
+		} else if a.phone {
 			a.phoneView(c, npOpen, npSettled)
 		} else {
 			page := ui.Row(c).Fill().AlignItems(ui.Stretch)
@@ -77,6 +87,10 @@ func (a *app) view(c *ui.Context) {
 	a.deletePlaylistDialog(c)
 	a.descDialog(c)
 	a.songSheetView(c)
+	a.playlistSheetView(c)
+	a.rankVolSheetView(c)
+	a.stageMenuView(c)
+	a.searchFilterDrawer(c)
 	if a.toast != "" {
 		c.Toast(a.toast)
 		a.toast = ""
@@ -137,6 +151,9 @@ func (a *app) open(r route) {
 		}
 	}
 	a.history, a.forward = append(a.history, a.route), nil
+	// A tab switch replaces the current system screen; a real step pushes
+	// a new one. Off a system-stack phone this is a no-op.
+	a.stackPush(r, a.navDir == 0)
 	a.show(r)
 }
 
@@ -155,6 +172,7 @@ func (a *app) show(r route) {
 		// Left before the typing paused: what was typed is given up.
 		a.live.reset("")
 	}
+	a.stackReplaceIfMoved(r)
 	a.load(r)
 }
 
@@ -198,6 +216,7 @@ func (a *app) back() {
 	r := a.history[len(a.history)-1]
 	a.history = a.history[:len(a.history)-1]
 	a.navDir = -1
+	a.stackBack()
 	a.show(r)
 }
 
@@ -212,6 +231,7 @@ func (a *app) goForward() {
 	a.forward = a.forward[:len(a.forward)-1]
 	a.nowPlaying = false
 	a.navDir = 1
+	a.stackForward()
 	a.show(r)
 }
 
@@ -234,6 +254,7 @@ func (a *app) sidebar(c *ui.Context) {
 			a.navItem(c, iconCharts, "排行榜", route{page: pageCharts})
 			a.navItem(c, iconPodcast, "听书", route{page: pagePodcasts})
 			a.navItem(c, iconNote, "本地音乐", route{page: pageLocal})
+			a.navItem(c, iconClock, "最近播放", route{page: pagePlaylist, id: recentID})
 			a.navItem(c, iconCloud, "音乐云盘", route{page: pageCloud})
 			a.navItem(c, iconDownload, "下载管理", route{page: pageDownloads})
 			if a.searched.query != "" {
@@ -253,7 +274,7 @@ func (a *app) sidebar(c *ui.Context) {
 
 func (a *app) navItem(c *ui.Context, icon *ui.SVG, label string, r route) {
 	p := a.pal
-	selected := a.route.page == r.page && !a.nowPlaying
+	selected := a.route.page == r.page && a.route.id == r.id && !a.nowPlaying
 	b := ui.ButtonBase(c.Key(label)).Height(34).PaddingX(10).Gap(10).Radius(8).AlignItems(ui.Center).Justify(ui.Start).FocusRing(false)
 	bg := ui.Transparent
 	switch {
@@ -494,6 +515,7 @@ func (a *app) loadHome() {
 		}
 		a.post(func() {
 			a.homeLoading = false
+			a.refresh.Refreshing = false
 			if err1 != nil && err2 != nil {
 				// Loading the new day's again, what shows stays, to try
 				// once more.
@@ -516,6 +538,20 @@ func (a *app) freshenHome() {
 	}
 }
 
+// refreshPage reloads the content of the page a finger pulled down. The
+// spinner the finger set stays up until the load posts its result back and
+// clears a.refresh.Refreshing. Home, charts and daily all come from loadHome;
+// a ranking is read again from scratch.
+func (a *app) refreshPage() {
+	switch a.route.page {
+	case pageRanking:
+		a.ranking, a.rankingErr = nil, ""
+		a.loadRanking(a.rankingTrack.ID)
+	default:
+		a.loadHome()
+	}
+}
+
 // beijing is NetEase's time, without daylight saving.
 var beijing = time.FixedZone("CST", 8*60*60)
 
@@ -531,6 +567,11 @@ func dailyRenewed(loaded, now time.Time) bool {
 }
 
 func (a *app) loadPlaylist(id int64, thenPlay bool) {
+	if id == recentID {
+		// The songs played last are the app's own: nothing to ask for.
+		a.recentPlaylist(thenPlay)
+		return
+	}
 	if pl := a.playlists[id]; pl != nil {
 		if thenPlay {
 			a.pl.PlayQueue(pl.Tracks, firstPlayable(pl.Tracks))

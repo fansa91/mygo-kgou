@@ -31,6 +31,23 @@ func (a *app) heading(c *ui.Context, title, sub string) {
 	})
 }
 
+// pageHeading is the heading of a page the bar over it already names. On a
+// phone the bar says 下载管理, so the page under it says only what it holds:
+// the name a second time, in 30-point type, is noise a small screen cannot
+// spare. The desktop, which has no bar over the page, keeps both.
+func (a *app) pageHeading(c *ui.Context, title, sub string) {
+	if !a.phone {
+		a.heading(c, title, sub)
+		return
+	}
+	if sub == "" {
+		ui.Box(c).Height(6)
+		return
+	}
+	ui.Text(c, sub).FontSize(12.5).FontWeight(600).TextColor(a.pal.muted).
+		LetterSpacing(0.2).Margin(2, 0, 16, 0)
+}
+
 func (a *app) section(c *ui.Context, title string) ui.Element {
 	return ui.Text(c, title).FontSize(19).FontWeight(700).LetterSpacing(-0.3).Margin(34, 0, 14, 0)
 }
@@ -63,7 +80,11 @@ func (a *app) homePage(c *ui.Context) {
 	}
 	now := c.Now()
 	top, bottom := a.insets(c)
-	ui.Scroll(c.Key("home")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pagePad, bottom+48, pagePad).ScrollbarInsets(top, 0, bottom, 0).Children(func() {
+	homeScroll := ui.Scroll(c.Key("home")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pagePad, bottom+48, pagePad).ScrollbarInsets(top, 0, bottom, 0)
+	if homeScroll.PullToRefresh(&a.refresh) {
+		a.refreshPage()
+	}
+	homeScroll.Children(func() {
 		a.startMark(c)
 		defer a.endMark(c)
 		hello := greeting(now)
@@ -117,10 +138,14 @@ func (a *app) chartsPage(c *ui.Context) {
 		return
 	}
 	top, bottom := a.insets(c)
-	ui.Scroll(c.Key("charts")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pagePad, bottom+48, pagePad).ScrollbarInsets(top, 0, bottom, 0).Children(func() {
+	chartsScroll := ui.Scroll(c.Key("charts")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pagePad, bottom+48, pagePad).ScrollbarInsets(top, 0, bottom, 0)
+	if chartsScroll.PullToRefresh(&a.refresh) {
+		a.refreshPage()
+	}
+	chartsScroll.Children(func() {
 		a.startMark(c)
 		defer a.endMark(c)
-		a.heading(c, "排行榜", "每日更新")
+		a.pageHeading(c, "排行榜", "每日更新")
 		if loading {
 			s := a.pageShimmer(c)
 			a.chartCardsSkeleton(c, s)
@@ -151,7 +176,10 @@ func (a *app) chartsPage(c *ui.Context) {
 // under the pointer, where a play button shows on it.
 func (a *app) playlistCard(c *ui.Context, pl *netease.Playlist) {
 	open := func() { a.open(route{page: pagePlaylist, id: pl.ID}) }
-	if a.coverCard(c, pl.Name, pl.Cover(), pl.PlayCount, pl.UpdateFreq, func() { a.loadPlaylist(pl.ID, true) }, open) {
+	// A long press on a phone asks the same questions its page's "more"
+	// does, where the card has no room for a button to ask them.
+	hold := func() { a.openPlaylistSheet(*pl) }
+	if a.coverCard(c, pl.Name, pl.Cover(), pl.PlayCount, pl.UpdateFreq, func() { a.loadPlaylist(pl.ID, true) }, open, hold) {
 		open()
 	}
 }
@@ -159,7 +187,9 @@ func (a *app) playlistCard(c *ui.Context, pl *netease.Playlist) {
 // coverCard is a playlist's card, or a podcast's: its cover, with how many
 // times it was played on it, over its name and a line under that. The
 // button on the cover calls play; it reports whether the rest was clicked.
-func (a *app) coverCard(c *ui.Context, name, cover string, playCount float64, sub string, play func(), more ...func()) bool {
+// more is the button a phone shows on the cover, and hold what a long press
+// on the card does; either may be nil.
+func (a *app) coverCard(c *ui.Context, name, cover string, playCount float64, sub string, play func(), more, hold func()) bool {
 	p := a.pal
 	// From the top: a grid stretches the cards of a row as tall as the
 	// tallest, whose name or line under it takes two lines.
@@ -191,12 +221,12 @@ func (a *app) coverCard(c *ui.Context, name, cover string, playCount float64, su
 			// On a phone, a second button on the cover opens the playlist
 			// (or does whatever the caller asked), so the card offers more
 			// than a single hidden play affordance.
-			if a.phone && len(more) > 0 && more[0] != nil {
+			if a.phone && more != nil {
 				b := ui.ButtonBase(c.Key("cover-more")).Absolute().Bottom(10).Right(56).Size(38, 38).Radius(999).Center().
 					Background(ui.RGBA(0, 0, 0, 0.5)).TextColor(ui.RGB(255, 255, 255)).Label("更多").FocusRing(false)
 				b.Children(func() { ui.Icon(c, iconMore).Size(16, 16) })
 				if b.Clicked() {
-					more[0]()
+					more()
 				}
 			}
 		})
@@ -205,6 +235,12 @@ func (a *app) coverCard(c *ui.Context, name, cover string, playCount float64, su
 			ui.Text(c, sub).FontSize(12).TextColor(p.muted).SingleLine().Margin(-6, 0, 0, 0)
 		}
 	})
+	// A long press asks what the cover's button asks, and does not also
+	// open the card when the finger lifts.
+	if a.phone && hold != nil && card.LongPressed() {
+		hold()
+		return false
+	}
 	return card.Clicked()
 }
 
@@ -309,6 +345,8 @@ func (a *app) playlistHeader(c *ui.Context, pl *netease.Playlist) {
 	p := a.pal
 	kind := "歌单"
 	switch {
+	case pl.ID == recentID:
+		kind = "本机记录"
 	case a.rankVolAt[pl.ID] != 0 && pl.Description != "":
 		kind = "榜单 · " + pl.Description
 	case pl.UpdateFreq != "":
@@ -380,7 +418,15 @@ func (a *app) playlistActions(c *ui.Context, pl *netease.Playlist) {
 	// The chart as it stood, by the number chosen.
 	if pl.UpdateFreq != "" || a.rankVolAt[pl.ID] != 0 {
 		vols := pillButton(c.Key("vols"), iconCharts, "往期", p.hover.Over(p.bg), p.text)
-		vols.Menu(a.rankVolItems(pl))
+		if a.phone {
+			// A phone has no menu to drop from the button: the numbers come
+			// up as a sheet, as a playlist's own actions do.
+			if vols.Clicked() {
+				a.openRankVolSheet(*pl)
+			}
+		} else {
+			vols.Menu(a.rankVolItems(pl))
+		}
 		if a.rankVolBusy[pl.ID] {
 			ui.Text(c, "正在读取…").FontSize(12).TextColor(p.faint)
 		}
@@ -392,15 +438,23 @@ func (a *app) playlistActions(c *ui.Context, pl *netease.Playlist) {
 	}
 	if mine := a.editable(pl.ID); mine != nil {
 		more := iconButton(c.Key("more"), iconMore, 18, p.muted, "更多")
-		more.Menu(func(m *ui.Menu) {
-			if m.Item("重命名…").Chosen() {
-				a.startRename(mine)
+		if a.phone {
+			// A phone has no menu to drop from the button: the same
+			// questions come up as a sheet.
+			if more.Clicked() {
+				a.openPlaylistSheet(*mine)
 			}
-			m.Separator()
-			if m.Item("删除歌单…").Chosen() {
-				a.confirmDelete(mine)
-			}
-		})
+		} else {
+			more.Menu(func(m *ui.Menu) {
+				if m.Item("重命名…").Chosen() {
+					a.startRename(mine)
+				}
+				m.Separator()
+				if m.Item("删除歌单…").Chosen() {
+					a.confirmDelete(mine)
+				}
+			})
+		}
 	}
 	switch {
 	case pl.SpecialType != 5:
@@ -444,7 +498,7 @@ func (a *app) trackRows(c *ui.Context, tracks []netease.Track, covers bool, head
 	a.underTop, a.underBottom = true, true
 	a.selectTracks = tracks
 	rows := len(tracks) + 1 + len(footer)
-	ui.List(c.Key(a.route), &a.trackList, rows, func(i int) {
+	songList := ui.List(c.Key(a.route), &a.trackList, rows, func(i int) {
 		if i == 0 {
 			ui.Column(c).Children(func() {
 				a.startMark(c)
@@ -472,6 +526,11 @@ func (a *app) trackRows(c *ui.Context, tracks []netease.Track, covers bool, head
 		// those keep the plain row.
 		buildRow := func() {
 			row := ui.ButtonBase(c.Key(tr.ID)).Height(54).PaddingX(12).Gap(14).Radius(10).AlignItems(ui.Center).FocusRing(false).Label(tr.Name)
+			// Material's ripple on Android rows; Apple's systems already
+			// highlight a pressed row themselves, so they keep the plain one.
+			if a.phone && mobile.Current() == mobile.Material {
+				row = mobile.Ink(row)
+			}
 			a.songContext(row, tr, pid)
 			hovered := row.Hovered()
 			bg := ui.Transparent
@@ -609,7 +668,11 @@ func (a *app) trackRows(c *ui.Context, tracks []netease.Track, covers bool, head
 				{Label: "分享", OnTap: func() { a.shareTrack(tr) }},
 			},
 		}, buildRow)
-	}).Grow(1).Padding(top+pageGap, pagePadList, bottom+32, pagePadList).ScrollbarInsets(top, 0, bottom, 0)
+	})
+	if a.route.page == pageDaily && songList.PullToRefresh(&a.refresh) {
+		a.refreshPage()
+	}
+	songList.Grow(1).Padding(top+pageGap, pagePadList, bottom+32, pagePadList).ScrollbarInsets(top, 0, bottom, 0)
 }
 
 // nowPlayingBars dance in the row of the track playing.

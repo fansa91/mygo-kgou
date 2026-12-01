@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"runtime"
 	"time"
 
@@ -64,6 +65,11 @@ type app struct {
 	history []route
 	forward []route // the pages gone back from, the last first to go to
 
+	// stack is the native navigation stack on phones, kept in step with
+	// route/history. It is nil on desktops and in tests, where pages are
+	// drawn by the app as before. See ui_systemstack.go.
+	stack *ui.Router
+
 	profile      *netease.Profile
 	mine, saved  []netease.Playlist // the listener's playlists: made, and saved
 	savingPl     map[int64]bool     // the playlists whose saving or its end is on its way
@@ -75,8 +81,16 @@ type app struct {
 	desc         descSheet      // the description of a page, asked for
 	navDir       int            // which way the page came: 1 forward, -1 back, 0 a tab
 	liked        map[int64]bool // the songs the listener likes
-	toast        string         // a message to show once
-	picked       pickedUp       // the song a login picked up, waiting to play
+	// likedWhenReady says a page asked for the liked songs before the
+	// listener's lists were read: the page opens once they arrive.
+	likedWhenReady bool
+	// recent is the songs played last, the last first, and recentAt the one
+	// the player reports now, so that one song heard is one entry.
+	recent    []netease.Track
+	recentAt  int64
+	recentDue bool     // a write of them is due
+	toast     string   // a message to show once
+	picked    pickedUp // the song a login picked up, waiting to play
 
 	// The episodes the listener likes, and doesn't, as far as NetEase has
 	// answered, and those asked about: see ui_like.go.
@@ -90,6 +104,11 @@ type app struct {
 	homeErr     string
 	homeLoading bool
 	homeAt      time.Time // when what the home page shows was asked for
+
+	// refresh is the pull-to-refresh state shared by the pages a finger
+	// pulls for fresh content (home, charts, daily, ranking). Only one page
+	// is built at a time, so one state serves them all.
+	refresh ui.RefreshState
 
 	playlists  map[int64]*netease.Playlist
 	loadingPl  map[int64]bool
@@ -110,11 +129,22 @@ type app struct {
 	localSkipped    int
 	localScanned    time.Time
 	localScannedDir string // the folder the songs came from
-	localFilter     string
-	localTab        int    // what the page lists: localTabSongs, localTabArtists or localTabAlbums
-	localPickRef    string // the group of songs picked from those views, "" for all
-	localArtistN    int    // how many artists and albums the library holds
-	localAlbumN     int
+	// localStamp is what the folder looked like when it was scanned, so that
+	// a download into it, or a song copied in from a computer, is read
+	// without the listener asking for a scan.
+	localStamp string
+	// localUnread counts what a scan found in a place it cannot name, as a
+	// cloud provider's folder is, rather than passing over it in silence.
+	localUnread int
+	// localProg is how far a scan has got, for the page to say while it runs.
+	localProg scanProgress
+	// localScanStop stops the scan under way, when the listener asks it to.
+	localScanStop context.CancelFunc
+	localFilter   string
+	localTab      int    // what the page lists: localTabSongs, localTabArtists or localTabAlbums
+	localPickRef  string // the group of songs picked from those views, "" for all
+	localArtistN  int    // how many artists and albums the library holds
+	localAlbumN   int
 	// localLost says a phone's library lost the folder it read: the system
 	// took its permission back, so the page asks for the folder again.
 	localLost bool
@@ -178,33 +208,52 @@ type app struct {
 	}
 
 	mineCollapsed, savedCollapsed bool
+	// plSheet holds the phone's actions for a playlist, opened by the
+	// "more" of its page or a long press on its card.
+	plSheet playlistSheet
+	// rankVolSheet holds a chart's past numbers, opened by the "往期" of
+	// its page: a phone has no menu to drop from that button, and the
+	// desktop's menu is the same list.
+	rankVolSheet playlistSheet
+	// stageMenuOpen says the stage's choices are up, the style button's
+	// menu on a phone.
+	stageMenuOpen bool
+	// mineTab is which of the two lists 我的 shows: the playlists made
+	// (mineTabMade) or the ones saved (mineTabSaved). mineLoaded says the
+	// lists have been read once, so the page asks for them only until then.
+	mineTab    int
+	mineLoaded bool
+	mineAsking bool // a read of them is on its way
 
-	query       string
-	searchBox   ui.Handle
-	searches    map[route]*searchData // the results of each search, by its page
-	searched    route                 // the search last shown, which the sidebar goes back to
-	suggestions suggestState          // what the search field's query may be after
-	live        liveSearch            // the search page's own field, searched as it is typed
-	hot         []string              // the day's searches, for the empty field's popup
-	hotAsked    bool                  // whether they have been asked for
+	query            string
+	searchBox        ui.Handle
+	searches         map[route]*searchData // the results of each search, by its page
+	searched         route                 // the search last shown, which the sidebar goes back to
+	suggestions      suggestState          // what the search field's query may be after
+	live             liveSearch            // the search page's own field, searched as it is typed
+	hot              []string              // the day's searches, for the empty field's popup
+	hotAsked         bool                  // whether they have been asked for
+	searchFilterOpen bool                  // the phone's side drawer of search kinds shows
 
-	nowPlaying  bool
-	npOpen      bool             // Now Playing as it last showed: open or not
-	npChangedAt time.Time        // when it last opened or closed
-	npPager     mobile.PageState // the phone's cover/lyrics pages, swiped left for lyrics
-	npGotoPane  bool             // a pane was chosen: open it on the second page next build
-	npPane      int              // paneLyrics, paneQueue, paneStage, paneComments, paneProgram or paneCaptions
-	npPaneTop   float32          // how far the cover beside the pane starts below its top
-	npSwipe     npSwipe          // the phone's Now Playing dragged down to close
-	npZoom      mobile.ZoomState // the phone's cover, pinched or double-tapped to enlarge
-	lyricScroll ui.ScrollState
-	lyricGlide  lyricGlide
-	lyricAt     int
-	lyricTrack  int64
-	queueList   ui.ListState
-	queueAt     int // the row of the queue pane last scrolled to, -1 while it is hidden
-	comments    commentState
-	tabCount    rollState // the count on the comments' tab, as it rolls
+	nowPlaying     bool
+	npOpen         bool             // Now Playing as it last showed: open or not
+	npChangedAt    time.Time        // when it last opened or closed
+	npPager        mobile.PageState // the phone's cover/lyrics pages, swiped left for lyrics
+	npGotoPane     bool             // a pane was chosen: open it on the second page next build
+	npQueueOpen    bool             // the phone's queue, as a sheet over Now Playing
+	npCommentsOpen bool             // the phone's comments, as a sheet over Now Playing
+	npPane         int              // paneLyrics, paneQueue, paneStage, paneComments, paneProgram or paneCaptions
+	npPaneTop      float32          // how far the cover beside the pane starts below its top
+	npSwipe        npSwipe          // the phone's Now Playing dragged down to close
+	npZoom         mobile.ZoomState // the phone's cover, pinched or double-tapped to enlarge
+	lyricScroll    ui.ScrollState
+	lyricGlide     lyricGlide
+	lyricAt        int
+	lyricTrack     int64
+	queueList      ui.ListState
+	queueAt        int // the row of the queue pane last scrolled to, -1 while it is hidden
+	comments       commentState
+	tabCount       rollState // the count on the comments' tab, as it rolls
 
 	fmMode        int    // the FM mode chosen, in fmModes
 	radioStarting string // the radio asked for its first songs, or ""
@@ -322,6 +371,8 @@ func Run() error {
 	mygo.App.WhenReady(func() {
 		a.settings = loadSettings()
 		a.settings.applyAppearance()
+		a.wireLocalSidecars()
+		a.recent = loadRecent()
 		a.npPane = a.lyricsPaneChosen()
 		// Before the window: on Windows it lays out its content as it is
 		// made, and the view asks the player what plays.
@@ -333,6 +384,7 @@ func Run() error {
 		a.pl.Changed = func() {
 			a.keepSession()
 			a.syncCaptions()
+			a.notePlay()
 		}
 		a.volume = a.settings.Volume
 		a.pl.SetVolume(a.volume)

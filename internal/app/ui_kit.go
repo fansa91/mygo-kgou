@@ -378,6 +378,55 @@ func (a *app) segmentedPhone(c *ui.Context, selected *int, labels ...string) boo
 	return *selected != before
 }
 
+// segmentedTabs is the choice between the views of one page, as mygo's
+// Segmented draws it, but a phone's size: the segments share the width, and
+// the capsule under the chosen one slides to the next as it changes. It is
+// SegmentedBase — mygo's segmented control with its radio group, its focus
+// group and its arrow keys — with the look the app gives it here, rather
+// than ui.Segmented's 24pt AppKit track, which a finger cannot hit. group
+// names the choice for assistive technology. It leaves 16 points under it
+// for what follows.
+//
+//	changed := a.segmentedTabs(c, &a.mineTab, []string{"创建 12", "收藏 34"}, "我的歌单")
+func (a *app) segmentedTabs(c *ui.Context, selected *int, labels []string, group string) bool {
+	p := a.pal
+	n := len(labels)
+	if n == 0 {
+		return false
+	}
+	*selected = max(0, min(*selected, n-1))
+	before := *selected
+	// The track sits a step under the page, the capsule on it: p.hover alone
+	// is too near the page's own colour to read as a control.
+	track, capsule := p.press, p.bg
+	parts := ui.SegmentedBase(c, selected, n)
+	// The capsule follows the choice as a spring, so a switch reads as one
+	// movement rather than as two states.
+	at := parts.Track.AnimateTo("at", float32(*selected), ui.Animation{Spring: ui.SpringOptions{Duration: 280 * time.Millisecond, Bounce: 0.08}})
+	parts.Track.Height(34).Padding(3).Radius(9).Background(track).
+		Margin(0, 0, 16, 0).Label(group).Draw(func(pn *ui.Painter, r ui.Rect) {
+		w := r.W / float32(n)
+		pill := ui.Rect{X: r.X + 3 + at*w, Y: r.Y + 3, W: w - 6, H: r.H - 6}
+		pn.Shadow(pill, 7, 0, 0.5, 1, 0, ui.RGBA(0, 0, 0, 0.18))
+		pn.Fill(pill, capsule, 7)
+	}).Children(func() {
+		for i, label := range labels {
+			seg := parts.Segment(i).Grow(1).Height(28).Center().Radius(7)
+			if seg.Pressed() && i != *selected {
+				seg.Background(p.press.Over(track))
+			}
+			seg.Children(func() {
+				color := p.muted
+				if i == *selected {
+					color = p.text
+				}
+				ui.Text(c, label).FontSize(13).FontWeight(600).TextColor(color).SingleLine()
+			})
+		}
+	})
+	return *selected != before
+}
+
 // paged is how a list loaded a page at a time is coming along.
 type paged struct {
 	loaded  bool // whether the first page came
@@ -406,4 +455,12 @@ func (a *app) pageFoot(c *ui.Context, pg *paged, next func()) {
 	if b := foot.Bounds(); pg.more && !pg.loading && pg.err == "" && b.W > 0 && b.Y < 2*h {
 		next()
 	}
+}
+
+// dialogWidth is how wide a dialog's panel is: what it asks for, or what a
+// phone's screen leaves with a margin either side. The desktop's panels are
+// all narrower than its smallest window, so this only changes a phone.
+func dialogWidth(c *ui.Context, want float32) float32 {
+	w, _ := c.Size()
+	return min(want, w-32)
 }

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/local"
+	"netease-music-mygo/internal/localfolder"
 	"netease-music-mygo/internal/netease"
 )
 
@@ -24,6 +26,10 @@ var (
 	cloudSongs  = netease.CloudSongs
 	cloudUpload = netease.CloudUploadFile
 	cloudDelete = netease.CloudDelete
+	// The phone's picker of audio files, and the access it keeps to them
+	// until they are read. Tests replace them.
+	pickAudioFiles    = localfolder.Open
+	releaseAudioFiles = localfolder.Release
 )
 
 // cloudPageSize is how many songs are asked for at a time. The service
@@ -129,7 +135,7 @@ func (a *app) cloudHeader(c *ui.Context) {
 			sub = fmt.Sprintf("已读 %d/%d 首 · %s", len(a.cloudTracks), a.cloudTotal, cloudSizeText(cloudSize(a.cloudTracks)))
 		}
 	}
-	a.heading(c, "音乐云盘", sub)
+	a.pageHeading(c, "音乐云盘", sub)
 	ui.Row(c).Gap(10).AlignItems(ui.Center).Margin(0, 0, 10, 0).Children(func() {
 		if a.profile != nil {
 			if pillButton(c.Key("cloud-upload"), iconPlus, "上传", p.accent, p.onAccent).Clicked() {
@@ -210,15 +216,8 @@ func (a *app) uploadCloud() {
 		return
 	}
 	go func() {
-		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-			Title:       "上传到音乐云盘",
-			ButtonLabel: "上传",
-			Multiple:    true,
-			Filters: []mygo.FileFilter{{
-				Name:       "音频文件",
-				Extensions: []string{"mp3", "flac", "ogg", "oga", "wav", "m4a", "aac"},
-			}},
-		})
+		paths, release, err := a.pickAudio("上传到音乐云盘", "上传")
+		defer release()
 		if err != nil || len(paths) == 0 {
 			return
 		}
@@ -246,6 +245,32 @@ func (a *app) uploadCloud() {
 			a.refreshCloud()
 		})
 	}()
+}
+
+// pickAudio asks which audio files to take, for the cloud or for the local
+// library's own folder. A phone picks with the system's picker, which reaches
+// the files a desktop dialog cannot and keeps its hold on them until they are
+// read; elsewhere the desktop's dialog answers. It also returns what to call
+// once the files are read, which gives that hold back.
+func (a *app) pickAudio(title, button string) (paths []string, release func(), err error) {
+	if a.phone && folderInPlace() {
+		paths, err = pickAudioFiles(context.Background())
+		if err != nil || len(paths) == 0 {
+			releaseAudioFiles(context.Background())
+			return nil, func() {}, err
+		}
+		return paths, func() { releaseAudioFiles(context.Background()) }, nil
+	}
+	paths, err = openLocalDialog(mygo.OpenDialogOptions{
+		Title:       title,
+		ButtonLabel: button,
+		Multiple:    true,
+		Filters: []mygo.FileFilter{{
+			Name:       "音频文件",
+			Extensions: []string{"mp3", "flac", "ogg", "oga", "opus", "m4a", "mp4", "m4b", "wav"},
+		}},
+	})
+	return paths, func() {}, err
 }
 
 // cloudFileInfo reads what a file says it is, for the entry the cloud keeps:

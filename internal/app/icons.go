@@ -56,6 +56,9 @@ var (
 	iconPlus    = strokeIcon(`<path d="M12 5v14"/><path d="M5 12h14"/>`)
 	iconCheck   = strokeIcon(`<path d="m5 12 4 4L19 6"/>`)
 	iconX       = strokeIcon(`<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`)
+	iconUp      = strokeIcon(`<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>`)
+	iconFilter  = strokeIcon(`<path d="M4 6h16"/><path d="M7 12h10"/><path d="M10 18h4"/>`)
+	iconClock   = strokeIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`)
 	iconMore    = fillIcon(`<circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/>`)
 )
 

@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/mobile"
 
 	"netease-music-mygo/internal/lyrics"
 )
@@ -41,16 +42,18 @@ func (a *app) stageStyleButton(c *ui.Context) {
 	}
 	if a.phone {
 		// A phone has no room for the name beside the icons: the button is
-		// its icon alone, which opens the same menu.
+		// its icon alone, which opens the same choices in a sheet, as a
+		// phone has no menu to drop from a button.
 		b.Size(34, 34).Center().Radius(17)
-		bg = white.Alpha(0.08)
+		b.Background(white.Alpha(0.08)).Children(func() { ui.Icon(c, iconSettings).Size(17, 17).TextColor(fg) })
+		if b.Clicked() {
+			a.stageMenuOpen = true
+			hapticImpact()
+		}
+		return
 	}
 	b.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
 	b.Children(func() {
-		if a.phone {
-			ui.Icon(c, iconSettings).Size(17, 17).TextColor(fg)
-			return
-		}
 		ui.Text(c, label).FontSize(13).FontWeight(600).TextColor(fg)
 		ui.Icon(c, iconDown).Size(12, 12).TextColor(fg)
 	})
@@ -67,6 +70,42 @@ func (a *app) stageStyleButton(c *ui.Context) {
 			a.settings.save()
 		}
 	})
+}
+
+// stageMenuActions are the stage's choices as the sheet's: the styles, the
+// one showing marked, and the sparks.
+func (a *app) stageMenuActions() []mobile.Action {
+	acts := make([]mobile.Action, 0, len(stageStyles)+1)
+	for _, s := range stageStyles {
+		label := s.label
+		if a.settings.StageStyle == s.id {
+			label += "（当前）"
+		}
+		id := s.id
+		acts = append(acts, mobile.Action{Label: label, OnTap: func() {
+			if a.settings.StageStyle == id {
+				return
+			}
+			a.settings.StageStyle = id
+			a.settings.save()
+		}})
+	}
+	sparks := "律动火花：关"
+	if a.settings.StageSparks {
+		sparks = "律动火花：开"
+	}
+	return append(acts, mobile.Action{Label: sparks, OnTap: func() {
+		a.settings.StageSparks = !a.settings.StageSparks
+		a.settings.save()
+	}})
+}
+
+// stageMenuView shows them over the stage, in the phone's sheet.
+func (a *app) stageMenuView(c *ui.Context) {
+	if !a.phone || !a.stageMenuOpen {
+		return
+	}
+	a.sheetActions(c, &a.stageMenuOpen, "律动效果", true, a.stageMenuActions())
 }
 
 // sparkTime is how long a word's sparks fly.

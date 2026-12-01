@@ -13,8 +13,8 @@ import (
 	"github.com/egoist/mygo/audio"
 	"github.com/egoist/mygo/ui"
 
-	"netease-music-mygo/internal/lyrics"
 	"netease-music-mygo/internal/localfolder"
+	"netease-music-mygo/internal/lyrics"
 	"netease-music-mygo/internal/netease"
 )
 
@@ -126,6 +126,11 @@ func richPhoneApp(t *testing.T) *app {
 		user:      &netease.User{Nickname: "爱听歌的人", Follows: 128, Followeds: 512},
 		playlists: []netease.Playlist{shotPlaylist(1, false), shotPlaylist(2, false), shotPlaylist(3, false)},
 	}
+	// The account home lists the playlists made and the ones saved, read
+	// once they sign in: as they are here, both arrived.
+	a.mine = []netease.Playlist{shotPlaylist(1, false), shotPlaylist(2, false), shotPlaylist(3, false)}
+	a.saved = []netease.Playlist{shotPlaylist(4, false), shotPlaylist(5, false)}
+	a.mineLoaded = true
 	a.hot = []string{"晴天", "周杰伦", "稻香", "夜曲", "告白气球", "七里香", "青花瓷", "双截棍"}
 
 	// The day's songs, the recommendations, the charts and the playlists.

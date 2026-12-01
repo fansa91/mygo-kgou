@@ -90,10 +90,103 @@ func TestPhonePagesFit(t *testing.T) {
 		{"charts", func(a *app) { a.open(route{page: pageCharts}) }},
 		{"fm", func(a *app) { a.open(route{page: pageFM}) }},
 		{"cloud", func(a *app) { a.open(route{page: pageCloud}) }},
-		{"downloads", func(a *app) { a.open(route{page: pageDownloads}) }},
+		{"downloads", func(a *app) {
+			// A download on its way and one finished: the progress bar and
+			// the buttons at the end of a row are what a phone's width has
+			// to hold.
+			d := a.downloads()
+			d.mu.Lock()
+			d.log = []*downloadTask{
+				{id: 1, track: netease.Track{ID: 3, Name: "晴天", Artists: []netease.Artist{{ID: 1, Name: "周杰伦"}}}, state: dlRunning, got: 30 << 20, total: 92 << 20, level: "lossless"},
+				{id: 2, track: netease.Track{ID: 4, Name: "稻香", Artists: []netease.Artist{{ID: 1, Name: "周杰伦"}}}, state: dlDone, level: "lossless", name: "周杰伦 - 稻香.flac"},
+			}
+			d.mu.Unlock()
+			a.open(route{page: pageDownloads})
+		}},
 		{"podcasts", func(a *app) { a.open(route{page: pagePodcasts}) }},
-		{"ranking", func(a *app) { a.open(route{page: pageRanking, id: 1}) }},
+		{"podcast", func(a *app) {
+			// The detail page's head: a cover, a name that wraps and the
+			// two buttons under it.
+			a.podcasts[9] = &podcastData{podcast: &netease.Podcast{
+				ID: 9, Name: "故事FM：用你的声音讲述你的故事",
+				DJ: netease.User{UserID: 3, Nickname: "寇爱哲"}, ProgramCount: 800, SubCount: 120000,
+				Description: "一档亲历者自述真实故事的节目，每周更新。",
+			}}
+			a.open(route{page: pagePodcast, id: 9})
+		}},
+		{"localAlbum", func(a *app) {
+			a.settings = defaultSettings()
+			a.setLocal([]local.Track{
+				{Path: `C:\晴天.mp3`, Name: "晴天", Artist: "周杰伦", Album: "叶惠美", Length: 4 * time.Second},
+				{Path: `C:\以父之名.mp3`, Name: "以父之名", Artist: "周杰伦", Album: "叶惠美", Length: 5 * time.Second},
+			}, 0)
+			a.phoneSelectTab(2)
+			a.localTab = localTabAlbums
+			a.localPick("album:叶惠美\x1f周杰伦")
+		}},
+		{"mine", func(a *app) {
+			// The account home, with both lists read and the control that
+			// switches between them: the widest thing a phone puts across
+			// its width above a grid.
+			a.profile = &netease.Profile{UserID: 42, Nickname: "听歌的人"}
+			a.mine = []netease.Playlist{{ID: 1, Name: "我做的第一张歌单"}, {ID: 2, Name: "通勤路上"}}
+			a.saved = []netease.Playlist{{ID: 3, Name: "别人做的歌单"}}
+			a.mineLoaded = true
+			a.phoneSelectTab(3)
+		}},
+		{"ranking", func(a *app) {
+			// The record's rows: a phone lays them out as two lines, where
+			// the desktop's four columns of fixed widths do not fit.
+			tr := netease.Track{ID: 1, Name: "富士山下", Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}}}
+			a.rankingTrack = tr
+			a.ranking = &netease.Ranking{Song: tr, Title: "跨平台成绩",
+				Platforms: []netease.RankingPlatform{
+					{Name: "酷狗音乐", Rank: 3, Times: 12, Last: "2026-11-30"},
+					{Name: "网易云音乐", Rank: 40, Times: 2, Last: "2026-11-20"},
+				},
+			}
+			a.open(route{page: pageRanking, id: 1})
+		}},
 		{"playlist", func(a *app) { a.open(route{page: pagePlaylist, id: 1}) }},
+		{"artist", func(a *app) {
+			// The widest head a phone draws: a photo, a two-line name, a
+			// row of three buttons and the four tabs beside the title.
+			a.artists[12] = &artistData{profile: &netease.ArtistProfile{
+				Artist:    netease.Artist{ID: 12, Name: "陈奕迅"},
+				BriefDesc: "香港男歌手、演员，生于香港，籍贯广东东莞。",
+				MusicSize: 1200, AlbumSize: 64,
+				Songs: []netease.Track{
+					{ID: 1, Name: "富士山下", Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}}, Duration: 200000},
+					{ID: 2, Name: "浮夸", Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}}, Duration: 200000},
+				},
+			}}
+			a.open(route{page: pageArtist, id: 12})
+		}},
+		{"artistAlbums", func(a *app) {
+			d := &artistData{profile: &netease.ArtistProfile{
+				Artist: netease.Artist{ID: 12, Name: "陈奕迅"}, MusicSize: 1200,
+			}}
+			d.albums = []netease.AlbumProfile{
+				{Album: netease.Album{ID: 1, Name: "认了吧"}, Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}}},
+				{Album: netease.Album{ID: 2, Name: "U87"}},
+			}
+			d.albumsPage.loaded = true
+			a.artists[12] = d
+			a.artistTab = artistAlbums
+			a.open(route{page: pageArtist, id: 12})
+		}},
+		{"album", func(a *app) {
+			a.albums[7] = &albumData{album: &netease.AlbumProfile{
+				Album:       netease.Album{ID: 7, Name: "认了吧"},
+				Artists:     []netease.Artist{{ID: 12, Name: "陈奕迅"}},
+				Description: "陈奕迅的国语专辑，收录十首。",
+				PublishTime: 1170000000000,
+				Songs: []netease.Track{
+					{ID: 1, Name: "富士山下", Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}}, Duration: 200000},
+				},
+			}}
+			a.open(route{page: pageAlbum, id: 7})
+		}},
 		{"nowplaying", func(a *app) {
 			a.nowPlaying = true
 			a.pl.Cue([]netease.Track{{ID: 7, Name: "宝船", Duration: 200000}})
@@ -132,8 +225,69 @@ func TestDesktopPagesFit(t *testing.T) {
 		{"charts", func(a *app) { a.open(route{page: pageCharts}) }},
 		{"fm", func(a *app) { a.open(route{page: pageFM}) }},
 		{"podcasts", func(a *app) { a.open(route{page: pagePodcasts}) }},
-		{"ranking", func(a *app) { a.open(route{page: pageRanking, id: 1}) }},
+		{"mine", func(a *app) {
+			// The account home, with both lists read and the control that
+			// switches between them: the widest thing a phone puts across
+			// its width above a grid.
+			a.profile = &netease.Profile{UserID: 42, Nickname: "听歌的人"}
+			a.mine = []netease.Playlist{{ID: 1, Name: "我做的第一张歌单"}, {ID: 2, Name: "通勤路上"}}
+			a.saved = []netease.Playlist{{ID: 3, Name: "别人做的歌单"}}
+			a.mineLoaded = true
+			a.phoneSelectTab(3)
+		}},
+		{"ranking", func(a *app) {
+			// The record's rows: a phone lays them out as two lines, where
+			// the desktop's four columns of fixed widths do not fit.
+			tr := netease.Track{ID: 1, Name: "富士山下", Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}}}
+			a.rankingTrack = tr
+			a.ranking = &netease.Ranking{Song: tr, Title: "跨平台成绩",
+				Platforms: []netease.RankingPlatform{
+					{Name: "酷狗音乐", Rank: 3, Times: 12, Last: "2026-11-30"},
+					{Name: "网易云音乐", Rank: 40, Times: 2, Last: "2026-11-20"},
+				},
+			}
+			a.open(route{page: pageRanking, id: 1})
+		}},
 		{"playlist", func(a *app) { a.open(route{page: pagePlaylist, id: 1}) }},
+		{"artist", func(a *app) {
+			// The widest head a phone draws: a photo, a two-line name, a
+			// row of three buttons and the four tabs beside the title.
+			a.artists[12] = &artistData{profile: &netease.ArtistProfile{
+				Artist:    netease.Artist{ID: 12, Name: "陈奕迅"},
+				BriefDesc: "香港男歌手、演员，生于香港，籍贯广东东莞。",
+				MusicSize: 1200, AlbumSize: 64,
+				Songs: []netease.Track{
+					{ID: 1, Name: "富士山下", Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}}, Duration: 200000},
+					{ID: 2, Name: "浮夸", Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}}, Duration: 200000},
+				},
+			}}
+			a.open(route{page: pageArtist, id: 12})
+		}},
+		{"artistAlbums", func(a *app) {
+			d := &artistData{profile: &netease.ArtistProfile{
+				Artist: netease.Artist{ID: 12, Name: "陈奕迅"}, MusicSize: 1200,
+			}}
+			d.albums = []netease.AlbumProfile{
+				{Album: netease.Album{ID: 1, Name: "认了吧"}, Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}}},
+				{Album: netease.Album{ID: 2, Name: "U87"}},
+			}
+			d.albumsPage.loaded = true
+			a.artists[12] = d
+			a.artistTab = artistAlbums
+			a.open(route{page: pageArtist, id: 12})
+		}},
+		{"album", func(a *app) {
+			a.albums[7] = &albumData{album: &netease.AlbumProfile{
+				Album:       netease.Album{ID: 7, Name: "认了吧"},
+				Artists:     []netease.Artist{{ID: 12, Name: "陈奕迅"}},
+				Description: "陈奕迅的国语专辑，收录十首。",
+				PublishTime: 1170000000000,
+				Songs: []netease.Track{
+					{ID: 1, Name: "富士山下", Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}}, Duration: 200000},
+				},
+			}}
+			a.open(route{page: pageAlbum, id: 7})
+		}},
 		{"nowplaying", func(a *app) {
 			a.nowPlaying = true
 			a.pl.Cue([]netease.Track{{ID: 7, Name: "宝船", Duration: 200000}})

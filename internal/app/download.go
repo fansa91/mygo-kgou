@@ -522,6 +522,12 @@ func (d *downloader) report() {
 	}
 	d.a.post(func() {
 		d.a.toast = msg
+		if done > 0 {
+			// The songs are in the folder the local library reads, if that
+			// is where they went: the page reads the folder again rather
+			// than listing what was there before they arrived.
+			d.a.invalidateLocal()
+		}
 	})
 }
 

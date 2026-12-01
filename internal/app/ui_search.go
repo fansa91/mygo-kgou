@@ -389,14 +389,26 @@ func (a *app) searchHeader(c *ui.Context, d *searchData) {
 	if in.Submitted() {
 		a.liveSubmit()
 	}
-	ui.Row(c).Margin(0, 0, 18, 0).Children(func() {
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Margin(0, 0, 18, 0).Children(func() {
 		labels := make([]string, len(searchKinds))
 		for i, k := range searchKinds {
 			labels[i] = k.label
 		}
 		changed := false
 		if a.phone {
-			changed = a.segmentedPhone(c.Key("kind"), &at, labels...)
+			// Six kinds wrap to two lines on a narrow screen: the pill
+			// row keeps the common switch, and the filter button opens a
+			// side drawer listing every kind for a finger to choose.
+			ui.Box(c).Grow(1).Basis(0).Children(func() {
+				changed = a.segmentedPhone(c.Key("kind"), &at, labels...)
+			})
+			fb := ui.ButtonBase(c.Key("search-filter")).Size(40, 40).Center().Radius(20).
+				FocusRing(false).Label("筛选搜索类型")
+			fb.Children(func() { ui.Icon(c, iconFilter).Size(19, 19) })
+			if fb.Clicked() {
+				hapticSelection()
+				a.searchFilterOpen = true
+			}
 		} else {
 			changed = segmented(c.Key("kind"), &at, labels...)
 		}
@@ -440,7 +452,7 @@ func (a *app) foundPlaylistCard(c *ui.Context, pl *netease.Playlist) {
 		sub += " · " + pl.Creator.Nickname
 	}
 	open := func() { a.open(route{page: pagePlaylist, id: pl.ID}) }
-	if a.coverCard(c, pl.Name, pl.Cover(), pl.PlayCount, sub, func() { a.loadPlaylist(pl.ID, true) }, open) {
+	if a.coverCard(c, pl.Name, pl.Cover(), pl.PlayCount, sub, func() { a.loadPlaylist(pl.ID, true) }, open, nil) {
 		open()
 	}
 }
