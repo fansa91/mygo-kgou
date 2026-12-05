@@ -32,6 +32,19 @@ final class LocalFolderPlugin: NSObject, MyGoPlugin, UIDocumentPickerDelegate {
         case "forget":
             forget()
             reply(.success(["path": "", "saved": false]))
+        case "write":
+            guard let src = args["src"] as? String, let name = args["name"] as? String,
+                  !src.isEmpty, !name.isEmpty
+            else {
+                reply(.failure(PluginFailure("NoFile", "the song was not named")))
+                return
+            }
+            do {
+                let path = try write(src: src, name: name)
+                reply(.success(["path": path]))
+            } catch {
+                reply(.failure(PluginFailure("Unwritable", "the song could not be written")))
+            }
         case "open":
             opening = reply
             let p = UIDocumentPickerViewController(forOpeningContentTypes: [.audio], asCopy: false)
@@ -133,5 +146,36 @@ final class LocalFolderPlugin: NSObject, MyGoPlugin, UIDocumentPickerDelegate {
             return ("", picked)
         }
         return (u.path, true)
+    }
+
+    /// Copies the song at src into the folder the app holds under name, and
+    /// answers the path it landed at. A name that holds folders makes them; a
+    /// song of that name is replaced, as a download asked for twice is the
+    /// same song.
+    private func write(src: String, name: String) throws -> String {
+        guard let dir = open ?? reopen() else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let scoped = dir.startAccessingSecurityScopedResource()
+        defer { if scoped { dir.stopAccessingSecurityScopedResource() } }
+        let dest = dir.appendingPathComponent(name)
+        try FileManager.default.createDirectory(
+            at: dest.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        if FileManager.default.fileExists(atPath: dest.path) {
+            try FileManager.default.removeItem(at: dest)
+        }
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: src), to: dest)
+        return dest.path
+    }
+
+    /// The folder the app holds, taken back from its bookmark for a write that
+    /// comes before a restore: a download may land before the library's page
+    /// was opened.
+    private func reopen() -> URL? {
+        let saved = restore()
+        guard !saved.path.isEmpty else { return nil }
+        return open
     }
 }

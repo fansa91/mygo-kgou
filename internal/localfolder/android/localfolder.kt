@@ -23,6 +23,11 @@ import java.io.File
  * so the audio permission does not reach them and a path read fails. They go
  * through the same tree instead, with "stat" to know which are there and
  * "read" to take one.
+ *
+ * A song the app downloaded goes into the folder the same way, with "write":
+ * shared storage takes a write by path no better than a read, so the file is
+ * made through the tree rather than copied, and the picker asks for the write
+ * permission along with the read.
  */
 class LocalFolderPlugin : MyGoPlugin {
     private var picking: PluginReply? = null
@@ -38,43 +43,7 @@ class LocalFolderPlugin : MyGoPlugin {
 
     override fun call(method: String, args: JSONObject, reply: PluginReply) {
         when (method) {
-            "pick" -> PluginHost.requestPermissions(arrayOf(mediaPermission())) { granted ->
-                if (!granted) {
-                    reply.failure(PluginFailure("Denied", "the app may not read the songs on the phone"))
-                    return@requestPermissions
-                }
-                picking = reply
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                }
-                PluginHost.startForResult(intent) { result, data ->
-                    val r = picking
-                    picking = null
-                    if (r == null) return@startForResult
-                    val uri = data?.data
-                    if (result != Activity.RESULT_OK || uri == null) {
-                        r.success(JSONObject().put("path", "").put("saved", false))
-                        return@startForResult
-                    }
-                    try {
-                        PluginHost.context.contentResolver
-                            .takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    } catch (_: Exception) {
-                        // A provider may refuse to keep the grant; the folder
-                        // still works for this run, and restore asks again.
-                    }
-                    val path = pathOf(uri)
-                    if (path == null) {
-                        // A folder of a cloud provider names no place on the
-                        // phone, so its songs can be neither read nor played
-                        // where they are. Say so rather than reading nothing.
-                        r.failure(PluginFailure("NoPath", "the folder is not on the phone's own storage"))
-                        return@startForResult
-                    }
-                    prefs.edit().putString("path", path).putString("uri", uri.toString()).apply()
-                    r.success(JSONObject().put("path", path).put("saved", true))
-                }
-            }
+            "pick" -> pickTree(reply)
             "restore" -> {
                 val path = prefs.getString("path", "") ?: ""
                 val tree = prefs.getString("uri", "") ?: ""
@@ -91,6 +60,30 @@ class LocalFolderPlugin : MyGoPlugin {
                     reply.success(JSONObject().put("path", "").put("saved", true))
                 } else {
                     reply.success(JSONObject().put("path", path).put("saved", true))
+                }
+            }
+            "write" -> {
+                val src = File(args.optString("src", ""))
+                val name = args.optString("name", "")
+                val tree = prefs.getString("uri", "") ?: ""
+                if (name.isEmpty() || !src.isFile) {
+                    reply.failure(PluginFailure("NoFile", "the song was not written where the app could read it"))
+                    return
+                }
+                if (tree.isEmpty() || !writable(tree)) {
+                    // A folder the app may write by path, as its own is, or
+                    // one whose permission came from a build that asked only
+                    // to read: try the path, and say what to do when that
+                    // fails too.
+                    if (writeByPath(src, name, reply)) return
+                    reply.failure(PluginFailure("Unwritable", "the folder has to be picked again to be written into"))
+                    return
+                }
+                try {
+                    val path = writeInto(Uri.parse(tree), name, src)
+                    reply.success(JSONObject().put("path", path))
+                } catch (e: Exception) {
+                    reply.failure(PluginFailure("Unwritable", e.message ?: "the song could not be written"))
                 }
             }
             "list" -> {
@@ -192,6 +185,56 @@ class LocalFolderPlugin : MyGoPlugin {
         }
     }
 
+    /** Asks the user for a folder through the system's picker, and keeps the
+     *  system's permission to it: read for the songs in it, and write for the
+     *  ones the app downloads into it. A folder the app may only read is a
+     *  folder it cannot save a song in, so both are asked of the picker. */
+    private fun pickTree(reply: PluginReply) {
+        // Reading a folder of songs takes the audio permission, which is
+        // asked for before the picker rather than after it.
+        PluginHost.requestPermissions(arrayOf(mediaPermission())) { granted ->
+            if (!granted) {
+                reply.failure(PluginFailure("Denied", "the app may not read the songs on the phone"))
+                return@requestPermissions
+            }
+            startPicker(reply)
+        }
+    }
+
+    private fun startPicker(reply: PluginReply) {
+        picking = reply
+        val grant = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(grant or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        PluginHost.startForResult(intent) { result, data ->
+            val r = picking
+            picking = null
+            if (r == null) return@startForResult
+            val uri = data?.data
+            if (result != Activity.RESULT_OK || uri == null) {
+                r.success(JSONObject().put("path", "").put("saved", false))
+                return@startForResult
+            }
+            try {
+                PluginHost.context.contentResolver.takePersistableUriPermission(uri, grant)
+            } catch (_: Exception) {
+                // A provider may refuse to keep the grant; the folder still
+                // works for this run, and restore asks again.
+            }
+            val path = pathOf(uri)
+            if (path == null) {
+                // A folder of a cloud provider names no place on the phone,
+                // so the songs in it can be neither read nor played where
+                // they are. Say so rather than reading nothing.
+                r.failure(PluginFailure("NoPath", "the folder is not on the phone's own storage"))
+                return@startForResult
+            }
+            prefs.edit().putString("path", path).putString("uri", uri.toString()).apply()
+            r.success(JSONObject().put("path", path).put("saved", true))
+        }
+    }
+
     /** Whether the system's lasting permission to this tree is still held. */
     private fun granted(tree: String): Boolean = try {
         val uri = Uri.parse(tree)
@@ -200,6 +243,115 @@ class LocalFolderPlugin : MyGoPlugin {
         }
     } catch (_: Exception) {
         false
+    }
+
+    /** Whether the app may still write into this tree. */
+    private fun writable(tree: String): Boolean = try {
+        val uri = Uri.parse(tree)
+        PluginHost.context.contentResolver.persistedUriPermissions.any {
+            it.uri == uri && it.isWritePermission
+        }
+    } catch (_: Exception) {
+        false
+    }
+
+    /** Writes the song by path, for a folder that is the app's own or one from
+     *  before Android 11, and answers it when it lands: false when the folder
+     *  is not the app's to write into, as shared storage is not. */
+    private fun writeByPath(src: File, name: String, reply: PluginReply): Boolean {
+        val root = prefs.getString("path", "") ?: ""
+        if (root.isEmpty()) return false
+        val dest = File(root, name)
+        return try {
+            dest.parentFile?.mkdirs()
+            src.copyTo(dest, overwrite = true)
+            reply.success(JSONObject().put("path", dest.absolutePath))
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Puts the file src into the tree under name, making the folders a name
+     *  that holds them asks for, and answering the path it landed at. A song
+     *  of that name is replaced: a download asked for twice is the same song,
+     *  and a folder of "song (2).mp3" for every try is what a listener does
+     *  not want. */
+    private fun writeInto(tree: Uri, name: String, src: File): String {
+        val resolver = PluginHost.context.contentResolver
+        val parts = name.split('/').filter { it.isNotEmpty() }
+        if (parts.isEmpty()) throw IllegalArgumentException("the song needs a name")
+        var id = DocumentsContract.getTreeDocumentId(tree)
+        for (part in parts.dropLast(1)) {
+            id = childDir(tree, id, part)
+        }
+        val file = parts.last()
+        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+        val doc = findChild(tree, id, file)
+            ?: DocumentsContract.createDocument(resolver, parent, mimeOf(file), file)
+            ?: throw IllegalStateException("the folder would not take $file")
+        val out = resolver.openOutputStream(doc, "wt")
+            ?: throw IllegalStateException("the folder would not open $file for writing")
+        out.use { o -> src.inputStream().use { it.copyTo(o) } }
+        return pathOfDocumentId("$id/$file") ?: file
+    }
+
+    /** The document id of the folder name under parentId, made if it is not
+     *  there yet. */
+    private fun childDir(tree: Uri, parentId: String, name: String): String {
+        findChildId(tree, parentId, name)?.let { return it }
+        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, parentId)
+        val made = DocumentsContract.createDocument(
+            PluginHost.context.contentResolver,
+            parent,
+            DocumentsContract.Document.MIME_TYPE_DIR,
+            name,
+        ) ?: throw IllegalStateException("the folder would not take $name")
+        return DocumentsContract.getDocumentId(made)
+    }
+
+    /** The document of a name under parentId, or null when there is none. */
+    private fun findChild(tree: Uri, parentId: String, name: String): Uri? {
+        val id = findChildId(tree, parentId, name) ?: return null
+        return DocumentsContract.buildDocumentUriUsingTree(tree, id)
+    }
+
+    /** The id of a name under parentId, or null when there is none. The
+     *  folders under a tree are asked of the provider that keeps it, as they
+     *  are listed. */
+    private fun findChildId(tree: Uri, parentId: String, name: String): String? {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+        val columns = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+        )
+        val cursor = PluginHost.context.contentResolver.query(children, columns, null, null, null)
+            ?: return null
+        cursor.use { c ->
+            val idAt = c.getColumnIndex(columns[0])
+            val nameAt = c.getColumnIndex(columns[1])
+            while (c.moveToNext()) {
+                if (nameAt >= 0 && c.getString(nameAt) == name) {
+                    return if (idAt >= 0) c.getString(idAt) else null
+                }
+            }
+        }
+        return null
+    }
+
+    /** The type a song of this name is written as, which the folder sorts it
+     *  by and the app that opens it reads it with. */
+    private fun mimeOf(name: String): String {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return when (ext) {
+            "mp3" -> "audio/mpeg"
+            "flac" -> "audio/flac"
+            "m4a", "mp4", "m4b" -> "audio/mp4"
+            "ogg", "oga" -> "audio/ogg"
+            "opus" -> "audio/opus"
+            "wav" -> "audio/wav"
+            else -> "application/octet-stream"
+        }
     }
 
     /** A directory that is ours to read without the document tree, as the

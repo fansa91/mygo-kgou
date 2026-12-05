@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"crypto/tls"
 	"fmt"
 	"io"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"netease-music-mygo/internal/localfolder"
 	"netease-music-mygo/internal/lyrics"
 	"netease-music-mygo/internal/netease"
 	"netease-music-mygo/internal/tag"
@@ -97,15 +99,25 @@ func (a *app) downloads() *downloader {
 // downloadOptions is what a download was asked with, taken when it was
 // queued so that the goroutine reads no state the views change.
 type downloadOptions struct {
-	dir    string
-	format string
-	level  string
+	dir     string
+	through bool // written into the folder through the system, not by path
+	format  string
+	level   string
 }
 
-// downloadDir is where downloads go: the folder chosen, or the system's
-// music folder.
+// downloadDir is where downloads go: the folder chosen, the folder the local
+// library reads when it is the one the listener picked on a phone, or the
+// system's music folder.
 func (a *app) downloadDir() string {
-	if dir := strings.TrimSpace(a.settings.DownloadDir); dir != "" {
+	if !a.phone {
+		if dir := strings.TrimSpace(a.settings.DownloadDir); dir != "" {
+			return dir
+		}
+	} else if dir := strings.TrimSpace(a.settings.LocalDir); dir != "" && !a.localLost {
+		// A phone has one folder the app may write into: the one the listener
+		// picked, which the local library reads. The songs downloaded land
+		// among the ones already there, and the page reads them without the
+		// listener adding anything.
 		return dir
 	}
 	if dir, err := mygo.App.Path(mygo.PathMusic); err == nil && dir != "" {
@@ -115,6 +127,14 @@ func (a *app) downloadDir() string {
 	return home
 }
 
+// downloadThroughSystem says whether downloads are written through the
+// system's permission to the folder rather than by path: once the listener
+// has picked the folder the songs go in, which a phone's shared storage lets
+// the app write into only that way.
+func (a *app) downloadThroughSystem() bool {
+	return a.phone && folderInPlace() && a.settings.LocalPicked && !a.localLost
+}
+
 // add puts tracks on the queue, and starts them. On a phone over a metered
 // (cellular) link a lossless download can be large, so ask before spending
 // the listener's data. Desktop downloads and standard quality go ahead.
@@ -122,7 +142,12 @@ func (d *downloader) add(tracks []netease.Track) {
 	if len(tracks) == 0 {
 		return
 	}
-	opts := downloadOptions{dir: d.a.downloadDir(), format: d.a.settings.DownloadFormat, level: d.a.settings.DownloadQuality}
+	opts := downloadOptions{
+		dir:     d.a.downloadDir(),
+		through: d.a.downloadThroughSystem(),
+		format:  d.a.settings.DownloadFormat,
+		level:   d.a.settings.DownloadQuality,
+	}
 	if opts.level == "" {
 		opts.level = defaultDownloadQuality
 	}
@@ -230,7 +255,21 @@ func (d *downloader) run(t *downloadTask, opts downloadOptions) {
 		ext = "mp3"
 	}
 	rel := downloadName(opts.format, &t.track, st.Level, ext)
-	target := uniquePath(filepath.Join(opts.dir, rel))
+	// A song written through the system's permission is made beside the app
+	// first, tags and all, and goes into the folder once whole: the folder the
+	// picker handed over is the only way in, and it takes a file rather than
+	// the bytes of one under way.
+	var target string
+	if opts.through {
+		dir, err := downloadStagingDir()
+		if err != nil {
+			d.fail(t, "无法写入下载文件夹")
+			return
+		}
+		target = filepath.Join(dir, rel)
+	} else {
+		target = uniquePath(filepath.Join(opts.dir, rel))
+	}
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		d.fail(t, "无法创建下载文件夹")
 		return
@@ -271,16 +310,64 @@ func (d *downloader) run(t *downloadTask, opts downloadOptions) {
 	// A tag that cannot be written leaves the song as it downloaded, which
 	// is still a song.
 	tag.Write(tmpName, meta)
-	if err := os.Rename(tmpName, target); err != nil {
+	name, err := d.saveDownloaded(tmpName, target, rel, opts)
+	if err != nil {
+		if opts.through {
+			// The folder may be one the system no longer lets the app write
+			// into, as one picked by a build that asked only to read: the
+			// listener picks it again in the settings.
+			d.fail(t, "写不进下载文件夹，请在设置里重新选一次")
+			return
+		}
 		d.fail(t, "无法保存下载文件")
 		return
 	}
 	d.mu.Lock()
-	t.name = target
+	t.name = name
 	t.state = dlDone
 	t.got = max(t.got, st.Size)
 	d.mu.Unlock()
 }
+
+// saveDownloaded puts the song the download wrote where it goes, and answers
+// the path it landed at: into the folder by path, or, where a phone's shared
+// storage stops the app writing there, through the permission the picker
+// gave, which takes the file whole rather than bytes under way.
+func (d *downloader) saveDownloaded(tmpName, target, rel string, opts downloadOptions) (string, error) {
+	if !opts.through {
+		if err := os.Rename(tmpName, target); err != nil {
+			return "", err
+		}
+		return target, nil
+	}
+	name, err := writeSong(context.Background(), tmpName, rel)
+	if err != nil {
+		return "", err
+	}
+	if name = strings.TrimSpace(name); name == "" {
+		return "", fmt.Errorf("the folder took %s nowhere", rel)
+	}
+	return name, nil
+}
+
+// downloadStagingDir is where a song written through the system's permission
+// is made before it goes into the folder: the app's own cache, which it may
+// write by path. The files left by a download cut short are cleared out with
+// it when the system needs the room.
+func downloadStagingDir() (string, error) {
+	cache, err := appCacheDir()
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(cache, "downloads")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	return dir, nil
+}
+
+// appCacheDir is the app's cache folder; tests replace it.
+var appCacheDir = func() (string, error) { return mygo.App.Path(mygo.PathCache) }
 
 // album reads an album once: the songs of one album are downloaded
 // together, and each needs the same year and its own place on it. A read
@@ -580,10 +667,20 @@ func (d *downloader) clearFinished() {
 var (
 	openPath   = mygo.Shell.OpenPath
 	revealPath = mygo.Shell.ShowItemInFolder
+	// writeSong puts a song the app downloaded into the folder a phone's
+	// picker handed over, which it may not write into by path; tests replace
+	// it.
+	writeSong = localfolder.WriteSong
 )
 
 // openFolder opens the folder downloads go to.
 func (d *downloader) openFolder() {
+	if d.a.downloadThroughSystem() {
+		// A folder written into through the system's picker has no path the
+		// file manager could be sent to: the songs show on the local page.
+		d.a.toast = "下载的歌在「本地音乐」里"
+		return
+	}
 	_ = openPath(d.a.downloadDir())
 }
 

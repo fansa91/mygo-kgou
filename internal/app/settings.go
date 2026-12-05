@@ -47,7 +47,8 @@ type settings struct {
 	// than the default newest first; the listener flips it on the 听书 page.
 	PodcastProgramsReversed bool `json:"podcastProgramsReversed"`
 	// DownloadDir is where downloaded songs are written: empty for the
-	// system's music folder.
+	// system's music folder, and for the folder the local library reads on a
+	// phone, which is the one the listener picked and the app may write into.
 	DownloadDir string `json:"downloadDir,omitempty"`
 	// DownloadFormat names a downloaded file, by the tokens {歌名},
 	// {歌手}, {专辑}, {音质} and {时长}, and folders with a slash.

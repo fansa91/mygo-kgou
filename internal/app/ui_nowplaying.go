@@ -55,10 +55,12 @@ func (a *app) npState(c *ui.Context) (open, settled bool) {
 			}
 			a.win.SetWindowButtonsTheme(buttons)
 		}
-		// On a phone the status bar sits over Now Playing's dark backdrop,
-		// so its icons turn light, then follow the theme again when the page
-		// below shows — including when that page is light and light icons
-		// would vanish into it. On a desktop these calls are no-ops.
+		// Now Playing is the one place the phone gives the whole screen to
+		// the music: the system bars go away, so the artwork reaches the
+		// physical edges and nothing sits over it. They come back the moment
+		// the view closes, with the icons following the page below — a light
+		// page needs dark icons, or they vanish into it. On a desktop these
+		// calls are no-ops.
 		if a.phone {
 			style := mygo.BarStyleAuto
 			if open {
@@ -66,9 +68,9 @@ func (a *app) npState(c *ui.Context) (open, settled bool) {
 			}
 			// Asked once per change: the system bar is another process's
 			// view, and setting it every frame of the animation is waste.
-			if style != a.barStyle {
-				a.barStyle = style
-				setSystemBars(style, false)
+			if style != a.barStyle || open != a.barHidden {
+				a.barStyle, a.barHidden = style, open
+				setSystemBars(style, open)
 			}
 		}
 	}

@@ -2,12 +2,16 @@ package local
 
 import (
 	"bytes"
+	"context"
+	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -222,5 +226,83 @@ func TestScanFilesReadsWhatItIsGiven(t *testing.T) {
 	}
 	if skipped != 1 {
 		t.Errorf("skipped = %d, want 1", skipped)
+	}
+}
+
+// A file the app cannot open where it is — the system took the permission
+// back, or moved it — is not a format the app does not play: the page says
+// the two apart, as one asks for the folder again and the other for another
+// copy of the song.
+func TestScanFilesFullTellsUnreadableFromUnsupported(t *testing.T) {
+	dir := t.TempDir()
+	copyFile(t, "../player/testdata/seek.mp3", filepath.Join(dir, "a.mp3"))
+	if err := os.WriteFile(filepath.Join(dir, "b.m4a"), []byte("not a song"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gone := filepath.Join(dir, "c.mp3") // named by the tree, but not openable
+	paths := []string{
+		filepath.Join(dir, "a.mp3"),
+		filepath.Join(dir, "b.m4a"),
+		gone,
+	}
+	tracks, skipped, unreadable, err := ScanFilesFull(context.Background(), paths, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 1 {
+		t.Errorf("read %d songs: %v", len(tracks), tracks)
+	}
+	if skipped != 1 {
+		t.Errorf("skipped = %d, want 1 (the file of a format it does not play)", skipped)
+	}
+	if unreadable != 1 {
+		t.Errorf("unreadable = %d, want 1 (the file it could not open)", unreadable)
+	}
+}
+
+// A scan gives up when it is told to, answering with the reason and with no
+// songs: the stop button on a phone's page is a call, and a scan that reads
+// on regardless leaves it looking broken.
+func TestScanGivesUpWhenTold(t *testing.T) {
+	dir := t.TempDir()
+	for i := range 20 {
+		copyFile(t, "../player/testdata/seek.mp3", filepath.Join(dir, fmt.Sprintf("%02d.mp3", i)))
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	tracks, _, _, err := ScanDirFull(ctx, dir, nil)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+	if len(tracks) != 0 {
+		t.Errorf("kept %d songs of a scan given up", len(tracks))
+	}
+}
+
+// The scan says how far it has got, and its progress reaches the end: the
+// page shows the count it is told, and one that never comes leaves it saying
+// "scanning" over a folder that was long done.
+func TestScanTellsHowFarItHasGot(t *testing.T) {
+	dir := t.TempDir()
+	for i := range 5 {
+		copyFile(t, "../player/testdata/seek.mp3", filepath.Join(dir, fmt.Sprintf("%02d.mp3", i)))
+	}
+	var mu sync.Mutex
+	done, total := 0, 0
+	tracks, _, _, err := ScanDirFull(context.Background(), dir, func(d, n int) {
+		mu.Lock()
+		done, total = d, n
+		mu.Unlock()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 5 {
+		t.Fatalf("read %d songs, want 5", len(tracks))
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if total != 5 || done != 5 {
+		t.Errorf("progress = %d/%d, want 5/5", done, total)
 	}
 }

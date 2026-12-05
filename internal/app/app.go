@@ -255,6 +255,7 @@ type app struct {
 	npSwipe        npSwipe          // the phone's Now Playing dragged down to close
 	npZoom         mobile.ZoomState // the phone's cover, pinched or double-tapped to enlarge
 	barStyle       mygo.BarStyle    // the phone's bars as last asked for, to ask once, not every frame
+	barHidden      bool             // whether the phone's bars were last hidden, for Now Playing's full screen
 	lyricScroll    ui.ScrollState
 	lyricGlide     lyricGlide
 	lyricAt        int

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -321,5 +322,54 @@ func TestPhoneQueueScrollsInItsSheet(t *testing.T) {
 	}
 	if !a.queueList.AtEnd() {
 		t.Error("清单没有到底")
+	}
+}
+
+// Now Playing gives the whole screen to the music: the phone's system bars
+// hide while it is open and come back when it closes. Asking once per change
+// matters — the bar lives in another process, and asking every frame of the
+// opening animation is waste.
+func TestPhonePlayerHidesTheSystemBars(t *testing.T) {
+	type call struct {
+		style  mygo.BarStyle
+		hidden bool
+	}
+	var calls []call
+	old := setSystemBars
+	setSystemBars = func(style mygo.BarStyle, hidden bool) {
+		calls = append(calls, call{style, hidden})
+	}
+	t.Cleanup(func() { setSystemBars = old })
+
+	a := richPhoneApp(t)
+	a.phone = true
+	a.route = route{page: pageHome}
+	tt := ui.NewTester(a.view, 390, 844)
+	tt.SetInsets(44, 0, 34, 0)
+	tt.Frame()
+	if len(calls) != 0 {
+		t.Fatalf("还没打开播放页就动过系统栏：%+v", calls)
+	}
+
+	a.nowPlaying = true
+	tt.Frame()
+	tt.Advance(700 * time.Millisecond)
+	tt.Frame()
+	if len(calls) != 1 || calls[0].style != mygo.BarStyleLight || !calls[0].hidden {
+		t.Fatalf("打开播放页没有隐藏系统栏并用浅色图标：%+v", calls)
+	}
+	// Sitting still, the bar is not asked for again.
+	tt.Advance(200 * time.Millisecond)
+	tt.Frame()
+	if len(calls) != 1 {
+		t.Fatalf("静止时又去设置系统栏：%+v", calls)
+	}
+
+	a.nowPlaying = false
+	tt.Frame()
+	tt.Advance(700 * time.Millisecond)
+	tt.Frame()
+	if len(calls) != 2 || calls[1].style != mygo.BarStyleAuto || calls[1].hidden {
+		t.Fatalf("离开播放页没有恢复系统栏：%+v", calls)
 	}
 }

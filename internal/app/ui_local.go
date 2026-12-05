@@ -253,18 +253,22 @@ func (a *app) localScanProgress(done, total int) {
 // lists the document tree the listener picked, and Go reads the files it
 // names where they are. The other platforms, and the app's own folder, are
 // walked as always. It also answers how many files the platform found in a
-// place it could not name, which a cloud provider's folder is.
+// place it could not name, which a cloud provider's folder is, and how many
+// it could not open where they are.
 func (a *app) readLocal(ctx context.Context, dir string) (tracks []local.Track, skipped, unread int, err error) {
 	if scansDocumentTree && a.settings.LocalPicked {
-		paths, unread, err := listLocalFolder(context.Background())
+		// The list and the read of a document tree are the plugin's own
+		// calls, which ctx does not stop: what the listener asked to stop is
+		// dropped by its number instead, in scannedLocal.
+		paths, unnamed, err := listLocalFolder(ctx)
 		if err != nil {
 			return nil, 0, 0, err
 		}
-		tracks, skipped, err := local.ScanFiles(paths)
-		return tracks, skipped, unread, err
+		tracks, skipped, unreadable, err := local.ScanFilesFull(ctx, paths, a.localScanProgress)
+		return tracks, skipped, unnamed + unreadable, err
 	}
-	tracks, skipped, err = local.ScanDir(ctx, dir, a.localScanProgress)
-	return tracks, skipped, 0, err
+	tracks, skipped, unreadable, err := local.ScanDirFull(ctx, dir, a.localScanProgress)
+	return tracks, skipped, unreadable, err
 }
 
 // localStamp is what a folder of songs looks like: how many things sit in it,
@@ -571,11 +575,54 @@ func (a *app) pickLocalFolder() {
 
 // readLocalFolder makes path the folder of the local library, and reads it.
 func (a *app) readLocalFolder(path string) {
-	a.settings.LocalDir = path
-	a.settings.LocalPicked = a.phone
-	a.localLost = false
+	a.adoptLocalFolder(path)
 	a.changed()
 	a.scanFolder(path, true)
+}
+
+// adoptLocalFolder makes path the folder of the local library, and on a phone
+// the folder the downloads go into: a phone has one folder the app may write
+// into, which is the one the listener picked, so a download folder named
+// before it has no place left.
+func (a *app) adoptLocalFolder(path string) {
+	a.settings.LocalDir = path
+	a.settings.LocalPicked = a.phone
+	if a.phone {
+		a.settings.DownloadDir = ""
+	}
+	a.localLost = false
+}
+
+// chooseDownloadDir asks for the folder downloads go to. A phone writes them
+// into the folder of the local library, which is the one place the system
+// lets the app write into: changing where they go is picking that folder
+// again, and the songs land among the ones the page already reads.
+func (a *app) chooseDownloadDir() {
+	if a.phone {
+		if folderInPlace() {
+			a.pickLocalFolder()
+			return
+		}
+		a.toast = "手机上，下载的歌存进「本地音乐」的文件夹"
+		return
+	}
+	go func() {
+		paths, err := openLocalDialog(mygo.OpenDialogOptions{
+			Title:             "选择下载文件夹",
+			DefaultPath:       a.downloadDir(),
+			ButtonLabel:       "选择",
+			Directory:         true,
+			CreateDirectories: true,
+		})
+		if err != nil || len(paths) == 0 {
+			return
+		}
+		dir := paths[0]
+		a.post(func() {
+			a.settings.DownloadDir = dir
+			a.changed()
+		})
+	}()
 }
 
 // reopenLocalFolder takes back the permission to the folder a phone read in an

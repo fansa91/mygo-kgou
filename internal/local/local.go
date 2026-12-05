@@ -34,6 +34,14 @@ const (
 // ErrFormat reports a file of a format the app does not read.
 var ErrFormat = errors.New("local: a file of a format the app does not play")
 
+// ErrUnreadable reports a file the app could not open where it is: a
+// permission the system took back, a file that has moved, or one the
+// platform will not let Go open by path, as a phone's shared storage keeps
+// everything but the songs from it. It is told apart from ErrFormat, which
+// is a file the app can read and does not play, so that a page can say
+// which of the two it met.
+var ErrUnreadable = errors.New("local: the file could not be opened")
+
 // SidecarStat names which of paths the platform can read beside a song, for
 // a platform whose shared storage stops Go opening anything but the songs
 // themselves, as Android's does. The app sets it on a phone; it is nil
@@ -80,16 +88,17 @@ type Track struct {
 }
 
 // Read reads the song at path. It fails with ErrFormat for a file of a
-// format the app does not play.
+// format the app does not play, and with ErrUnreadable for one it cannot
+// open where it is.
 func Read(path string) (Track, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return Track{}, err
+		return Track{}, fmt.Errorf("%w: %w", ErrUnreadable, err)
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil {
-		return Track{}, err
+		return Track{}, fmt.Errorf("%w: %w", ErrUnreadable, err)
 	}
 	var m meta
 	switch strings.ToLower(filepath.Ext(path)) {
@@ -148,19 +157,29 @@ func Scan(dir string) (tracks []Track, skipped int, err error) {
 // have been read as the scan goes, and the scan gives up when ctx is done,
 // returning what it had read and ctx's error.
 func ScanDir(ctx context.Context, dir string, progress func(done, total int)) (tracks []Track, skipped int, err error) {
+	tracks, skipped, _, err = ScanDirFull(ctx, dir, progress)
+	return tracks, skipped, err
+}
+
+// ScanDirFull is ScanDir that also answers how many of the files it found it
+// could not open where they are: a permission the system took back, or a
+// platform that will not let Go open them by path. A page tells the two
+// apart, as "this format is not supported" and "this file cannot be read"
+// ask for different things of the listener.
+func ScanDirFull(ctx context.Context, dir string, progress func(done, total int)) (tracks []Track, skipped, unreadable int, err error) {
 	st, err := os.Stat(dir)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	if !st.IsDir() {
-		return nil, 0, fmt.Errorf("local: %s is not a folder", dir)
+		return nil, 0, 0, fmt.Errorf("local: %s is not a folder", dir)
 	}
 	paths, skipped, err := songPaths(ctx, dir)
 	if err != nil {
-		return nil, skipped, err
+		return nil, skipped, 0, err
 	}
-	tracks, failed, err := scanPaths(ctx, paths, progress)
-	return tracks, skipped + failed, err
+	tracks, failed, unreadable, err := scanPaths(ctx, paths, progress)
+	return tracks, skipped + failed, unreadable, err
 }
 
 // songPaths names the songs of dir and of the folders under it, in no order
@@ -243,6 +262,14 @@ func realPath(dir string) string {
 // the system's document tree, which a Go directory walk cannot see. The files
 // are still read where they are — nothing is copied.
 func ScanFiles(paths []string) (tracks []Track, skipped int, err error) {
+	tracks, skipped, _, err = ScanFilesFull(context.Background(), paths, nil)
+	return tracks, skipped, err
+}
+
+// ScanFilesFull is ScanFiles with a way out and a say of how far it has got,
+// as ScanDir is for a folder: the scan gives up when ctx is done, and it
+// answers how many of the files it could not open where they are.
+func ScanFilesFull(ctx context.Context, paths []string, progress func(done, total int)) (tracks []Track, skipped, unreadable int, err error) {
 	files := make([]string, 0, len(paths))
 	for _, path := range paths {
 		name := filepath.Base(path)
@@ -255,19 +282,20 @@ func ScanFiles(paths []string) (tracks []Track, skipped int, err error) {
 			skipped++
 		}
 	}
-	tracks, failed, err := scanPaths(context.Background(), files, nil)
-	return tracks, skipped + failed, err
+	tracks, failed, unreadable, err := scanPaths(ctx, files, progress)
+	return tracks, skipped + failed, unreadable, err
 }
 
 // scanPaths reads the tags of a list of songs and puts them in the library's
 // order. Pictures beside the songs are looked for by name, which is all a
 // desktop needs; the folders that answer nothing are asked of the platform
 // once for all of them, as Android's shared storage stops Go reading a
-// picture beside a song.
-func scanPaths(ctx context.Context, paths []string, progress func(done, total int)) (tracks []Track, skipped int, err error) {
-	tracks, skipped = readAll(ctx, paths, progress)
+// picture beside a song. It answers how many of the files it could not open,
+// which a page says rather than counting them as formats it does not play.
+func scanPaths(ctx context.Context, paths []string, progress func(done, total int)) (tracks []Track, skipped, unreadable int, err error) {
+	tracks, skipped, unreadable = readAll(ctx, paths, progress)
 	if err := ctx.Err(); err != nil {
-		return nil, skipped, err
+		return nil, skipped, unreadable, err
 	}
 	covers := make(map[string]bool, len(paths))
 	var unknown []string
@@ -302,17 +330,19 @@ func scanPaths(ctx context.Context, paths []string, progress func(done, total in
 		}
 	}
 	sortLib(tracks)
-	return tracks, skipped, nil
+	return tracks, skipped, unreadable, nil
 }
 
 // readAll reads the tags of every path, a few at a time, and returns the
-// songs it read and how many it could not. It stops early when ctx is done.
-func readAll(ctx context.Context, paths []string, progress func(done, total int)) ([]Track, int) {
+// songs it read, how many it could not play and how many it could not open
+// where they are. It stops early when ctx is done.
+func readAll(ctx context.Context, paths []string, progress func(done, total int)) ([]Track, int, int) {
 	if len(paths) == 0 {
-		return nil, 0
+		return nil, 0, 0
 	}
 	out := make([]Track, len(paths))
 	bad := make([]bool, len(paths))
+	unread := make([]bool, len(paths))
 	total := len(paths)
 	var next, done atomic.Int64
 	var wg sync.WaitGroup
@@ -331,7 +361,11 @@ func readAll(ctx context.Context, paths []string, progress func(done, total int)
 				}
 				t, err := Read(paths[i])
 				if err != nil {
-					bad[i] = true
+					if errors.Is(err, ErrUnreadable) {
+						unread[i] = true
+					} else {
+						bad[i] = true
+					}
 				} else {
 					// The picture stays out of the library: it loads again
 					// when the row or the song shows it.
@@ -346,8 +380,12 @@ func readAll(ctx context.Context, paths []string, progress func(done, total int)
 	}
 	wg.Wait()
 	tracks := make([]Track, 0, len(paths))
-	failed := 0
+	failed, unreadable := 0, 0
 	for i, t := range out {
+		if unread[i] {
+			unreadable++
+			continue
+		}
 		if bad[i] {
 			failed++
 			continue
@@ -358,7 +396,7 @@ func readAll(ctx context.Context, paths []string, progress func(done, total int)
 		}
 		tracks = append(tracks, t)
 	}
-	return tracks, failed
+	return tracks, failed, unreadable
 }
 
 // sortLib puts the songs in a library's order: by artist, then album,

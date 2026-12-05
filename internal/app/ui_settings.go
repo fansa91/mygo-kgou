@@ -238,26 +238,23 @@ func (a *app) settingsView(c *ui.Context) {
 		})
 
 		group("下载", func() {
-			row("下载位置", a.downloadDir(), func() {
-				if ui.Button(c.Key("download-dir"), "选择…").Clicked() {
-					// The dialog blocks, so it opens beside the main thread.
-					go func() {
-						paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-							Title:             "选择下载文件夹",
-							DefaultPath:       a.downloadDir(),
-							ButtonLabel:       "选择",
-							Directory:         true,
-							CreateDirectories: true,
-						})
-						if err != nil || len(paths) == 0 {
-							return
-						}
-						dir := paths[0]
-						a.post(func() {
-							a.settings.DownloadDir = dir
-							a.changed()
-						})
-					}()
+			where := a.downloadDir()
+			desc := where
+			if a.phone {
+				// A phone writes downloads only into the folder the listener
+				// picked for the local library: that is the one place the
+				// system lets the app write into, and the one the page reads
+				// the songs back from. Its path is on the local page, and a
+				// path here would run the row off the screen.
+				desc = "存进「本地音乐」的文件夹"
+			}
+			row("下载位置", desc, func() {
+				label := "选择…"
+				if a.phone {
+					label = "更换"
+				}
+				if ui.Button(c.Key("download-dir"), label).Clicked() {
+					a.chooseDownloadDir()
 				}
 			})
 			formatDesc := "可用 {歌名}、{歌手}、{专辑}、{音质}、{时长}，用 / 分子文件夹；留空则用 {歌手} - {歌名}"

@@ -147,3 +147,20 @@ func Release(ctx context.Context) error {
 func Forget(ctx context.Context) error {
 	return mygo.Native(plugin).Call(ctx, "forget", nil, nil)
 }
+
+// WriteSong puts the file at src, which the app holds on its own storage,
+// into the folder picked under name, and answers the path it landed at. A
+// name that holds folders makes them; a file already under the name is
+// replaced, as a download asked for twice is the same song.
+//
+// A phone writes into its folder this way rather than by path: shared storage
+// stops an app writing to it directly, and the permission the picker gave is
+// the one way in.
+func WriteSong(ctx context.Context, src, name string) (string, error) {
+	var a answer
+	args := map[string]any{"src": src, "name": name}
+	if err := mygo.Native(plugin).Call(ctx, "write", args, &a); err != nil {
+		return "", err
+	}
+	return a.Path, nil
+}

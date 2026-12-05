@@ -132,6 +132,13 @@ func (a *app) liveSearch(q string) {
 	}
 	l.query = q
 	a.route, a.searched, a.query = r, r, q
+	// On a phone the system router owns the current screen. A live search
+	// changes the route in place rather than opening a page; the router has
+	// to be told, or its next frame sees a location that disagrees with the
+	// route and puts the old, empty search back — the results the field just
+	// found vanish, and typing appears to do nothing. Replace, not push:
+	// refining a query is the same screen with a different answer on it.
+	a.stackReplaceIfMoved(r)
 	// The page is about to be replaced, field and all: the next one gives
 	// it the focus back, so that typing goes on where it left off.
 	l.refocus = true
