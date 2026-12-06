@@ -39,6 +39,12 @@ class LocalFolderPlugin : MyGoPlugin {
     private var opening: PluginReply? = null
     /** The toolbars taken out of the layout for the player, to put back. */
     private val hiddenToolbars = HashMap<MaterialToolbar, Int>()
+    /** Whether a tab's own page has taken the system title bar away. */
+    private var navHidden = false
+    /** The toolbars hidden for a tab's own page, and how each showed, to put back. */
+    private val hiddenNav = HashMap<MaterialToolbar, Int>()
+    /** Counts navbar calls, so a late retry cannot undo a newer request. */
+    private var navGeneration = 0
 
     private val prefs get() = PluginHost.context.getSharedPreferences("localfolder", 0)
 
@@ -189,6 +195,7 @@ class LocalFolderPlugin : MyGoPlugin {
                 reply.success(JSONObject().put("saved", false))
             }
             "immersive" -> immersive(args.optBoolean("on", false), reply)
+            "navbar" -> navbar(args.optBoolean("on", false), reply)
             else -> reply.failure(PluginFailure("NoMethod", method))
         }
     }
@@ -228,6 +235,49 @@ class LocalFolderPlugin : MyGoPlugin {
             }
         } catch (e: Exception) {
             reply.failure(PluginFailure("NoBar", e.message ?: "no system bar"))
+        }
+    }
+
+    /**
+     * Hides only the system stack's toolbar, over a tab's own page, leaving
+     * the status bar and its clock where they are. The toolbar is native,
+     * above the app's surface, so nothing the page draws can take it away:
+     * the native side does. A page opened from a tab asks for it back, for
+     * its back arrow. The toolbar may be made a frame after the page asks,
+     * so a miss is retried, and a newer call cancels an older retry.
+     */
+    private fun navbar(on: Boolean, reply: PluginReply) {
+        navGeneration++
+        val gen = navGeneration
+        try {
+            HostImpl.root.post { applyNavBar(on, gen, 0) }
+            reply.success(JSONObject())
+        } catch (e: Exception) {
+            reply.failure(PluginFailure("NoNavBar", e.message ?: "no system bar"))
+        }
+    }
+
+    private fun applyNavBar(on: Boolean, gen: Int, attempt: Int) {
+        if (gen != navGeneration) return
+        if (on && navHidden) return
+        if (!on && !navHidden) return
+        if (on) {
+            hiddenNav.clear()
+            var found = 0
+            eachToolbar(HostImpl.root) { t ->
+                hiddenNav[t] = t.visibility
+                t.visibility = View.GONE
+                found++
+            }
+            if (found == 0) {
+                if (attempt < 12) HostImpl.root.postDelayed({ applyNavBar(true, gen, attempt + 1) }, 100)
+                return
+            }
+            navHidden = true
+        } else {
+            for ((t, v) in hiddenNav) t.visibility = v
+            hiddenNav.clear()
+            navHidden = false
         }
     }
 

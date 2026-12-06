@@ -68,17 +68,45 @@ var setSystemBars = func(style mygo.BarStyle, hidden bool) {
 	mygo.SystemBars.SetHidden(hidden)
 }
 
-// immersiveCalls keeps the native bar changes in order: a quick open-close
-// must not let an older "show" arrive after a newer "hide". One slot is
-// enough — a superseded request is replaced by the latest state.
-var immersiveCalls = make(chan bool, 1)
+// barCall is a change to the phone's native chrome: the player's immersive
+// bars, which also take the status bar away, or a tab's title bar hidden on
+// its own page while the status bar stays. They run in order on one
+// goroutine: a quick open-close must not let an older "show" arrive after a
+// newer "hide", and both touch the same native views.
+type barCall struct {
+	immersive bool
+	on        bool
+}
+
+var barCalls = make(chan barCall, 16)
 
 func init() {
 	go func() {
-		for on := range immersiveCalls {
-			_ = localfolder.SetImmersive(context.Background(), on)
+		for c := range barCalls {
+			if c.immersive {
+				_ = localfolder.SetImmersive(context.Background(), c.on)
+			} else {
+				_ = localfolder.SetNavBarHidden(context.Background(), c.on)
+			}
 		}
 	}()
+}
+
+func sendBarCall(c barCall) {
+	select {
+	case barCalls <- c:
+	default:
+		// The queue is full, which takes a burst no listener can make: drop
+		// the oldest so the latest state still wins.
+		select {
+		case <-barCalls:
+		default:
+		}
+		select {
+		case barCalls <- c:
+		default:
+		}
+	}
 }
 
 // setImmersive takes away the system stack's own title bar, which sits above
@@ -88,12 +116,18 @@ var setImmersive = func(on bool) {
 	if runtime.GOOS != "ios" && runtime.GOOS != "android" {
 		return
 	}
-	select {
-	case immersiveCalls <- on:
-	default:
-		<-immersiveCalls
-		immersiveCalls <- on
+	sendBarCall(barCall{immersive: true, on: on})
+}
+
+// setNavBarHidden takes only the system stack's title bar away, leaving the
+// status bar: a tab's own page needs no bar over it, but it does need the
+// clock. A page opened from one shows the bar again, for its way back.
+// Tests replace it; on a desktop there is no such bar.
+var setNavBarHidden = func(on bool) {
+	if runtime.GOOS != "ios" && runtime.GOOS != "android" {
+		return
 	}
+	sendBarCall(barCall{on: on})
 }
 
 // networkMetered reports whether the current connection costs data, as a

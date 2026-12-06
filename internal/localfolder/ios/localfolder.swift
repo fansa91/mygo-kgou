@@ -17,6 +17,10 @@ final class LocalFolderPlugin: NSObject, MyGoPlugin, UIDocumentPickerDelegate {
     /// The navigation bars taken out of sight for the player, and whether
     /// each had been hidden before, so only those are put back.
     private var hiddenBars: [(UINavigationController, Bool)] = []
+    /// Whether a tab's own page has taken the system title bar away.
+    private var navHidden = false
+    /// The navigation bars hidden for a tab's own page, and how each showed.
+    private var hiddenNavBars: [(UINavigationController, Bool)] = []
 
     private static let bookmarkKey = "localfolder.bookmark"
     private static let pathKey = "localfolder.path"
@@ -64,6 +68,12 @@ final class LocalFolderPlugin: NSObject, MyGoPlugin, UIDocumentPickerDelegate {
             let on = args["on"] as? Bool ?? false
             DispatchQueue.main.async {
                 self.immersive(on: on)
+                reply(.success([:]))
+            }
+        case "navbar":
+            let on = args["on"] as? Bool ?? false
+            DispatchQueue.main.async {
+                self.navbar(on: on)
                 reply(.success([:]))
             }
         default:
@@ -205,6 +215,26 @@ final class LocalFolderPlugin: NSObject, MyGoPlugin, UIDocumentPickerDelegate {
                 nav.setNavigationBarHidden(wasHidden, animated: false)
             }
             hiddenBars.removeAll()
+        }
+    }
+
+    /// Hides only the system stack's navigation bar, over a tab's own page,
+    /// leaving the status bar and its clock. Nothing the page draws can take
+    /// the native bar away, so the native side does; a page opened from a
+    /// tab shows it again, for its back arrow.
+    private func navbar(on: Bool) {
+        if on == navHidden { return }
+        if on {
+            hiddenNavBars.removeAll()
+            eachNavigationController(in: PluginHost.window?.rootViewController) { nav in
+                hiddenNavBars.append((nav, nav.isNavigationBarHidden))
+                nav.setNavigationBarHidden(true, animated: false)
+            }
+            navHidden = !hiddenNavBars.isEmpty
+        } else {
+            for (nav, was) in hiddenNavBars { nav.setNavigationBarHidden(was, animated: false) }
+            hiddenNavBars.removeAll()
+            navHidden = false
         }
     }
 

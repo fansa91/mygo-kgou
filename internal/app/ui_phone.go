@@ -148,7 +148,13 @@ func (a *app) phoneView(c *ui.Context, npOpen, npSettled bool) {
 	selected := a.phoneTabOf(a.route)
 	startedOn := selected
 	ui.Column(c).Fill().Children(func() {
-		a.phoneTop(c)
+		// A tab's own page needs no title bar over it: the bar at the foot
+		// already says which tab shows, and the page starts with its own
+		// heading (the day's greeting, 发现音乐, the songs, the account).
+		// Only a page opened from one keeps the bar, for its way back.
+		if !a.isPhoneTabRoot(a.route) {
+			a.phoneTop(c)
+		}
 		a.phonePages(c)
 		a.selectBarPhone(c)
 		a.phonePlayer(c)
@@ -243,7 +249,7 @@ func (a *app) phoneStackPage(c *ui.Context, npOpen, npSettled bool) {
 	selected := a.phoneTabOf(a.route)
 	startedOn := selected
 	ui.Column(c).Fill().Children(func() {
-		if !a.stack.InSystemStack(c) {
+		if !a.stack.InSystemStack(c) && !a.isPhoneTabRoot(a.route) {
 			a.phoneTop(c)
 		}
 		ui.Box(c).Grow(1).Basis(0).FillWidth().Clip().Children(func() { a.content(c) })

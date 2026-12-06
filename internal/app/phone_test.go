@@ -25,8 +25,9 @@ func phoneApp(t *testing.T) *app {
 	return a
 }
 
-// The phone keeps the four destinations in its bottom bar and the title
-// of the page in its top bar, where the sidebar used to be.
+// The phone keeps the four destinations in its bottom bar. A tab's own page
+// has no title bar over it: its heading (the greeting, 发现音乐, the songs,
+// the account) says what it is, and the bar at the foot says which tab shows.
 func TestPhoneShellShowsTabsAndTitle(t *testing.T) {
 	a := phoneApp(t)
 	tt := ui.NewTester(a.view, 390, 844)
@@ -36,8 +37,8 @@ func TestPhoneShellShowsTabsAndTitle(t *testing.T) {
 			t.Errorf("the bottom bar has no %q: %v", label, tt.Texts())
 		}
 	}
-	if !tt.HasText("为你推荐") {
-		t.Errorf("the top bar has no title: %v", tt.Texts())
+	if tt.HasText("为你推荐") {
+		t.Errorf("the root page still carries a title bar: %v", tt.Texts())
 	}
 }
 
@@ -54,8 +55,10 @@ func TestPhoneTabsOpenPages(t *testing.T) {
 	if a.phoneTab != 2 || a.route.page != pageLocal {
 		t.Fatalf("after 乐库: tab %d, page %v", a.phoneTab, a.route.page)
 	}
-	if !tt.HasText("本地音乐") {
-		t.Errorf("the local page's title is missing: %v", tt.Texts())
+	// A tab's own page has no title bar; the songs it lists are what shows
+	// it is the local page.
+	if !tt.HasText("歌曲") {
+		t.Errorf("the local page's songs view is missing: %v", tt.Texts())
 	}
 
 	if err := tt.Click("我的"); err != nil {

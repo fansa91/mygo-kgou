@@ -258,6 +258,9 @@ type app struct {
 
 	nowPlaying     bool
 	npOpen         bool             // Now Playing as it last showed: open or not
+	npRest         bool             // whether its open/close animation has come to rest
+	navHidden      bool             // whether a tab's own page hides the system title bar
+	navRoute       route            // the route that state was last set for
 	npChangedAt    time.Time        // when it last opened or closed
 	npPager        mobile.PageState // the phone's cover/lyrics pages, swiped left for lyrics
 	npGotoPane     bool             // a pane was chosen: open it on the second page next build

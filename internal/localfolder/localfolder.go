@@ -175,3 +175,12 @@ func WriteSong(ctx context.Context, src, name string) (string, error) {
 func SetImmersive(ctx context.Context, on bool) error {
 	return mygo.Native(plugin).Call(ctx, "immersive", map[string]any{"on": on}, nil)
 }
+
+// SetNavBarHidden takes the system stack's title bar away while a tab's own
+// page shows, where the page's own heading (the day's greeting, 发现音乐, the
+// songs, the account) already says what it is, and puts it back on a page
+// opened from one, which needs its way back. Unlike SetImmersive it leaves
+// the status bar in place: the time and the battery stay readable.
+func SetNavBarHidden(ctx context.Context, on bool) error {
+	return mygo.Native(plugin).Call(ctx, "navbar", map[string]any{"on": on}, nil)
+}

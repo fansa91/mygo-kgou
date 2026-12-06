@@ -135,3 +135,21 @@ func (a *app) stackReplaceIfMoved(r route) {
 		a.stack.Replace(routePath(r))
 	}
 }
+
+// syncPhoneNavBar hides the system stack's title bar over a tab's own page,
+// whose own heading already says what it is (the day's greeting, 发现音乐,
+// the songs, the account), and shows it over a page opened from one, which
+// needs its back arrow. It is asked once per route, not per frame: the bar
+// is native, and setting it every frame is waste. While Now Playing is open
+// the bar is the player's to hide, status bar and all, so it is left alone.
+func (a *app) syncPhoneNavBar(npOpen bool) {
+	if !a.phone || npOpen || !a.systemStackActive() {
+		return
+	}
+	hide := a.isPhoneTabRoot(a.route)
+	if hide == a.navHidden && a.route == a.navRoute {
+		return
+	}
+	a.navHidden, a.navRoute = hide, a.route
+	setNavBarHidden(hide)
+}

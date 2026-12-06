@@ -79,7 +79,10 @@ func (a *app) npState(c *ui.Context) (open, settled bool) {
 			}
 		}
 	}
-	return open, now.Sub(a.npChangedAt) >= npSettle
+	settled = now.Sub(a.npChangedAt) >= npSettle
+	a.npRest = settled
+	a.syncPhoneNavBar(open)
+	return open, settled
 }
 
 // nowPlayingLayer holds Now Playing over the whole window, rising into
@@ -416,9 +419,16 @@ func (a *app) npPhonePages(c *ui.Context, tr *netease.Track, art *artwork, accen
 		mobile.PageView(c, &a.npPager, 2, func(i int) {
 			if i == 0 {
 				a.npPhoneCoverPage(c, tr, art, accent, w, h)
-			} else {
-				a.npPhonePanePage(c, tr, h)
+				return
 			}
+			if !a.npRest {
+				// The second page is the lyrics, which costs the whole song
+				// to build; while the player is still rising it would stutter
+				// the slide for a page no one has swiped to yet. It builds on
+				// the frame the player settles, before a thumb can reach it.
+				return
+			}
+			a.npPhonePanePage(c, tr, h)
 		}).Grow(1).Basis(0)
 		// Two pages, but nothing said a second one existed: the dots follow
 		// the swipe so the lyrics page is discoverable.

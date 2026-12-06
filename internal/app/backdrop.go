@@ -146,7 +146,11 @@ func (a *app) backdrop(c *ui.Context, art *artwork, tint ui.Color) {
 			// Another song: the last one's stays as it was, fading out.
 			bd.canvas, bd.before, bd.fadeAt = bd.before, bd.canvas, now
 		}
-		moving := fog && gpu && !still && a.npSwipe.offset.Y <= 0
+		// The fog drifts only once the player has settled: during its rise
+		// the frames are busy moving the view, and a fog redrawn on each of
+		// them is what made opening it stutter. Until then the first frame's
+		// still backdrop stands, and the drift eases in when it comes to rest.
+		moving := fog && gpu && !still && a.npRest && a.npSwipe.offset.Y <= 0
 		lv, live := pl.Levels()
 		moved := bd.step(now, pl.Playing() && moving, lv, live && moving)
 		due := now.Sub(bd.at) >= backdropFrame-2*time.Millisecond

@@ -93,9 +93,8 @@ func TestPhoneTabRootsHaveNoSearchButton(t *testing.T) {
 	for tab, title := range []string{"为你推荐", "发现", "本地音乐", "我的"} {
 		a.phoneSelectTab(tab)
 		tt.Frame()
-		if !tt.HasText(title) {
-			t.Fatalf("第 %d 个页签的标题不是 %q：%v", tab, title, tt.Texts())
-		}
+		// A tab's own page has no title bar at all; what matters here is
+		// that no search button was put over it.
 		// The field of 发现 is labelled 搜索 too: the button would be in
 		// the bar along the top, over the page.
 		if r, ok := tt.Find("搜索"); ok && r.Y < 60 {

@@ -23,8 +23,9 @@ func countText(tt *ui.Tester, s string) int {
 	return n
 }
 
-// The bar over a phone's page already names it: the page under it says what
-// it holds, not its name a second time in 30-point type.
+// A tab's own page has no bar over it, and its content does not say its
+// name a second time; a page opened from one keeps the bar, which names it
+// once and carries its way back.
 func TestPhonePagesDoNotRepeatTheirTitle(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -41,8 +42,12 @@ func TestPhonePagesDoNotRepeatTheirTitle(t *testing.T) {
 			tt := ui.NewTester(a.view, 390, 844)
 			tt.Frame()
 			title := a.phoneTitle()
-			if n := countText(tt, title); n != 1 {
-				t.Errorf("%q is said %d times: %v", title, n, tt.Texts())
+			want := 1
+			if tc.name == "local" {
+				want = 0
+			}
+			if n := countText(tt, title); n != want {
+				t.Errorf("%q is said %d times, want %d: %v", title, n, want, tt.Texts())
 			}
 		})
 	}
