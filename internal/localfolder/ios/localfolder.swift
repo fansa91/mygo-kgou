@@ -14,6 +14,9 @@ final class LocalFolderPlugin: NSObject, MyGoPlugin, UIDocumentPickerDelegate {
     private var opened: [URL] = []
     /// The folder whose permission this run holds.
     private var open: URL?
+    /// The navigation bars taken out of sight for the player, and whether
+    /// each had been hidden before, so only those are put back.
+    private var hiddenBars: [(UINavigationController, Bool)] = []
 
     private static let bookmarkKey = "localfolder.bookmark"
     private static let pathKey = "localfolder.path"
@@ -57,6 +60,12 @@ final class LocalFolderPlugin: NSObject, MyGoPlugin, UIDocumentPickerDelegate {
             }
             opened = []
             reply(.success(["saved": false]))
+        case "immersive":
+            let on = args["on"] as? Bool ?? false
+            DispatchQueue.main.async {
+                self.immersive(on: on)
+                reply(.success([:]))
+            }
         default:
             reply(.failure(PluginFailure("NoMethod", method)))
         }
@@ -177,5 +186,32 @@ final class LocalFolderPlugin: NSObject, MyGoPlugin, UIDocumentPickerDelegate {
         let saved = restore()
         guard !saved.path.isEmpty else { return nil }
         return open
+    }
+
+    /// Gives the screen over to a view such as the player. The system stack's
+    /// navigation bar is a native view above the app's surface, which nothing
+    /// the app draws can cover: hiding the status bar alone leaves a strip of
+    /// the page's colour — here a white one — above the player. Take those
+    /// bars away, and put back only the ones that were showing before.
+    private func immersive(on: Bool) {
+        if on {
+            hiddenBars.removeAll()
+            eachNavigationController(in: PluginHost.window?.rootViewController) { nav in
+                hiddenBars.append((nav, nav.isNavigationBarHidden))
+                nav.setNavigationBarHidden(true, animated: false)
+            }
+        } else {
+            for (nav, wasHidden) in hiddenBars {
+                nav.setNavigationBarHidden(wasHidden, animated: false)
+            }
+            hiddenBars.removeAll()
+        }
+    }
+
+    private func eachNavigationController(in vc: UIViewController?, _ visit: (UINavigationController) -> Void) {
+        guard let vc else { return }
+        if let nav = vc as? UINavigationController { visit(nav) }
+        for child in vc.children { eachNavigationController(in: child, visit) }
+        if let presented = vc.presentedViewController { eachNavigationController(in: presented, visit) }
     }
 }

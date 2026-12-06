@@ -161,18 +161,35 @@ func pillButtonSized(c *ui.Context, icon *ui.SVG, label string, bg, fg ui.Color,
 func (a *app) cover(c *ui.Context, url string, px int, size, radius float32) ui.Element {
 	p := a.pal
 	box := ui.Box(c).Size(size, size).Radius(radius).Center()
-	bmp := bitmap(a.art.get(netease.Sized(url, px), false))
+	art := a.art.get(netease.Sized(url, px), false)
+	bmp := bitmap(art)
 	in := artIn(box, bmp)
 	if in < 1 {
 		box.Background(p.hover)
 	}
 	box.Children(func() {
-		if in < 1 {
-			ui.Icon(c, iconNote).Size(size*0.3, size*0.3).TextColor(p.faint).Opacity(1 - in)
+		if coverMissing(url, art) {
+			coverNote(c, p.faint, 34)
 		}
 		artImage(c, bmp, radius, in)
 	})
 	return box
+}
+
+// coverMissing reports whether url has no cover to show at all: none given,
+// or one that did not load. A cover still on its way is not missing: it
+// shows the plain tint until it comes, rather than a note that blinks away.
+func coverMissing(url string, art *artwork) bool {
+	return url == "" || (art != nil && art.failed)
+}
+
+// coverNote is the note that stands on a cover nobody gave one for, a share
+// of the box across: a card's and a row's thumbnail take the same note at
+// their own sizes.
+func coverNote(c *ui.Context, color ui.Color, share float32) {
+	ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Children(func() {
+		ui.Icon(c, iconNote).WidthPercent(share).HeightPercent(share).TextColor(color)
+	})
 }
 
 // bitmap returns the cover of art, nil while it loads.

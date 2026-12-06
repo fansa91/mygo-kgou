@@ -248,13 +248,21 @@ func (a *app) coverCard(c *ui.Context, name, cover string, playCount float64, su
 // The cover rounds itself rather than its parent clipping it: a clip moved
 // by a transform, as a card lifting under the pointer, is drawn on the CPU.
 func (a *app) coverFill(c *ui.Context, url string, px int, radius float32) {
-	bmp := bitmap(a.art.get(netease.Sized(url, px), false))
+	art := a.art.get(netease.Sized(url, px), false)
+	bmp := bitmap(art)
 	box := ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(radius)
 	in := artIn(box, bmp)
 	if in < 1 {
 		box.Background(a.pal.hover)
 	}
-	box.Children(func() { artImage(c, bmp, radius, in) })
+	box.Children(func() {
+		// A song, playlist or album the service lists without artwork gets
+		// a cover of its own rather than a hole in the page.
+		if coverMissing(url, art) {
+			coverNote(c, a.pal.faint, 30)
+		}
+		artImage(c, bmp, radius, in)
+	})
 }
 
 // coverPlayButton plays a playlist or a podcast from its card, without

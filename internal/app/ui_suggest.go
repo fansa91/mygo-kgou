@@ -21,6 +21,12 @@ var hotWords = netease.HotWords
 // would push the searches before off the panel.
 const hotListed = 8
 
+// historyRoom is how tall the history's rows may grow in the field's popup
+// before they scroll: six of them, the older ones a wheel away. Twenty rows
+// of them ran the popup's foot under the window's, where nothing can reach
+// them.
+const historyRoom = float32(6 * 36)
+
 // loadHotWords asks for the day's searches, once, for the search field's
 // popup to list while it is empty. They are a suggestion rather than
 // something the listener asked for, so failing says nothing: the popup
@@ -46,8 +52,9 @@ func (a *app) hotWordsLoaded(words []string, err error) {
 
 // suggestState is what a search may be after, as its query is typed.
 type suggestState struct {
-	query   string // what they are for
-	items   []suggestion
+	query   string       // what they are for
+	words   []string     // the searches it offers: what KuGou's own box lists
+	items   []suggestion // the pages those words name, when it names any
 	loading bool
 	failed  bool
 	timer   *time.Timer // waiting for typing to pause
@@ -78,7 +85,7 @@ func (a *app) suggest(q string) {
 				return
 			}
 			s.timer, s.loading, s.failed = nil, false, err != nil
-			s.items = suggestionList(res)
+			s.words, s.items = res.Words, suggestionList(res)
 		})
 	})
 }
@@ -200,11 +207,28 @@ func (a *app) searchField(c *ui.Context) {
 						ui.Text(c, "搜索历史").FontSize(12).TextColor(p.muted).Grow(1)
 						iconButton(c.Key("clear"), iconTrash, 14, p.muted, "清空搜索历史").KeepFocus().OnClick(a.clearSearchHistory)
 					})
-					for _, h := range a.settings.SearchHistory {
-						option("history:"+h, h).Children(func() {
-							ui.Icon(c, iconSearch).Size(13, 13).TextColor(p.muted)
-							ui.Text(c, h).FontSize(13).SingleLine().Shrink(1).MinWidth(0)
-						})
+					rows := func() {
+						for _, h := range a.settings.SearchHistory {
+							word := h
+							option("history:"+word, word).Children(func() {
+								ui.Icon(c, iconSearch).Size(13, 13).TextColor(p.muted)
+								ui.Text(c, word).FontSize(13).SingleLine().Shrink(1).MinWidth(0).Grow(1)
+								// Each row takes itself out: the cross is its
+								// own button, so it neither searches nor
+								// closes the popup.
+								if iconButton(c.Key("forget:"+word), iconX, 11, p.muted, "删除“"+word+"”").
+									KeepFocus().Clicked() {
+									a.forgetSearch(word)
+								}
+							})
+						}
+					}
+					// A history of twenty would put the popup's foot past
+					// the window's: the oldest of them scroll inside it.
+					if room := historyRoom; float32(len(a.settings.SearchHistory))*36 > room {
+						ui.Scroll(c.Key("history-rows")).Height(room).Children(rows)
+					} else {
+						ui.Column(c).Children(rows)
 					}
 				}
 				return
@@ -216,6 +240,15 @@ func (a *app) searchField(c *ui.Context) {
 				ui.Text(c, "搜索“"+q+"”").FontSize(13).FontWeight(500).SingleLine().Shrink(1).MinWidth(0)
 			})
 			if s.query == q {
+				// What KuGou's own box offers for the half-typed query:
+				// searches, not pages, each one a click from its results.
+				for _, w := range s.words {
+					word := w
+					option("word:"+word, word).Children(func() {
+						ui.Icon(c, iconSearch).Size(13, 13).TextColor(p.muted)
+						ui.Text(c, word).FontSize(13).SingleLine().Shrink(1).MinWidth(0)
+					})
+				}
 				for _, sg := range s.items {
 					option(sg.key, sg.kind+"："+sg.name).Children(func() {
 						ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
@@ -241,12 +274,24 @@ func (a *app) searchField(c *ui.Context) {
 
 // choose goes where the option chosen in the search field's popup goes.
 func (a *app) choose(key, q string) {
+	if a.phone {
+		// Chosen, not typed: the results should fill the screen, not the
+		// keyboard. The field on the page that takes its place is a new
+		// element, so the focus — and with it the keyboard — stays behind.
+		a.searchQuiet++
+		a.live.refocus = false
+	}
 	if h, ok := strings.CutPrefix(key, "history:"); ok {
 		a.query = h
 		a.search(h)
 		return
 	}
 	if w, ok := strings.CutPrefix(key, "hot:"); ok {
+		a.query = w
+		a.search(w)
+		return
+	}
+	if w, ok := strings.CutPrefix(key, "word:"); ok {
 		a.query = w
 		a.search(w)
 		return

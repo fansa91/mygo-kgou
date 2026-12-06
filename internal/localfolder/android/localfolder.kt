@@ -8,6 +8,11 @@ import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.util.Base64
+import android.view.View
+import android.view.ViewGroup
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import com.google.android.material.appbar.MaterialToolbar
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -32,6 +37,8 @@ import java.io.File
 class LocalFolderPlugin : MyGoPlugin {
     private var picking: PluginReply? = null
     private var opening: PluginReply? = null
+    /** The toolbars taken out of the layout for the player, to put back. */
+    private val hiddenToolbars = HashMap<MaterialToolbar, Int>()
 
     private val prefs get() = PluginHost.context.getSharedPreferences("localfolder", 0)
 
@@ -181,8 +188,52 @@ class LocalFolderPlugin : MyGoPlugin {
                 // nothing to give back.
                 reply.success(JSONObject().put("saved", false))
             }
+            "immersive" -> immersive(args.optBoolean("on", false), reply)
             else -> reply.failure(PluginFailure("NoMethod", method))
         }
+    }
+
+    /**
+     * Gives the screen over to a view such as the player. MyGo's system
+     * stack puts a MaterialToolbar above the app's own surface, and that is
+     * a native view the app cannot paint over: hiding the status bar alone
+     * still leaves a strip of the page's colour — here a white one — across
+     * the top. Take the toolbars out of the layout, and the bars with them;
+     * put back just what was taken away when the view closes.
+     */
+    private fun immersive(on: Boolean, reply: PluginReply) {
+        val a = PluginHost.activity
+        if (a != null) {
+            try {
+                val ctl = WindowCompat.getInsetsController(a.window, a.window.decorView)
+                if (on) ctl.hide(WindowInsetsCompat.Type.systemBars())
+                else ctl.show(WindowInsetsCompat.Type.systemBars())
+            } catch (_: Exception) {
+                // An activity that has gone away has no bars to change.
+            }
+        }
+        try {
+            HostImpl.root.post {
+                if (on) {
+                    hiddenToolbars.clear()
+                    eachToolbar(HostImpl.root) { t ->
+                        hiddenToolbars[t] = t.visibility
+                        t.visibility = View.GONE
+                    }
+                } else {
+                    for ((t, visibility) in hiddenToolbars) t.visibility = visibility
+                    hiddenToolbars.clear()
+                }
+                reply.success(JSONObject())
+            }
+        } catch (e: Exception) {
+            reply.failure(PluginFailure("NoBar", e.message ?: "no system bar"))
+        }
+    }
+
+    private fun eachToolbar(v: View, visit: (MaterialToolbar) -> Unit) {
+        if (v is MaterialToolbar) visit(v)
+        if (v is ViewGroup) for (i in 0 until v.childCount) eachToolbar(v.getChildAt(i), visit)
     }
 
     /** Asks the user for a folder through the system's picker, and keeps the

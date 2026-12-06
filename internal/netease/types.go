@@ -404,6 +404,9 @@ func (r *SearchResult) Append(next SearchResult) {
 // Suggestions are the songs, singers, albums and playlists a search box
 // offers while typing.
 type Suggestions struct {
+	// Words are the searches a half-typed query is likely to be after, as
+	// the service's own search box lists them.
+	Words     []string
 	Songs     []Track
 	Artists   []Artist
 	Albums    []AlbumProfile

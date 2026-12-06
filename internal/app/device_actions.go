@@ -1,9 +1,13 @@
 package app
 
 import (
+	"context"
+	"runtime"
+
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"netease-music-mygo/internal/localfolder"
 	"netease-music-mygo/internal/netease"
 )
 
@@ -62,6 +66,34 @@ var safeArea = func(c *ui.Context) (top, right, bottom, left float32) {
 var setSystemBars = func(style mygo.BarStyle, hidden bool) {
 	mygo.SystemBars.SetStyle(style)
 	mygo.SystemBars.SetHidden(hidden)
+}
+
+// immersiveCalls keeps the native bar changes in order: a quick open-close
+// must not let an older "show" arrive after a newer "hide". One slot is
+// enough — a superseded request is replaced by the latest state.
+var immersiveCalls = make(chan bool, 1)
+
+func init() {
+	go func() {
+		for on := range immersiveCalls {
+			_ = localfolder.SetImmersive(context.Background(), on)
+		}
+	}()
+}
+
+// setImmersive takes away the system stack's own title bar, which sits above
+// the app's surface and cannot be covered by anything the app draws. Tests
+// replace it; on a desktop there is no such bar to take away.
+var setImmersive = func(on bool) {
+	if runtime.GOOS != "ios" && runtime.GOOS != "android" {
+		return
+	}
+	select {
+	case immersiveCalls <- on:
+	default:
+		<-immersiveCalls
+		immersiveCalls <- on
+	}
 }
 
 // networkMetered reports whether the current connection costs data, as a

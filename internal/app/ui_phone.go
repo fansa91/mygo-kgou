@@ -342,6 +342,13 @@ func (a *app) phonePlayer(c *ui.Context) {
 		if iconButton(c.Key("phone-next"), iconNext, 18, p.muted, "下一首").Clicked() {
 			a.pl.Next()
 		}
+		// The list is a step away: the queue opens over the player it
+		// belongs to, rather than a tap through the full view first.
+		if iconButton(c.Key("phone-queue"), iconQueue, 18, p.muted, "歌曲列表").Clicked() {
+			a.npPane = paneQueue
+			a.npQueueOpen = true
+			a.nowPlaying = true
+		}
 	})
 	if row.Clicked() {
 		a.nowPlaying = true

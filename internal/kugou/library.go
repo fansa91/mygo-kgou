@@ -602,35 +602,67 @@ func PersonalFM(c *Client, pool int, seed *Track) ([]Track, error) {
 	return out, nil
 }
 
-// Suggestions are the songs a search box offers while typing.
-func Suggestions(c *Client, query string) ([]Track, []string, error) {
+// searchTipRouter is the service behind the gateway that offers the
+// searches a half-typed query is after: KuGou's search box's own.
+const searchTipRouter = "searchtip.kugou.com"
+
+// tipWords is how many searches the box offers: a handful, which fits over
+// the field without pushing the history off the panel.
+const tipWords = 8
+
+// Suggestions returns the searches KuGou's search box offers for what has
+// been typed: the keywords its own box lists first, and, where it has none,
+// the albums and MVs it finds under the name. Its newer versioned endpoint
+// wants a signature this client does not have; the one below answers as it
+// is, and returns the same tips.
+func Suggestions(c *Client, query string) ([]string, error) {
 	var res struct {
-		Data struct {
-			Lists []map[string]any `json:"lists"`
+		Data []struct {
+			Label   string `json:"LableName"`
+			Records []struct {
+				Hint string `json:"HintInfo"`
+			} `json:"RecordDatas"`
 		} `json:"data"`
 	}
 	err := c.send("GET", request{
-		Router: "searchtip.kugou.com",
-		Path:   "/v2/getSearchTip",
+		Router: searchTipRouter,
+		Path:   "/getSearchTip",
 		Params: map[string]string{
-			"keyword": query, "AlbumTipCount": "10", "CorrectTipCount": "10",
-			"MVTipCount": "10", "MusicTipCount": "10",
+			"keyword": query, "MusicTipCount": "10", "AlbumTipCount": "10",
+			"MVTipCount": "10", "CorrectTipCount": "10",
 		},
 	}, &res)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	var songs []Track
 	var words []string
-	for _, l := range res.Data.Lists {
-		if t := trackFrom(l); t.Name != "" {
-			songs = append(songs, t)
+	seen := map[string]bool{}
+	add := func(w string) {
+		w = clean(w)
+		if w == "" || seen[w] || len(words) >= tipWords {
+			return
 		}
-		if w := clean(pickString(l, "keyword", "KeyWord")); w != "" {
-			words = append(words, w)
+		seen[w] = true
+		words = append(words, w)
+	}
+	// The unlabeled group is the box's own keywords; the labeled ones are
+	// what it found under the name, which are searches too.
+	for _, g := range res.Data {
+		if g.Label != "" {
+			continue
+		}
+		for _, r := range g.Records {
+			add(r.Hint)
 		}
 	}
-	return songs, words, nil
+	if len(words) == 0 {
+		for _, g := range res.Data {
+			for _, r := range g.Records {
+				add(r.Hint)
+			}
+		}
+	}
+	return words, nil
 }
 
 // trackFromFile reads a song out of a playlist's file list, which names the

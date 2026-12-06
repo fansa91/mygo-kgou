@@ -371,7 +371,14 @@ func (a *app) wallTile(c *ui.Context, tr *netease.Track, i int, x float32, playi
 // and the transport between how far it has gone and how far it has left.
 func (a *app) wallBar(c *ui.Context, accent ui.Color) {
 	pl := a.pl
-	ui.Column(c.Key("wall-bar")).Absolute().Left(0).Right(0).Bottom(0).Padding(0, 48, 24, 48).Gap(10).Children(func() {
+	// A phone's foot holds the home indicator, and its sides are narrower
+	// than the desktop's margins.
+	x, bottom := float32(48), float32(24)
+	if a.phone {
+		_, _, safeBottom, _ := safeArea(c)
+		x, bottom = 20, 16+safeBottom
+	}
+	ui.Column(c.Key("wall-bar")).Absolute().Left(0).Right(0).Bottom(0).Padding(0, x, bottom, x).Gap(10).Children(func() {
 		a.scrubber(c.Key("wall-scrub"), &a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 14, accent.Mix(white, 0.35))
 		ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
 			ui.Row(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
@@ -385,8 +392,115 @@ func (a *app) wallBar(c *ui.Context, accent ui.Color) {
 	})
 }
 
-func addPoint(p, q ui.Point) ui.Point { return ui.Point{X: p.X + q.X, Y: p.Y + q.Y} }
+// npPhoneWall is the wall on a phone: the song playing in a line at the
+// top, and the queue's covers in a grid under it, which a finger scrolls
+// and a tap plays. The desktop's wall is dragged both ways and played with
+// a click that a pointer hovers over first — a finger has no hover to
+// choose with, and its covers of 112 do not go three across a phone.
+func (a *app) npPhoneWall(c *ui.Context, tr *netease.Track, art *artwork, accent ui.Color, w, h float32) {
+	pl := a.pl
+	_, _, safeBottom, _ := safeArea(c)
+	padX := a.npSideX(w)
+	a.npPhoneTabs(c)
+	// A phone held sideways is short: the line would leave the grid less
+	// than a row of covers and their names, so it goes and the song it names
+	// is a tap on the cover page away.
+	if h >= npWallSongMin {
+		a.npPhoneWallSong(c, tr, art)
+	}
+	ui.Scroll(c.Key("np-wall")).Grow(1).Basis(0).Clip().
+		Padding(8, padX, 8, padX).Children(func() {
+		queue := pl.Queue()
+		if len(queue) == 0 {
+			ui.Text(c, "队列是空的").FontSize(13).TextColor(white.Alpha(0.5)).Padding(40, 0).AlignSelf(ui.Center)
+			return
+		}
+		playing := -1
+		if order, at := pl.PlayOrder(); at >= 0 && at < len(order) {
+			playing = order[at]
+		}
+		const gap = 12
+		cols, size := phoneWallTile(w, padX, gap)
+		for start := 0; start < len(queue); start += cols {
+			ui.Row(c).Gap(gap).AlignItems(ui.Start).Children(func() {
+				for i := start; i < start+cols && i < len(queue); i++ {
+					a.npPhoneWallTile(c, &queue[i], i, size, gap, i == playing)
+				}
+			})
+		}
+	})
+	// The transport is over the page, not in the flow: the grid ends above
+	// it, rather than scrolling on under it, where its covers would show
+	// through between the buttons.
+	ui.Box(c).Height(npWallBarHeight + safeBottom)
+	a.wallBar(c, accent)
+}
 
+// npPhoneWallSong is the song playing over the phone's wall, in a line:
+// its cover small, its name and artists beside it, and how many songs are
+// in the queue. A phone has no room for the desktop's cover beside the
+// lyrics, which pushed the name off the right of the screen.
+func (a *app) npPhoneWallSong(c *ui.Context, tr *netease.Track, art *artwork) {
+	ui.Row(c.Key("np-wall-song")).Padding(4, 16, 10, 16).Gap(12).AlignItems(ui.Center).Children(func() {
+		a.cover(c, tr.Album.PicURL, 132, 46, 10)
+		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(3).Children(func() {
+			ui.Text(c, tr.Name).FontSize(15).FontWeight(700).SingleLine()
+			a.artistLinks(c, tr, white.Alpha(0.6), white, true).FontSize(12).SingleLine()
+		})
+		ui.Textf(c, "%d 首", len(a.pl.Queue())).FontSize(12).TextColor(white.Alpha(0.5))
+	})
+}
+
+// npPhoneWallTile is the i-th song of the phone's wall: its cover, ringed
+// while it plays, and its name under it — a cover alone says nothing to
+// the finger that does not know the artwork, and a phone has no hover to
+// ask. A tap plays it; a long press is the song's sheet, as everywhere else.
+func (a *app) npPhoneWallTile(c *ui.Context, tr *netease.Track, i int, size, gap float32, playing bool) {
+	cell := ui.ButtonBase(c.Key(i)).Column().Width(size).Gap(5).Padding(0, 0, 0, 0).
+		FocusRing(false).Label(tr.Name)
+	if !tr.Playable() {
+		cell.Opacity(0.4)
+	}
+	a.songContext(cell, tr, 0)
+	cell.Children(func() {
+		box := ui.Box(c).Size(size, size).Radius(12)
+		box.Children(func() {
+			a.cover(c, tr.Album.PicURL, 320, size, 12)
+			if playing {
+				ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(12).
+					Border(2, white.Alpha(0.9)).PassThrough()
+			}
+		})
+		name := white.Alpha(0.55)
+		if playing {
+			name = white
+		}
+		ui.Text(c, tr.Name).FontSize(11.5).SingleLine().TextColor(name)
+	})
+	if cell.Clicked() && !playing && tr.Playable() {
+		a.pl.Jump(i)
+	}
+}
+
+// phoneWallTile is how many covers the phone's wall puts across an area w
+// wide, and how wide one goes: three at least, more on a phone held
+// sideways, where three would be as wide as the page is tall.
+func phoneWallTile(w, padX, gap float32) (cols int, size float32) {
+	const widest = 130
+	cols = max(3, int(math.Ceil(float64((w-2*padX+gap)/(widest+gap)))))
+	return cols, float32(int((w - 2*padX - gap*float32(cols-1)) / float32(cols)))
+}
+
+// npWallBarHeight is how tall the transport along the phone wall's foot
+// is, for the grid to end above it rather than scroll under it, and
+// npWallSongMin how tall the page has to be to spare a line for the song
+// playing above the grid.
+const (
+	npWallBarHeight = 96
+	npWallSongMin   = 520
+)
+
+func addPoint(p, q ui.Point) ui.Point { return ui.Point{X: p.X + q.X, Y: p.Y + q.Y} }
 func subPoint(p, q ui.Point) ui.Point { return ui.Point{X: p.X - q.X, Y: p.Y - q.Y} }
 
 // smoothstep goes from 0 at a to 1 at b, easing in and out.

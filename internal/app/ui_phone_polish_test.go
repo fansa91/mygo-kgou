@@ -373,3 +373,95 @@ func TestPhonePlayerHidesTheSystemBars(t *testing.T) {
 		t.Fatalf("离开播放页没有恢复系统栏：%+v", calls)
 	}
 }
+
+// The strip of white above the player is mygo's native title bar, drawn by
+// the system stack outside the app's window. Hiding the status bars is not
+// enough: the bar has to be taken out of the native layout, and put back
+// when the player closes.
+func TestPhonePlayerTakesAwayTheNativeTitleBar(t *testing.T) {
+	var calls []bool
+	old := setImmersive
+	setImmersive = func(on bool) { calls = append(calls, on) }
+	t.Cleanup(func() { setImmersive = old })
+
+	a := richPhoneApp(t)
+	a.phone = true
+	a.route = route{page: pageHome}
+	tt := ui.NewTester(a.view, 390, 844)
+	tt.SetInsets(44, 0, 34, 0)
+	tt.Frame()
+	if len(calls) != 0 {
+		t.Fatalf("还没打开播放页就动过原生标题栏：%v", calls)
+	}
+
+	a.nowPlaying = true
+	tt.Frame()
+	if len(calls) != 1 || !calls[0] {
+		t.Fatalf("打开播放页没有摘掉原生标题栏：%v", calls)
+	}
+	tt.Advance(700 * time.Millisecond)
+	tt.Frame()
+	if len(calls) != 1 {
+		t.Fatalf("静止时又去动原生标题栏：%v", calls)
+	}
+
+	a.nowPlaying = false
+	tt.Frame()
+	if len(calls) != 2 || calls[1] {
+		t.Fatalf("离开播放页没有恢复原生标题栏：%v", calls)
+	}
+}
+
+// A word chosen from the day's hot searches is a search, not typing: on a
+// phone the results should fill the screen, with no keyboard over them.
+func TestPhoneChoosingAWordLeavesTheKeyboardDown(t *testing.T) {
+	a, _ := liveSearchApp(t, map[string][]string{"晴天": {"晴天"}})
+	a.phone = true
+	a.hot = []string{"晴天"}
+	a.route = route{page: pageSearch}
+	a.live.reset("")
+	tt := ui.NewTester(a.view, 390, 844)
+	tt.SetInsets(44, 0, 34, 0)
+	tt.Frame()
+
+	// The listener tapped the field first, as someone about to type does:
+	// the keyboard is up, and choosing a word must put it away.
+	if err := tt.Click("搜索"); err != nil {
+		t.Fatalf("点不到搜索框：%v", err)
+	}
+	tt.Frame()
+	if active, _ := tt.TextInputActive(); !active {
+		t.Fatal("点了搜索框键盘也没起来，后面的行为测不到")
+	}
+
+	before := a.searchLiveKey(true)
+	a.choose("hot:晴天", "")
+	if a.searchQuiet != 1 {
+		t.Fatalf("点击热搜词没有走静默路径：searchQuiet=%d", a.searchQuiet)
+	}
+	if a.searchLiveKey(true) == before {
+		t.Error("结果页的搜索框还是同一个元素，焦点会跟过去，键盘不会收起")
+	}
+	tt.Frame()
+	tt.Advance(600 * time.Millisecond)
+	tt.Frame()
+	if active, _ := tt.TextInputActive(); active {
+		t.Error("点击热搜词后键盘被唤起了，结果被挡住一半")
+	}
+}
+
+// The strip above the tabs reaches the queue without opening the whole
+// player first: a list is one tap from whatever page is showing.
+func TestPhoneMiniPlayerOpensTheQueue(t *testing.T) {
+	a := richPhoneApp(t)
+	tt := ui.NewTester(a.view, 390, 844)
+	tt.SetInsets(44, 0, 34, 0)
+	tt.Frame()
+	if err := tt.Click("歌曲列表"); err != nil {
+		t.Fatalf("mini 播放器上没有歌曲列表按钮：%v", err)
+	}
+	tt.Frame()
+	if !a.nowPlaying || !a.npQueueOpen {
+		t.Fatalf("点了歌曲列表：nowPlaying=%v queueOpen=%v", a.nowPlaying, a.npQueueOpen)
+	}
+}

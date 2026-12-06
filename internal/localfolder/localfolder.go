@@ -164,3 +164,14 @@ func WriteSong(ctx context.Context, src, name string) (string, error) {
 	}
 	return a.Path, nil
 }
+
+// SetImmersive takes the phone's own navigation bar out of the layout while
+// a view such as Now Playing fills the screen, and puts it back after. The
+// bars MyGo can hide through SystemBars are not the whole story: the system
+// stack draws a title bar of its own above the app's surface — Android a
+// MaterialToolbar, iOS a UINavigationBar — which is a native view outside
+// the app's window and so cannot be covered by an Overlay. It stays until
+// the native side is asked to take it away.
+func SetImmersive(ctx context.Context, on bool) error {
+	return mygo.Native(plugin).Call(ctx, "immersive", map[string]any{"on": on}, nil)
+}

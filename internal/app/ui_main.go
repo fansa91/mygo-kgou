@@ -89,6 +89,7 @@ func (a *app) view(c *ui.Context) {
 	a.deletePlaylistDialog(c)
 	a.descDialog(c)
 	a.songSheetView(c)
+	a.historySheetView(c)
 	a.playlistSheetView(c)
 	a.rankVolSheetView(c)
 	a.stageMenuView(c)

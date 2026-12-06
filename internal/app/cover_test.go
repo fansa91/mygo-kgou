@@ -123,3 +123,24 @@ func TestCoverSlidesWithTheSong(t *testing.T) {
 		}
 	}
 }
+
+// A song, playlist or album with no cover shows a note on its space rather
+// than a hole in the page. A cover still on its way is not missing: it
+// shows the plain tint until it comes, so no note blinks away.
+func TestCoverMissing(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		url  string
+		art  *artwork
+		want bool
+	}{
+		{"none given", "", nil, true},
+		{"did not load", "https://x/1.jpg", &artwork{failed: true}, true},
+		{"on its way", "https://x/1.jpg", nil, false},
+		{"here", "https://x/1.jpg", &artwork{}, false},
+	} {
+		if got := coverMissing(tc.url, tc.art); got != tc.want {
+			t.Errorf("%s: missing %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

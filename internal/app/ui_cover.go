@@ -233,6 +233,11 @@ func (a *app) npCover(c *ui.Context, tr *netease.Track, art *artwork, size float
 			box.Background(white.Alpha(0.08))
 		}
 		box.Children(func() {
+			if tr.Album.PicURL == "" || (art != nil && art.failed) {
+				// Nothing to show: a note in the middle, so the space still
+				// reads as the song's cover.
+				coverNote(c, white.Alpha(0.20), 20)
+			}
 			artImage(c, bitmap(art), 16, in)
 			if shine > 0.01 {
 				ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) {

@@ -71,6 +71,11 @@ func (a *app) npState(c *ui.Context) (open, settled bool) {
 			if style != a.barStyle || open != a.barHidden {
 				a.barStyle, a.barHidden = style, open
 				setSystemBars(style, open)
+				// The system stack draws its own title bar over the app's
+				// window (Android's toolbar, iOS's navigation bar). Hiding
+				// the status bar alone leaves that strip of white above the
+				// player, so take it out of the native layout too.
+				setImmersive(open)
 			}
 		}
 	}
@@ -156,6 +161,11 @@ func (a *app) nowPlayingView(c *ui.Context) {
 	}
 }
 
+// npSheet is what the phone's sheets over Now Playing are painted in, the
+// bar a comment is written in among them, which has to match the sheet it
+// lies on rather than the backdrop behind it.
+var npSheet = ui.Hex("#0b0b0d")
+
 // npPhoneSheets are the queue and the comments as sheets over the cover,
 // rather than a page of their own: a finger keeps the song in sight while
 // it reads what comes next, and the sheet brings its grabber, its drag down
@@ -166,7 +176,7 @@ func (a *app) nowPlayingView(c *ui.Context) {
 // sheet of two left its last rows below the window however far it was
 // scrolled, and the composer of the comments out of sight with them.
 func (a *app) npPhoneSheets(c *ui.Context, tr *netease.Track) {
-	dark := ui.Hex("#0b0b0d")
+	dark := npSheet
 	mobile.Sheet(c, &a.npQueueOpen, mobile.SheetOptions{
 		Detents:    []float32{0.92},
 		Background: &dark,
@@ -279,8 +289,14 @@ func (a *app) nowPlayingBody(c *ui.Context, tr *netease.Track, art *artwork, acc
 			return
 		}
 		if a.npPane == paneWall {
-			// The wall takes the whole view too, under the song playing.
-			a.wallPane(c, tr, art, accent, w, h, pointerIn)
+			// The wall takes the whole view too, under the song playing: a
+			// grid the finger scrolls on a phone, a wall the pointer drags
+			// on the desktop.
+			if a.phone {
+				a.npPhoneWall(c, tr, art, accent, w, h)
+			} else {
+				a.wallPane(c, tr, art, accent, w, h, pointerIn)
+			}
 			return
 		}
 
@@ -504,8 +520,10 @@ func (a *app) npCoverControls(c *ui.Context, tr *netease.Track, accent ui.Color)
 	})
 	// Under the controls: the shortcuts a listener reaches for. A
 	// file of the listener's own has no comments to read, so it gets
-	// only the queue here (matching the tabs at the top).
-	ui.Row(c).Gap(12).AlignItems(ui.Center).Justify(ui.Center).Margin(8, 0, 0, 0).Children(func() {
+	// only the queue here (matching the tabs at the top). They keep their
+	// height even where the page is a little short of what it holds: a
+	// squeezed button is one no thumb can find.
+	ui.Row(c).Gap(12).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Margin(8, 0, 0, 0).Children(func() {
 		if !tr.Local() && !tr.Cloud {
 			a.npPaneShortcut(c, "np-comments", iconComment, "评论", paneComments)
 		}
@@ -535,10 +553,17 @@ func (a *app) npPhoneCoverPage(c *ui.Context, tr *netease.Track, art *artwork, a
 		return
 	}
 
-	// The row of icons takes a strip above the page, so the cover leaves it
-	// a little more room than the view's own.
-	cover := min(w-2*padX, h*0.42)
-	cover = max(cover, 180)
+	// The page under the strip of icons: the view, less the safe areas it
+	// keeps clear of, that strip, and the dots under the pages. Counting
+	// from the view's own height instead left a phone with a status bar and
+	// a home indicator — a 360×640 one, say — with the two shortcuts under
+	// the transport squeezed to a sliver, and on 320×568 to nothing at all.
+	top, _, safeBottom, _ := safeArea(c)
+	pageH := h - (topBar(c) + top) - (npTabsHeight + 20) - npDotsHeight
+	// The controls under the cover keep their height; the cover takes what
+	// the page has over.
+	room := pageH - npCoverFoot - safeBottom - npControlsHeight
+	cover := max(min(w-2*padX, h*0.42, room), npCoverMin)
 	ui.Column(c).Grow(1).Basis(0).Padding(0, padX, 24+safeBottom, padX).Justify(ui.Center).Gap(0).Children(func() {
 		ui.Row(c).Justify(ui.Center).Children(func() {
 			// Dragging the cover would fight the page swipe, so the phone's
@@ -613,6 +638,22 @@ func (a *app) npSideX(w float32) float32 {
 // npTabsHeight is how tall the row of Now Playing's tabs is, for what is
 // under it to start below it.
 const npTabsHeight = 28
+
+// npControlsHeight is how tall what sits under the phone's cover is: the
+// song's name and artist, the progress, the transport and the two shortcuts
+// below it. The cover takes what a page has left over, so that on a short
+// phone it gives way rather than pushing them off the screen.
+const npControlsHeight = 252
+
+// npDotsHeight is how tall the dots under the phone's pages are,
+// npCoverFoot the room kept under the cover's controls, and npCoverMin the
+// smallest the cover goes: under that, a cover says nothing anyway, and a
+// phone that short has to give somewhere.
+const (
+	npDotsHeight = 23
+	npCoverFoot  = 24
+	npCoverMin   = 90
+)
 
 // npTabsRow is the row of Now Playing's tabs, in the same place for every
 // pane, so that they stay put going from one to another: at the top, level
@@ -758,13 +799,33 @@ func qualityBadge(c *ui.Context, st *netease.Stream) {
 func (a *app) stageBar(c *ui.Context, tr *netease.Track, art *artwork, accent ui.Color) {
 	pl := a.pl
 	padBottom := float32(28)
+	x := float32(48)
 	if a.phone {
 		// The stage fills the screen; its transport keeps clear of the
 		// home indicator, as the rest of the view does.
 		_, _, safeBottom, _ := safeArea(c)
 		padBottom += safeBottom
+		x = 20
 	}
-	ui.Column(c).Padding(0, 48, padBottom, 48).Gap(10).Children(func() {
+	// A phone's foot is one line: the times either side of the transport.
+	// The cover, the name, the like and the menu crowded next to it left the
+	// transport and the time no room — on a 390 phone "0:01 / 3:00" folded
+	// onto two lines, and on a 320 one it ran off the edge — and all four
+	// are a tap away on the cover page.
+	if a.phone {
+		ui.Column(c).Padding(0, x, padBottom, x).Gap(10).Children(func() {
+			a.scrubber(c.Key("stage-scrub"), &a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 14, accent.Mix(white, 0.35))
+			ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, clock(pl.Position())).FontSize(11.5).FontFeatures("tnum").TextColor(white.Alpha(0.5))
+				ui.Row(c).Grow(1).Basis(0).Justify(ui.Center).Children(func() {
+					a.transport(c, white, white.Alpha(0.45), white, 22)
+				})
+				ui.Text(c, clock(pl.Duration())).FontSize(11.5).FontFeatures("tnum").TextColor(white.Alpha(0.5))
+			})
+		})
+		return
+	}
+	ui.Column(c).Padding(0, x, padBottom, x).Gap(10).Children(func() {
 		a.scrubber(c.Key("stage-scrub"), &a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 14, accent.Mix(white, 0.35))
 		ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
 			ui.Row(c).Grow(1).Basis(0).MinWidth(0).Gap(12).AlignItems(ui.Center).Children(func() {
@@ -898,16 +959,14 @@ func (a *app) lyricsPane(c *ui.Context, tr *netease.Track, h float32) {
 		scroll.Invisible()
 	}
 	defer a.quietCard(c, dim, h*0.18)
-	// The phone's lyrics share a narrow screen with the cover, so 30px
-	// would wrap a line into a heap of single characters. Fit the type to
-	// the room the pane gets beside the cover instead.
+	// The phone's lyrics have the page to themselves, the cover a swipe
+	// away, so the type takes the room the page has: sized to the column it
+	// would have shared with the cover, a 390 phone set them at 20 where the
+	// page holds 24, and a 320 one at 17.
 	size := float32(30)
 	if a.phone {
 		w, _ := c.Size()
-		// The pane takes what's left of the width after the cover column
-		// (52%), the gap (16) and the two side margins (16 each).
-		paneW := w*0.48 - 48
-		size = max(17, min(paneW/7, 24))
+		size = max(17, min(w/16, 24))
 	}
 	a.timedLines(c, scroll, lines, pos, cur, lag, linesStyle{size: size, weight: 800, lineHeight: 1.25, quiet: quiet}, a.settings.LyricsTrans, nil)
 }
@@ -1129,5 +1188,5 @@ func (a *app) queuePane(c *ui.Context) {
 		if row.Clicked() && tr.Playable() && !playing {
 			pl.Jump(i)
 		}
-	}).Grow(1).Padding(8, 0, 40, 0).Gap(2)
+	}).Grow(1).Padding(8, 8, 40, 0).Gap(2)
 }

@@ -92,24 +92,18 @@ func Search(query string, limit int) ([]Track, error) {
 	return res.Songs, err
 }
 
-// SearchSuggest returns what the search box offers while typing.
+// SearchSuggest returns what the search box offers while typing: the
+// searches KuGou's own box puts one tap away from the results.
 func SearchSuggest(query string) (Suggestions, error) {
 	c, err := kuGou()
 	if err != nil {
 		return Suggestions{}, err
 	}
-	songs, _, err := kugou.Suggestions(c, query)
+	words, err := kugou.Suggestions(c, query)
 	if err != nil {
 		return Suggestions{}, err
 	}
-	var s Suggestions
-	for _, t := range songs {
-		s.Songs = append(s.Songs, toTrack(t))
-	}
-	if len(s.Songs) > 0 {
-		s.Order = append(s.Order, "songs")
-	}
-	return s, nil
+	return Suggestions{Words: words}, nil
 }
 
 // HotWords returns the day's searches, as KuGou's search box lists them,

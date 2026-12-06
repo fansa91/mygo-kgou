@@ -216,6 +216,13 @@ type app struct {
 	}
 
 	mineCollapsed, savedCollapsed bool
+	// histSheet is the phone's actions for one search in the history,
+	// opened by a long press on its chip on the discover page: a chip has
+	// no room for a cross of its own, as the desktop's rows do.
+	histSheet struct {
+		open bool
+		word string
+	}
 	// plSheet holds the phone's actions for a playlist, opened by the
 	// "more" of its page or a long press on its card.
 	plSheet playlistSheet
@@ -233,8 +240,14 @@ type app struct {
 	mineLoaded bool
 	mineAsking bool // a read of them is on its way
 
-	query            string
-	searchBox        ui.Handle
+	query     string
+	searchBox ui.Handle
+	// searchQuiet counts the searches a phone opened by choosing a word —
+	// a hot search, one from the history, a suggestion — rather than by
+	// typing. Each one gives the results page's field a new key, so the
+	// focus does not follow the page and the keyboard stays down over
+	// results the listener did not type.
+	searchQuiet      int
 	searches         map[route]*searchData // the results of each search, by its page
 	searched         route                 // the search last shown, which the sidebar goes back to
 	suggestions      suggestState          // what the search field's query may be after
