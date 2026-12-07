@@ -28,13 +28,12 @@ func (a *app) view() {
 
 	a.shortcuts()
 
-	// TODO(mygo 1.0): c.Vibrancy() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
-	if c.Vibrancy() {
+	if c.Vibrancy().Get() {
 		c.Root().Style(s.Background(s.Transparent))
 	}
 	root := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
 	// TODO(mygo 1.0): c.Focused(h) is gone: el.Focused() in a binding, or .OnFocus(fn), on the ui.Element itself
-	if !c.Focused(a.searchBox) {
+	if !a.searchBox.Focused() {
 		// Space plays and pauses wherever the focus is, as in Music. On
 		// the container around everything, it comes before a button the
 		// pointer focused, which would take Space as a click; on the
@@ -42,8 +41,7 @@ func (a *app) view() {
 		root.OnShortcut(0, ui.KeySpace, a.pl.TogglePlay)
 		// And where nothing has the focus, as once Now Playing covers the
 		// button that had it.
-		// TODO(mygo 1.0): c.OnShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown; for the keys while the focus is inside an element, el.OnShortcut(mods, key, fn)
-		c.OnShortcut(0, ui.KeySpace, a.pl.TogglePlay)
+		ui.Shortcut(0, ui.KeySpace, a.pl.TogglePlay)
 	}
 	npOpen, npSettled := a.npState()
 	root.Children(func() {
@@ -56,7 +54,7 @@ func (a *app) view() {
 				a.followStackRoute()
 				r.Title(a.phoneTitle())
 				a.phoneStackPage(npOpen, npSettled)
-			}).Fill()
+			}).Style(s.Width(s.Fill), s.Height(s.Fill))
 		} else if a.phone {
 			a.phoneView(npOpen, npSettled)
 		} else {
@@ -70,8 +68,7 @@ func (a *app) view() {
 					return
 				}
 				side := ui.Column().Style(s.Width(sidebarWidth))
-				// TODO(mygo 1.0): c.Vibrancy() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
-				if !c.Vibrancy() {
+				if !c.Vibrancy().Get() {
 					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					side.Style(s.Background(p.sidebar))
 				}
@@ -114,29 +111,27 @@ func (a *app) view() {
 func (a *app) shortcuts() {
 	// The side buttons of a mouse, the keys of keyboards that have them
 	// and swipes between pages, and the keys of Music.
-	c := ui.Current()
-	// TODO(mygo 1.0): c.OnShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown; for the keys while the focus is inside an element, el.OnShortcut(mods, key, fn)
-	c.OnShortcut(0, ui.KeyBack, a.back)
-	c.OnShortcut(0, ui.KeyForward, a.goForward)
-	c.OnShortcut(ui.Cmd, ui.KeyBracketLeft, a.back)
-	c.OnShortcut(ui.Cmd, ui.KeyBracketRight, a.goForward)
-	c.OnShortcut(ui.Cmd, ui.KeyF, func() {
+	ui.Shortcut(0, ui.KeyBack, a.back)
+	ui.Shortcut(0, ui.KeyForward, a.goForward)
+	ui.Shortcut(ui.Cmd, ui.KeyBracketLeft, a.back)
+	ui.Shortcut(ui.Cmd, ui.KeyBracketRight, a.goForward)
+	ui.Shortcut(ui.Cmd, ui.KeyF, func() {
 		a.nowPlaying = false
 		a.searchBox.Focus()
 	})
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.nowPlaying {
-		c.OnShortcut(0, ui.KeyEscape, func() { a.nowPlaying = false })
+		ui.Shortcut(0, ui.KeyEscape, func() { a.nowPlaying = false })
 		// ⌘ and a number choose Now Playing's tab of that place.
 		if a.pl.Current() != nil {
 			for i, t := range a.npTabs() {
-				c.OnShortcut(ui.Cmd, ui.Key1+ui.Key(i), func() { a.choosePane(t.pane) })
+				ui.Shortcut(ui.Cmd, ui.Key1+ui.Key(i), func() { a.choosePane(t.pane) })
 			}
 		}
 	} else if a.phone {
 		// Android's system back is Escape: it pops the page, as the
 		// bar's back button does. Now Playing takes it while it is open.
-		c.OnShortcut(0, ui.KeyEscape, a.back)
+		ui.Shortcut(0, ui.KeyEscape, a.back)
 	}
 }
 
@@ -256,7 +251,7 @@ func (a *app) sidebar() {
 	// traffic lights do; elsewhere, as close to the top as to the sides.
 	c := ui.Current()
 	top := float32(14)
-	if c.TitleBar().Left > 0 {
+	if c.TitleBar().Get().Left > 0 {
 		top = topBar() + 4
 	}
 	// Where nothing in it takes the press, the sidebar moves the window, as
@@ -381,7 +376,7 @@ func topBar() float32 {
 		// centers on their glyphs.
 		return buttonsHeight
 	}
-	return max(c.TitleBar().Height, topBarHeight)
+	return max(c.TitleBar().Get().Height, topBarHeight)
 }
 
 // topBarHeight is the least height of the strip along the top.
@@ -405,7 +400,7 @@ func (a *app) endMark() {
 	if b.W > 0 {
 		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		size := c.Size().Get()
-		_, h := _, size.Height
+		h := size.Height
 		_, bottom := a.insets()
 		a.underBottom = b.Y > h-bottom+0.5
 	}
@@ -549,7 +544,7 @@ func (a *app) loadHome() {
 		}
 		a.post(func() {
 			a.homeLoading = false
-			a.refresh.Refreshing = false
+			a.refresh.Set(false)
 			if err1 != nil && err2 != nil {
 				// Loading the new day's again, what shows stays, to try
 				// once more.

@@ -18,7 +18,7 @@ func (a *app) columns(min float32) int {
 	c := ui.Current()
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	size := c.Size().Get()
-	w, _ := size.Width, _
+	w := size.Width
 	inner := w - 2*pagePad
 	if !a.phone {
 		inner -= sidebarWidth
@@ -88,12 +88,10 @@ func (a *app) homePage() {
 	top, bottom := a.insets()
 	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	homeScroll := ui.ScrollView().Key("home").TrackScroll(a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad, bottom+48, pagePad)).ScrollbarInsets(style.Pad(top, 0, bottom, 0))
-	if homeScroll.PullToRefresh(&a.refresh) {
-		a.refreshPage()
-	}
+	homeScroll.PullToRefresh(a.refresh, a.refreshPage)
 	homeScroll.Children(func() {
 		a.startMark()
-		defer a.endMark(c)
+		defer a.endMark()
 		hello := greeting(now)
 		if a.profile != nil {
 			hello += "，" + a.profile.Nickname
@@ -146,7 +144,6 @@ func weekday(t time.Time) string {
 }
 
 func (a *app) chartsPage() {
-	c := ui.Current()
 	loading := len(a.charts) == 0
 	if loading && !a.homeLoading {
 		a.centered(a.homeErr, a.loadHome)
@@ -155,12 +152,10 @@ func (a *app) chartsPage() {
 	top, bottom := a.insets()
 	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	chartsScroll := ui.ScrollView().Key("charts").TrackScroll(a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad, bottom+48, pagePad)).ScrollbarInsets(style.Pad(top, 0, bottom, 0))
-	if chartsScroll.PullToRefresh(&a.refresh) {
-		a.refreshPage()
-	}
+	chartsScroll.PullToRefresh(a.refresh, a.refreshPage)
 	chartsScroll.Children(func() {
 		a.startMark()
-		defer a.endMark(c)
+		defer a.endMark()
 		a.pageHeading("排行榜", "每日更新")
 		if loading {
 			s := a.pageShimmer()
@@ -558,7 +553,7 @@ func (a *app) playlistActions(pl *netease.Playlist) {
 
 // trackRows lists tracks under a header, which scrolls with them; a click
 // plays the list from the track clicked.
-func (a *app) trackRows(tracks []netease.Track, covers bool, header func(c *ui.Context), footer ...func(c *ui.Context)) {
+func (a *app) trackRows(tracks []netease.Track, covers bool, header func(), footer ...func()) {
 	c := ui.Current()
 	p := a.pal
 	cur := a.pl.Current()
@@ -569,7 +564,7 @@ func (a *app) trackRows(tracks []netease.Track, covers bool, header func(c *ui.C
 	}
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	size := c.Size().Get()
-	w, _ := size.Width, _
+	w := size.Width
 	// An album's page has no column of the album its songs are on, and
 	// neither has one of the local library's albums.
 	onAlbum := a.route.page == pageAlbum || a.route.page == pageLocal && strings.HasPrefix(a.localPickRef, "album:")
@@ -584,8 +579,12 @@ func (a *app) trackRows(tracks []netease.Track, covers bool, header func(c *ui.C
 	a.underTop, a.underBottom = true, true
 	a.selectTracks = tracks
 	rows := len(tracks) + 1 + len(footer)
-	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-	songList := ui.List(&a.trackList, rows, func(i int) {
+	// The rows are numbered: the header first, the songs, then the footer.
+	rowAt := make([]int, rows)
+	for i := range rowAt {
+		rowAt[i] = i
+	}
+	songList := ui.List(rowAt, func(i int) int { return i }, func(i int, _ ui.ListRow) {
 		if i == 0 {
 			ui.Column().Children(func() {
 				a.startMark()
@@ -594,7 +593,7 @@ func (a *app) trackRows(tracks []netease.Track, covers bool, header func(c *ui.C
 			return
 		}
 		if i == rows-1 {
-			defer a.endMark(c)
+			defer a.endMark()
 		}
 		if i > len(tracks) {
 			footer[i-len(tracks)-1]()
@@ -768,8 +767,7 @@ func (a *app) trackRows(tracks []netease.Track, covers bool, header func(c *ui.C
 		if a.liked[tr.ID] {
 			likeLabel = "取消喜欢"
 		}
-		// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
-		mobile.SwipeRow(c.Key(swipeRowKey{id: tr.ID}), nil, mobile.SwipeOptions{
+		mobile.SwipeRow(&mobile.SwipeState{}, mobile.SwipeOptions{
 			Trailing: []mobile.SwipeAction{
 				{Label: likeLabel, Destructive: false, OnTap: func() {
 					hapticSelection()
@@ -780,12 +778,12 @@ func (a *app) trackRows(tracks []netease.Track, covers bool, header func(c *ui.C
 		}, buildRow)
 	}).Key(a.route)
 
-	if a.route.page == pageDaily && songList.PullToRefresh(&a.refresh) {
-		a.refreshPage()
+	if a.route.page == pageDaily {
+		songList.PullToRefresh(a.refresh, a.refreshPage)
 	}
 	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-	songList.Style(style.Grow(1)).Style(style.Padding(top+pageGap, a.listPad(), bottom+32, a.listPad())).ScrollbarInsets(top, 0, bottom, 0)
+	songList.Style(style.Grow(1), style.Padding(top+pageGap, a.listPad(), bottom+32, a.listPad())).ScrollbarInsets(style.Pad(top, 0, bottom, 0))
 }
 
 // nowPlayingBars dance in the row of the track playing.
