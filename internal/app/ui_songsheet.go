@@ -18,7 +18,7 @@ func (a *app) songSheetView() {
 		return
 	}
 	s := &a.songSheet
-	if s.open {
+	if s.open.Get() {
 		tr := s.track
 		acts := a.songActions(&tr, s.pid)
 		toSheet := make([]mobile.Action, 0, len(acts))
@@ -31,29 +31,30 @@ func (a *app) songSheetView() {
 				// A submenu, which a sheet draws as the sheet after it.
 				sub := act.sub
 				toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: func() {
-					s.open = false
+					s.open.Set(false)
 					if act.pickPlaylist {
-						s.askPlaylist = true
+						s.askPlaylist.Set(true)
 						return
 					}
-					s.subTitle, s.subOpen = strings.TrimSuffix(act.label, "…"), true
+					s.subTitle = strings.TrimSuffix(act.label, "…")
+					s.subOpen.Set(true)
 					s.subActs = sub
 				}})
 				continue
 			}
 			toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: act.run})
 		}
-		a.sheetActions(&s.open, s.track.Name, a.nowPlaying, toSheet)
+		a.sheetActions(s.open, s.track.Name, a.nowPlaying, toSheet)
 	}
-	if s.subOpen {
+	if s.subOpen.Get() {
 		toSheet := make([]mobile.Action, 0, len(s.subActs))
 		for i := range s.subActs {
 			act := s.subActs[i]
 			toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: act.run})
 		}
-		a.sheetActions(&s.subOpen, s.subTitle, a.nowPlaying, toSheet)
+		a.sheetActions(s.subOpen, s.subTitle, a.nowPlaying, toSheet)
 	}
-	if s.askPlaylist {
+	if s.askPlaylist.Get() {
 		tr := s.track
 		acts := a.addToPlaylists(&tr, s.pid)
 		toSheet := make([]mobile.Action, 0, len(acts))
@@ -61,7 +62,7 @@ func (a *app) songSheetView() {
 			act := acts[i]
 			toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: act.run})
 		}
-		a.sheetActions(&s.askPlaylist, "添加到歌单", a.nowPlaying, toSheet)
+		a.sheetActions(s.askPlaylist, "添加到歌单", a.nowPlaying, toSheet)
 	}
 }
 
@@ -72,12 +73,12 @@ func (a *app) songContext(row ui.Element, tr *netease.Track, pid int64) {
 		row.ContextMenu(a.songItems(tr, pid))
 		return
 	}
-	if !row.LongPressed() {
-		return
-	}
-	s := &a.songSheet
-	s.track, s.pid, s.open = *tr, pid, true
-	hapticImpact()
+	row.OnLongPress(func() {
+		s := &a.songSheet
+		s.track, s.pid = *tr, pid
+		s.open.Set(true)
+		hapticImpact()
+	})
 }
 
 // songMenu is the three dots of a song, on a phone opening the same sheet
@@ -87,7 +88,8 @@ func (a *app) songMenu(tr *netease.Track, size float32, color style.Color) ui.El
 	if a.phone {
 		b.OnClick(func() {
 			s := &a.songSheet
-			s.track, s.pid, s.open = *tr, 0, true
+			s.track, s.pid = *tr, 0
+			s.open.Set(true)
 		})
 	} else {
 		b.Menu(a.songItems(tr, 0))

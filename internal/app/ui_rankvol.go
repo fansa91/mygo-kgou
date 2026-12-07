@@ -170,15 +170,15 @@ func (a *app) rankVolActions(pl *netease.Playlist) []mobile.Action {
 // openRankVolSheet asks for the past numbers of chart pl: a phone has no
 // menu to drop from the button, so the list comes up as a sheet.
 func (a *app) openRankVolSheet(pl netease.Playlist) {
-	a.rankVolSheet = playlistSheet{open: true, pl: pl}
+	a.rankVolSheet = playlistSheet{open: ui.NewSignal(true), pl: pl}
 	hapticImpact()
 }
 
 // rankVolSheetView shows them, in the phone's sheet.
 func (a *app) rankVolSheetView() {
 	s := &a.rankVolSheet
-	if !a.phone || !s.open {
+	if !a.phone || !s.open.Get() {
 		return
 	}
-	a.sheetActions(&s.open, s.pl.Name+" · 往期", false, a.rankVolActions(&s.pl))
+	a.sheetActions(s.open, s.pl.Name+" · 往期", false, a.rankVolActions(&s.pl))
 }

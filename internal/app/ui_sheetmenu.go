@@ -20,11 +20,11 @@ import (
 // still in sight.
 //
 //	sheetActions(c, &s.open, "删除歌单", true, []mobile.Action{...})
-func (a *app) sheetActions(open *bool, title string, dark bool, acts []mobile.Action) {
+func (a *app) sheetActions(open *ui.Signal[bool], title string, dark bool, acts []mobile.Action) {
 	c := ui.Current()
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	size := c.Size().Get()
-	_, winH := _, size.Height
+	winH := size.Height
 	t := c.Theme()
 	surface, text, muted, danger, accent := s.Palette.Surface, s.Palette.Text, s.Palette.TextMuted, s.Palette.Danger, s.Palette.Accent
 	hairline := s.Palette.Border
@@ -42,8 +42,7 @@ func (a *app) sheetActions(open *bool, title string, dark bool, acts []mobile.Ac
 	}
 	// The rows, and a rule between each two.
 	listH := rowH*float32(len(acts)) + float32(max(len(acts)-1, 0))
-	// TODO(mygo 1.0): c.SafeArea() returns a ui.Reader[ui.Insets] in 1.0: read it with Get in a binding to follow it
-	_, _, bottom, _ := c.SafeArea()
+	bottom := c.SafeArea().Get().Bottom
 	// The card's room: the sheet's share of the window, less what it keeps
 	// for its margins, the gap under the card and the cancel card.
 	room := max(winH*0.56-bottom-8-6-rowH, rowH*3)
@@ -63,13 +62,13 @@ func (a *app) sheetActions(open *bool, title string, dark bool, acts []mobile.Ac
 		// The home indicator's strip under the cards shows the panel, not
 		// the theme's light background over the player.
 		panel := s.Hex("#0b0b0d")
-		opts.Background = &panel
+		opts.Background = panel
 	} else {
 		// The cards are the surface, and the surface is the page's own
 		// colour: without a step under them they have no edge to read, and
 		// the rounded corners look square. iOS greys this panel the same way.
 		panel := t.Background.Mix(s.RGB(0, 0, 0), 0.06)
-		opts.Background = &panel
+		opts.Background = panel
 	}
 	mobile.Sheet(open, opts, func() {
 		ui.Column().Style(s.Grow(1), s.Basis(0), s.Padding(0, 8, 8, 8), s.Gap(6), s.Justify(s.End)).Children(func() {
@@ -101,7 +100,7 @@ func (a *app) sheetActions(open *bool, title string, dark bool, acts []mobile.Ac
 						})
 						if !act.Disabled {
 							row.OnClick(func() {
-								*open = false
+								open.Set(false)
 								if act.OnTap != nil {
 									act.OnTap()
 								}
@@ -125,9 +124,8 @@ func (a *app) sheetActions(open *bool, title string, dark bool, acts []mobile.Ac
 			cancel.Children(func() {
 				ui.Text("取消").Style(s.FontSize(16.5), s.FontWeight(600), s.TextColor(accent))
 			})
-			// TODO(mygo 1.0): this handler changes *open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			cancel.OnClick(func() {
-				*open = false
+				open.Set(false)
 			})
 		})
 	})

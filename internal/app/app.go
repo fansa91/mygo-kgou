@@ -204,11 +204,11 @@ type app struct {
 	// A song's actions, on a phone: a long press opens them as a sheet
 	// from the bottom, instead of the desktop's big system menu.
 	songSheet struct {
-		open        bool
-		askPlaylist bool // the "添加到歌单" second sheet is showing
+		open        *ui.Signal[bool]
+		askPlaylist *ui.Signal[bool] // the "添加到歌单" second sheet is showing
 		// A sheet has no submenus: an action that opens more, as the ways
 		// to copy a song do, shows them in a second sheet of their own.
-		subOpen  bool
+		subOpen  *ui.Signal[bool]
 		subTitle string
 		subActs  []songAction
 		track    netease.Track
@@ -220,7 +220,7 @@ type app struct {
 	// opened by a long press on its chip on the discover page: a chip has
 	// no room for a cross of its own, as the desktop's rows do.
 	histSheet struct {
-		open bool
+		open *ui.Signal[bool]
 		word string
 	}
 	// plSheet holds the phone's actions for a playlist, opened by the
@@ -232,7 +232,7 @@ type app struct {
 	rankVolSheet playlistSheet
 	// stageMenuOpen says the stage's choices are up, the style button's
 	// menu on a phone.
-	stageMenuOpen bool
+	stageMenuOpen *ui.Signal[bool]
 	// mineTab is which of the two lists 我的 shows: the playlists made
 	// (mineTabMade) or the ones saved (mineTabSaved). mineLoaded says the
 	// lists have been read once, so the page asks for them only until then.
@@ -423,6 +423,11 @@ func Run() error {
 	a.searchFilterOpen = ui.NewSignal(false)
 	a.live.draft = ui.NewSignal("")
 	a.query = ui.NewSignal("")
+	a.songSheet.open = ui.NewSignal(false)
+	a.songSheet.askPlaylist = ui.NewSignal(false)
+	a.songSheet.subOpen = ui.NewSignal(false)
+	a.histSheet.open = ui.NewSignal(false)
+	a.stageMenuOpen = ui.NewSignal(false)
 	a.npZoom = ui.NewSignal(mobile.Zoom{})
 	a.playing = ui.NewSignal(false)
 	moveOldData()

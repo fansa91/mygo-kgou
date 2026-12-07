@@ -62,7 +62,7 @@ func (a *app) stageStyleButton() {
 		})
 		// TODO(mygo 1.0): this handler changes a.stageMenuOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		b.OnClick(func() {
-			a.stageMenuOpen = true
+			a.stageMenuOpen.Set(true)
 			hapticImpact()
 		})
 		return
@@ -125,10 +125,10 @@ func (a *app) stageMenuActions() []mobile.Action {
 
 // stageMenuView shows them over the stage, in the phone's sheet.
 func (a *app) stageMenuView() {
-	if !a.phone || !a.stageMenuOpen {
+	if !a.phone || !a.stageMenuOpen.Get() {
 		return
 	}
-	a.sheetActions(&a.stageMenuOpen, "律动效果", true, a.stageMenuActions())
+	a.sheetActions(a.stageMenuOpen, "律动效果", true, a.stageMenuActions())
 }
 
 // sparkTime is how long a word's sparks fly.

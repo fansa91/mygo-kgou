@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/mobile"
 
 	"netease-music-mygo/internal/netease"
@@ -11,13 +12,13 @@ import (
 // desktop keeps the menu itself; a phone has no menu to drop from a card,
 // and a card has no room for another button beside play and open.
 type playlistSheet struct {
-	open bool
+	open *ui.Signal[bool]
 	pl   netease.Playlist
 }
 
 // openPlaylistSheet asks for the actions of playlist pl.
 func (a *app) openPlaylistSheet(pl netease.Playlist) {
-	a.plSheet = playlistSheet{open: true, pl: pl}
+	a.plSheet = playlistSheet{open: ui.NewSignal(true), pl: pl}
 	hapticImpact()
 }
 
@@ -48,8 +49,8 @@ func (a *app) playlistSheetActions(pl netease.Playlist) []mobile.Action {
 // about, in the phone's sheet.
 func (a *app) playlistSheetView() {
 	s := &a.plSheet
-	if !a.phone || !s.open {
+	if !a.phone || !s.open.Get() {
 		return
 	}
-	a.sheetActions(&s.open, s.pl.Name, false, a.playlistSheetActions(s.pl))
+	a.sheetActions(s.open, s.pl.Name, false, a.playlistSheetActions(s.pl))
 }

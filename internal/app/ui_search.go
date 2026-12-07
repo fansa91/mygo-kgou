@@ -667,7 +667,8 @@ func (a *app) discoverPage() {
 					// to be rid of it: there is no room on a phone for a
 					// cross of its own inside the pill.
 					pill.OnLongPress(func() {
-						a.histSheet.open, a.histSheet.word = true, word
+						a.histSheet.word = word
+						a.histSheet.open.Set(true)
 						hapticImpact()
 					})
 					pill.OnClick(func() {
@@ -729,11 +730,11 @@ func (a *app) tipsList(q string) {
 // held: the one thing a chip there can be asked to do.
 func (a *app) historySheetView() {
 	s := &a.histSheet
-	if !s.open {
+	if !s.open.Get() {
 		return
 	}
 	word := s.word
-	a.sheetActions(&s.open, "搜索历史", a.nowPlaying, []mobile.Action{{
+	a.sheetActions(s.open, "搜索历史", a.nowPlaying, []mobile.Action{{
 		Label:       "删除“" + word + "”",
 		Destructive: true,
 		OnTap:       func() { a.forgetSearch(word) },
