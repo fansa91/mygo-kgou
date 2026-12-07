@@ -177,6 +177,9 @@ func (a *app) openRankVolSheet(pl netease.Playlist) {
 // rankVolSheetView shows them, in the phone's sheet.
 func (a *app) rankVolSheetView() {
 	s := &a.rankVolSheet
+	if s.open == nil {
+		s.open = ui.NewSignal(false)
+	}
 	if !a.phone || !s.open.Get() {
 		return
 	}

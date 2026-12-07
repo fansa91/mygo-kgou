@@ -49,6 +49,9 @@ func (a *app) playlistSheetActions(pl netease.Playlist) []mobile.Action {
 // about, in the phone's sheet.
 func (a *app) playlistSheetView() {
 	s := &a.plSheet
+	if s.open == nil {
+		s.open = ui.NewSignal(false)
+	}
 	if !a.phone || !s.open.Get() {
 		return
 	}

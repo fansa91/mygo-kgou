@@ -298,7 +298,13 @@ func (a *app) loginDialog() {
 	p := a.pal
 	l := &a.login
 	if l.open == nil {
-		l.open, l.phone, l.sms = ui.NewSignal(false), ui.NewSignal(""), ui.NewSignal("")
+		l.open = ui.NewSignal(false)
+	}
+	if l.phone == nil {
+		l.phone = ui.NewSignal("")
+	}
+	if l.sms == nil {
+		l.sms = ui.NewSignal("")
 	}
 	ui.DialogBase(l.open, func(backdrop, panel ui.Element) {
 		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.35)))

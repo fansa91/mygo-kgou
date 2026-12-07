@@ -372,7 +372,14 @@ func segmented(selected *int, onChange func(), labels ...string) {
 		track, capsule, divider = style.RGBA(255, 255, 255, 0.08), style.RGBA(255, 255, 255, 0.24), style.RGBA(255, 255, 255, 0.13)
 	}
 	sel := ui.NewSignal(clampIndex(*selected, len(labels)))
+	// Watch runs once as it is made, with the value it starts on: the page
+	// is told only when the listener changes it.
+	first := true
 	ui.Watch(func() int { return sel.Get() }, func(v, _ int) {
+		if first {
+			first = false
+			return
+		}
 		*selected = v
 		if onChange != nil {
 			onChange()
@@ -425,7 +432,14 @@ func clampIndex(i, n int) int {
 func (a *app) segmentedPhone(selected *int, onChange func(), labels ...string) {
 	p := a.pal
 	sel := ui.NewSignal(clampIndex(*selected, len(labels)))
+	// Watch runs once as it is made, with the value it starts on: the page
+	// is told only when the listener changes it.
+	first := true
 	ui.Watch(func() int { return sel.Get() }, func(v, _ int) {
+		if first {
+			first = false
+			return
+		}
 		*selected = v
 		if onChange != nil {
 			onChange()
@@ -449,12 +463,9 @@ func (a *app) segmentedPhone(selected *int, onChange func(), labels ...string) {
 					}
 					return p.text
 				}),
-				style.Hover(style.Background(func() style.Color {
-					if on() {
-						return p.accent
-					}
-					return p.press
-				})),
+				// A state's attributes are constants: the chosen chip keeps
+				// its accent as the pointer passes over it.
+				style.Hover(style.Background(p.press)),
 			).FocusRing(false).Label(label)
 			b.Children(func() {
 				ui.Text(label).Style(style.FontSize(13), style.FontWeight(600), style.SingleLine(true))
