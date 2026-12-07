@@ -314,7 +314,6 @@ func (a *app) startHeartMode() {
 // fmPage is the personal FM: what it plays, large, over its cover's
 // colors, with the FM's own controls, and heart mode below.
 func (a *app) fmPage() {
-	c := ui.Current()
 	p := a.pal
 	top, bottom := a.insets()
 	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -470,8 +469,7 @@ func (a *app) fmCovers(tr *netease.Track, size float32) {
 			// TODO(mygo 1.0): .Top(stack * 16 / 36) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			back := ui.Box().Key(next.ID).Style(style.Position(style.Absolute), style.Top(stack*16/36), style.Left(stack), style.Radius(14), style.Opacity(0.55), style.Background(white.Alpha(0.12)), style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 24, Spread: -8, Color: style.RGBA(0, 0, 0, 0.4)})).Style(style.Width(size-stack*32/36), style.Height(size-stack*32/36))
 
-			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			back.AnimatePose(style.Transform{Rotate: 6, X: 14}, ui.Animation{Spring: ui.SpringOptions{Duration: 500 * time.Millisecond, Bounce: 0.2}})
+			back.Style(style.Pose(style.Transform{Rotate: 6, X: 14}), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 500 * time.Millisecond, Bounce: 0.2}}}))
 			back.Children(func() { a.coverFill(next.Album.PicURL, 400, 14) })
 		}
 		front := ui.Box().Key("front").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Radius(16), style.Background(white.Alpha(0.12)), style.Shadow(style.BoxShadow{X: 0, Y: 20, Blur: 44, Spread: -10, Color: style.RGBA(0, 0, 0, 0.55)})).Style(style.Width(size), style.Height(size))
@@ -488,12 +486,9 @@ func (a *app) fmCovers(tr *netease.Track, size float32) {
 		if !a.pl.Playing() {
 			scale = 0.94
 		}
-		front.AnimatePose(style.Transform{Scale: scale}, ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.25}})
+		front.Style(style.Pose(style.Transform{Scale: scale}), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.25}}}))
 		front.Children(func() {
-			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-			// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-			// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-			ui.Box().Key(tr.ID).Style(style.Width(style.Fill), style.Height(style.Fill)).Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{Scale: 0.92}}).
+			ui.Box().Key(tr.ID).Style(style.Width(style.Fill), style.Height(style.Fill), style.Enter(style.Scale(0.92)), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy})).
 				Children(func() { a.coverFill(tr.Album.PicURL, 600, 16) })
 		})
 	})

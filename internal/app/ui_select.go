@@ -193,8 +193,7 @@ func (a *app) selectMark(tr *netease.Track) ui.Element {
 			ui.Icon(iconCheck).Style(s.Width(13), s.Height(13)).Style(s.TextColor(p.onAccent))
 		})
 	} else {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
-		box.Border(1.5, p.faint)
+		box.Style(s.BorderWidth(1.5), s.BorderColor(p.faint))
 	}
 	return box
 }

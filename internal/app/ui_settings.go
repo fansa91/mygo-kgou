@@ -88,8 +88,7 @@ func (a *app) settingsView() {
 	// TODO(mygo 1.0): .Background(p.sidebar) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	c.Root().Style(style.Background(p.sidebar))
 	if !a.phone {
-		// TODO(mygo 1.0): c.OnShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown; for the keys while the focus is inside an element, el.OnShortcut(mods, key, fn)
-		c.OnShortcut(ui.Cmd, ui.KeyW, func() { a.settingsWin.Close() })
+		ui.Shortcut(ui.Cmd, ui.KeyW, func() { a.settingsWin.Close() })
 	}
 	s := &a.settings
 
@@ -210,7 +209,7 @@ func (a *app) settingsView() {
 			})
 			row("音量均衡", "按酷狗音乐测得的响度调整每首歌的音量，让歌曲听起来一样响", func() {
 				a.settingSwitch("normalize", &s.Normalize, "音量均衡", false, func() {
-					a.pl.SetVolume(a.volume)
+					a.pl.SetVolume(a.volume.Peek())
 					a.changed()
 				})
 			})
@@ -271,10 +270,15 @@ func (a *app) settingsView() {
 			formatDesc := "可用 {歌名}、{歌手}、{专辑}、{音质}、{时长}，用 / 分子文件夹；留空则用 {歌手} - {歌名}"
 			// Kept as it is typed: there is nothing else to apply.
 			formatInput := func() ui.Element {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep s.DownloadFormat in a *ui.Signal and pass it
-				return ui.TextInput(&s.DownloadFormat).
-					Placeholder(defaultDownloadFormat).Key("download-format").
-					Label("命名格式").Style(style.FontSize(13))
+				// The format is kept as it is typed, in the settings.
+				if a.downloadFormat == nil {
+					a.downloadFormat = ui.NewSignal(s.DownloadFormat)
+				}
+				in := ui.TextInput(a.downloadFormat).
+					Placeholder(defaultDownloadFormat).
+					Label("命名格式")
+				in.OnChange(func() { s.DownloadFormat = a.downloadFormat.Get() })
+				return in.Key("download-format").Style(style.FontSize(13))
 			}
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if a.phone {
@@ -287,7 +291,7 @@ func (a *app) settingsView() {
 					ui.Text(formatDesc).Style(style.FontSize(12), style.TextColor(p.muted), style.LineHeight(1.4))
 					in := formatInput()
 					in.OnChange(func() { s.save() })
-					in.FillWidth()
+					in.Style(style.Width(style.Fill))
 				})
 			} else {
 				row("命名格式", formatDesc, func() {

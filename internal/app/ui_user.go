@@ -367,9 +367,7 @@ func (a *app) minePage() {
 		// TODO(mygo 1.0): .Background(p.bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Padding(pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		head := ui.Column().Style(style.Width(style.Fill), style.Background(p.bg), style.Padding(0, pad, 14, pad))
-		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Sticky is an attribute now: put s.Sticky(…) in the element's Style, given a signal or a function of the state
-		head.Sticky().Style(style.Top(0))
+		head.Style(style.Position(style.Sticky), style.Top(0))
 		head.Children(func() { a.minePlaylistHead() })
 		// TODO(mygo 1.0): .Padding(pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(style.Padding(0, pad)).Children(func() { a.minePlaylistGrid() })

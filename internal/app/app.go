@@ -233,6 +233,9 @@ type app struct {
 	// stageMenuOpen says the stage's choices are up, the style button's
 	// menu on a phone.
 	stageMenuOpen *ui.Signal[bool]
+	// downloadFormat is the settings' naming format as it is typed, kept in
+	// a signal for the field that shows it.
+	downloadFormat *ui.Signal[string]
 	// mineTab is which of the two lists 我的 shows: the playlists made
 	// (mineTabMade) or the ones saved (mineTabSaved). mineLoaded says the
 	// lists have been read once, so the page asks for them only until then.
