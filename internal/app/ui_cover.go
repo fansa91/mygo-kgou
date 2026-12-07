@@ -23,23 +23,34 @@ import (
 // Asked for less motion, it neither tilts nor swings, and a song coming
 // fades in over the one going.
 
-// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 // coverState is the cover as the pointer and the trackpad move it.
 type coverState struct {
-	off   ui.Point // where Draggable rests it, from its place
-	gen   int      // counts the flings, each cover after one a new element
-	flung int      // 1 flying off for the next song, -1 for the one before
-	enter float32  // where the next cover comes in from, 0 for none
+	off *ui.Signal[ui.Point] // where Draggable rests it, from its place
+	gen int                  // counts the flings, each cover after one a new element
+	// flung is 1 flying off for the next song, -1 for the one before, and
+	// enter where the next cover comes in from, 0 for none.
+	flung int
+	enter float32
 	// A trackpad's swipe: how far it has gone, when it last moved, and
 	// whether it was decided, the momentum after it swallowed.
 	swipe   float32
 	swipeAt time.Time
 	decided bool
 	// The song the cover shows, where it is in the play order, and where
-	// its cover goes as another comes (exit).
+	// the cover of the song before goes as another comes (exit).
 	track int64
 	at    int
-	exit  *ui.Motion
+	exit  bool
+	exitX float32
+	// pos is where the pointer is over the cover, over whether it is, and
+	// drag whether it is dragged: the cover leans toward the pointer, and
+	// its glare follows it.
+	pos  *ui.Signal[ui.Point]
+	over *ui.Signal[bool]
+	drag *ui.Signal[bool]
+	// The lean, the glare and how the cover breathes, each made once so
+	// that it goes on from where it was as the pointer moves.
+	rx, ry, shine, gx, gy, scale *ui.Animated
 }
 
 type coverKey struct {
@@ -94,43 +105,54 @@ const swipeRest = 140 * time.Millisecond
 func (a *app) npCover(tr *netease.Track, art *artwork, size float32, draggable bool) {
 	c := ui.Current()
 	cs, pl := &a.npCoverState, a.pl
+	if cs.off == nil {
+		cs.off = ui.NewSignal(ui.Point{})
+		cs.pos = ui.NewSignal(ui.Point{})
+		cs.over = ui.NewSignal(false)
+		cs.drag = ui.NewSignal(false)
+	}
 	far := size * 1.5 // where a cover flies off to
 	fling := func(dir int) {
 		cs.flung = dir
-		cs.off = ui.Point{X: -float32(dir) * far}
+		cs.off.Set(ui.Point{X: -float32(dir) * far})
 	}
-	wrap := ui.Box().Key(coverKey{tr.ID, cs.gen}).Style(s.Width(size), s.Height(size)).Style(s.AlignSelf(s.Start)).Label("专辑封面")
+	wrap := ui.Box().Key(coverKey{tr.ID, cs.gen}).Style(s.Width(size), s.Height(size), s.AlignSelf(s.Start)).Label("专辑封面")
 	entering := cs.enter != 0
 	if entering {
 		// A new cover's first frame: it shows where it comes in from.
-		cs.off, cs.enter = ui.Point{X: cs.enter}, 0
+		cs.off.Set(ui.Point{X: cs.enter})
+		cs.enter = 0
 	}
 	// Another song, not flung to, comes in from the side it is on in the
 	// play order, and the cover before goes off the other way.
-	// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-	var enter *ui.Motion
+	var enterX float32
 	if order, at := pl.PlayOrder(); cs.track != tr.ID {
-		if cs.exit != nil && !entering {
+		if cs.exit && !entering {
 			dir := float32(stepDir(cs.at, at, len(order)))
 			// Its copy leaves from this frame on, which first knows the way.
-			cs.exit.X = -dir * size * 0.5
-			enter = &ui.Motion{X: dir * size * 0.5, Scale: 0.92}
+			cs.exitX = -dir * size * 0.5
+			enterX = dir * size * 0.5
 		}
-		cs.track, cs.at, cs.exit = tr.ID, at, &ui.Motion{Scale: 0.92}
+		cs.track, cs.at, cs.exit = tr.ID, at, true
 		// A zoom from the previous song should not carry over to this one.
 		a.npZoom.Set(mobile.Zoom{})
 	}
-	exit := cs.exit
 	if cs.flung != 0 {
 		// Flown off already.
-		exit = nil
+		cs.exit = false
 	}
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-	wrap.Transition(ui.ElementTransition{Animation: &coverSlide, Colors: true, Enter: enter, Exit: exit})
+	// It slides off as the song changes, and the next comes in from the
+	// side the play order went.
+	wrap.Style(ui.Animate(&ui.Transition{Pose: true, Opacity: true, Animation: coverSlide}))
+	if cs.exit {
+		wrap.Style(s.Exit(s.X(cs.exitX), s.Scale(0.92), s.Opacity(0)))
+	}
+	if enterX != 0 {
+		wrap.Style(s.Enter(s.X(enterX), s.Scale(0.92)))
+	}
 	if draggable {
-		wrap.Draggable(&cs.off, ui.DraggableOptions{
-			Axis: ui.Horizontal,
+		wrap.Draggable(cs.off, ui.DraggableOptions{
+			Axis: s.Horizontal,
 			Snap: func(p ui.Point) ui.Point {
 				switch {
 				case p.X < -size*0.4:
@@ -140,20 +162,17 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32, draggable b
 				default:
 					return ui.Point{}
 				}
-				return cs.off
+				return cs.off.Peek()
 			},
 			Animation: coverSwing,
+			Dragging:  cs.drag,
 		})
 		if entering {
-			cs.off = ui.Point{}
-			// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-			c.AnimationFrame()
+			cs.off.Set(ui.Point{})
 		}
 		// Two fingers swiping across the trackpad move it as a drag does.
-		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-		wrap.HandleInput(func(ev ui.InputEvent) bool {
-			// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-			if ev.Kind != ui.InputScroll || !ev.Precise || cs.flung != 0 {
+		wrap.OnScroll(func(ev ui.ScrollEvent) bool {
+			if !ev.Precise || cs.flung != 0 {
 				return false
 			}
 			if ev.Momentum {
@@ -167,22 +186,21 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32, draggable b
 			}
 			cs.decided = false
 			cs.swipe -= ev.DX
-			cs.swipeAt = ev.Time
-			cs.off = ui.Point{X: rubber(cs.swipe, size)}
+			cs.swipeAt = c.Now()
+			cs.off.Set(ui.Point{X: rubber(cs.swipe, size)})
+			a.redraw()
 			return true
 		})
 		if cs.swipe != 0 {
 			if c.Now().Sub(cs.swipeAt) >= swipeRest {
 				a.letSwipeGo(size, fling)
 			} else {
-				// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-				c.After(swipeRest)
+				c.After(swipeRest, func() { a.redraw() })
 			}
 		}
 	}
 
-	// TODO(mygo 1.0): DragOffset is gone: .Draggable(offset, options) writes the offset, a *ui.Signal[ui.Point]
-	at := wrap.DragOffset()
+	at := cs.off.Peek()
 	if cs.flung != 0 && math.Abs(float64(at.X)) >= float64(far)*0.97 {
 		// Gone: the next cover comes in from the other side.
 		dir := cs.flung
@@ -195,63 +213,74 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32, draggable b
 	}
 
 	// It tilts toward the pointer, and swings as it is dragged.
-	// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-	px, py, over := wrap.PointerPosition()
-	tx, ty := float32(0), float32(0)
-	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
-	if over && !wrap.Dragging() {
-		tx = clamp1(px/size*2 - 1)
-		ty = clamp1(py/size*2 - 1)
-	}
-	swing := clamp1(at.X/size) * 16
-	if c.Preferences().ReduceMotion {
-		tx, ty, swing = 0, 0, 0
-	}
+	wrap.OnPointerMove(func(x, y float32) { cs.pos.Set(ui.Point{X: x, Y: y}) })
+	wrap.OnHover(cs.over.Set)
 	tilt := ui.Animation{Spring: ui.SpringOptions{Duration: 500 * time.Millisecond, Bounce: 0.2}}
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	ry := wrap.AnimateTo("ry", tx*7+swing, tilt)
-	rx := wrap.AnimateTo("rx", -ty*7, tilt)
-	shine := float32(0)
-	if over {
-		shine = 1
+	lean := func() (tx, ty float32) {
+		if c.Preferences().ReduceMotion {
+			return 0, 0
+		}
+		pos := cs.pos.Get()
+		if cs.over.Get() && !cs.drag.Get() {
+			return clamp1(pos.X/size*2 - 1), clamp1(pos.Y/size*2 - 1)
+		}
+		return 0, 0
 	}
-	shine = wrap.AnimateTo("shine", shine, ui.Animation{Duration: 300 * time.Millisecond})
-	gx := wrap.AnimateTo("gx", px, tilt)
-	gy := wrap.AnimateTo("gy", py, tilt)
-	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
-	if over || wrap.Dragging() {
-		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-		wrap.Cursor(s.CursorGrab)
+	if cs.ry == nil {
+		cs.ry = ui.AnimateTo(func() float32 {
+			tx, _ := lean()
+			return tx*7 + clamp1(cs.off.Peek().X/size)*16
+		}, tilt)
+		cs.rx = ui.AnimateTo(func() float32 {
+			_, ty := lean()
+			return -ty * 7
+		}, tilt)
+		cs.shine = ui.AnimateTo(func() float32 {
+			if cs.over.Get() && !c.Preferences().ReduceMotion {
+				return 1
+			}
+			return 0
+		}, ui.Animation{Duration: 300 * time.Millisecond})
+		cs.gx = ui.AnimateTo(func() float32 {
+			pos := cs.pos.Get()
+			return pos.X
+		}, tilt)
+		cs.gy = ui.AnimateTo(func() float32 {
+			pos := cs.pos.Get()
+			return pos.Y
+		}, tilt)
+		// The cover breathes: smaller while paused, a little nearer under
+		// the pointer.
+		cs.scale = ui.AnimateTo(func() float32 {
+			v := float32(1)
+			if !a.playing.Get() {
+				v = 0.88
+			}
+			if cs.over.Get() {
+				v *= 1.02
+			}
+			return v
+		}, ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.25}})
+	}
+	over := cs.over.Get()
+	if over || cs.drag.Get() {
+		wrap.Style(s.Cursor(s.CursorGrab))
 	}
 	// Flying off, it fades.
 	if f := float32(math.Abs(float64(at.X))) / far; f > 0.01 {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		wrap.Style(ui.LiveOpacity(1 - 0.85*min(f, 1)))
+		wrap.Style(s.Opacity(1 - 0.85*min(f, 1)))
 	}
 
 	wrap.Children(func() {
-		// The cover breathes: smaller while paused, a little nearer under
-		// the pointer.
-		scale := float32(1)
-		if !pl.Playing() {
-			scale = 0.88
-		}
-		if over {
-			scale *= 1.02
-		}
-		box := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(16), s.Shadow(s.BoxShadow{X: 0, Y: 30, Blur: 60, Spread: -12, Color: s.RGBA(0, 0, 0, 0.55)}))
-		if math.Abs(float64(rx))+math.Abs(float64(ry)) > 0.05 {
+		box := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(16),
+			s.Shadow(s.BoxShadow{X: 0, Y: 30, Blur: 60, Spread: -12, Color: s.RGBA(0, 0, 0, 0.55)}),
 			// In depth only while tilted: flat, it draws as an image does.
-			// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.Perspective)
-			// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.RotateY), with s.Perspective
-			// TODO(mygo 1.0): 3D transforms are attributes in 1.0 (s.RotateX), with s.Perspective
-			box.RotateX(rx).RotateY(ry).Perspective(900)
-		}
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		box.AnimatePose(s.Transform{Scale: scale}, ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.25}})
+			ui.LivePose(func() s.Transform {
+				return s.Transform{Scale: cs.scale.Get(), RotateX: cs.rx.Get(), RotateY: cs.ry.Get(), Perspective: 900}
+			}),
+		)
 		in := artIn(box, bitmap(art))
 		if in < 1 {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			box.Style(s.Background(white.Alpha(0.08)))
 		}
 		box.Children(func() {
@@ -261,13 +290,16 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32, draggable b
 				coverNote(white.Alpha(0.20), 20)
 			}
 			artImage(bitmap(art), 16, in)
-			if shine > 0.01 {
-				ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
-					glareShader().Draw(p, r, shader.Options{Radius: 16, Uniforms: map[string]any{
-						"Center": [2]float32{gx, gy}, "Core": r.W * 0.16, "Sigma": r.W * 0.225, "Alpha": 0.26 * shine,
-					}})
-				})
-			}
+			ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
+				shine := cs.shine.Peek()
+				if shine <= 0.01 {
+					return
+				}
+				glareShader().Draw(p, r, shader.Options{Radius: 16, Uniforms: map[string]any{
+					"Center": [2]float32{cs.gx.Peek(), cs.gy.Peek()}, "Core": r.W * 0.16, "Sigma": r.W * 0.225, "Alpha": 0.26 * shine,
+				}})
+				p.RepaintNext()
+			})
 		})
 	})
 }
@@ -282,7 +314,7 @@ func (a *app) letSwipeGo(size float32, fling func(int)) {
 	case cs.swipe > size*0.3:
 		fling(-1)
 	default:
-		cs.off = ui.Point{}
+		cs.off.Set(ui.Point{})
 	}
 	cs.swipe, cs.decided = 0, true
 }
