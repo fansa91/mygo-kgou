@@ -57,7 +57,7 @@ const searchKeepDelay = 2 * time.Second
 // liveSearch is the field atop a search's page, which searches as it is
 // typed: what it holds, what the page shows, and the pauses between them.
 type liveSearch struct {
-	draft   string      // what the field holds
+	draft   *ui.Signal[string] // what the field holds
 	query   string      // what the page's results are for
 	timer   *time.Timer // waiting for typing to pause
 	keep    *time.Timer // waiting to keep the query in the history
@@ -85,7 +85,13 @@ func (l *liveSearch) reset(q string) {
 	if l.keep != nil {
 		l.keep.Stop()
 	}
-	*l = liveSearch{draft: q, query: q}
+	draft := l.draft
+	if draft == nil {
+		draft = ui.NewSignal(q)
+	} else {
+		draft.Set(q)
+	}
+	*l = liveSearch{draft: draft, query: q}
 }
 
 // liveTyped asks for the results of what the page's field holds, once
@@ -100,7 +106,7 @@ func (a *app) liveTyped() {
 		l.timer.Stop()
 		l.timer = nil
 	}
-	q := strings.TrimSpace(l.draft)
+	q := strings.TrimSpace(l.draft.Get())
 	if q == "" || q == l.query {
 		l.pending = false
 		return
@@ -114,7 +120,7 @@ func (a *app) liveTyped() {
 // liveFire searches for q once typing has paused on it, unless the field
 // has moved on or the page was left.
 func (a *app) liveFire(q string) {
-	if strings.TrimSpace(a.live.draft) != q || a.route.page != pageSearch {
+	if strings.TrimSpace(a.live.draft.Get()) != q || a.route.page != pageSearch {
 		return
 	}
 	a.liveSearch(q)
@@ -173,10 +179,30 @@ func (a *app) liveSearch(q string) {
 	a.keepSearch(r)
 }
 
+// liveChanged runs as the listener types in the page's own field: a phone
+// offers the searches before it makes one, and the results page searches
+// as it is typed.
+func (a *app) liveChanged(results bool) {
+	if a.phone && !results {
+		// The discover page offers the searches before it makes one:
+		// typing asks for the words KuGou's box would list, rather than
+		// searching each letter as it lands and leaving the field behind.
+		// The results page's own field still searches as it is typed —
+		// there the page is already about this query.
+		if q := strings.TrimSpace(a.live.draft.Get()); q == "" {
+			a.dismissSuggestions()
+		} else {
+			a.suggest(q)
+		}
+		return
+	}
+	a.liveTyped()
+}
+
 // liveSubmit searches at once for what the field holds, Enter having no
 // reason to wait for typing to pause, and keeps it in the history.
 func (a *app) liveSubmit() {
-	q := strings.TrimSpace(a.live.draft)
+	q := strings.TrimSpace(a.live.draft.Get())
 	if q == "" {
 		return
 	}
@@ -192,7 +218,8 @@ func (a *app) searchChosen(q string) {
 	if a.phone {
 		a.searchQuiet++
 	}
-	a.live.draft, a.live.quiet = q, true
+	a.live.draft.Set(q)
+	a.live.quiet = true
 	a.liveSubmit()
 }
 
@@ -244,7 +271,7 @@ func (a *app) keepSearch(r route) {
 // keepSearched remembers r's query if the page is still showing it.
 func (a *app) keepSearched(r route) {
 	a.live.keep, a.live.keepFor = nil, ""
-	if a.route == r && strings.TrimSpace(a.live.draft) == r.query {
+	if a.route == r && strings.TrimSpace(a.live.draft.Get()) == r.query {
 		a.rememberSearch(r.query)
 	}
 }
@@ -468,10 +495,8 @@ func (a *app) searchHeader(d *searchData) {
 	// A fixed field runs off a phone's screen; on a desktop it keeps the
 	// width the sidebar was laid out for.
 	if a.phone {
-		// TODO(mygo 1.0): .FillWidth is an attribute now: put s.FillWidth(…) in the element's Style, given a signal or a function of the state
-		in.FillWidth()
+		in.Style(style.Width(style.Fill))
 	} else {
-		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 		in.Style(style.Width(400))
 	}
 	ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Margin(0, 0, 18, 0)).Children(func() {
@@ -498,7 +523,7 @@ func (a *app) searchHeader(d *searchData) {
 			// TODO(mygo 1.0): this handler changes a.searchFilterOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			fb.OnClick(func() {
 				hapticSelection()
-				a.searchFilterOpen = true
+				a.searchFilterOpen.Set(true)
 			})
 		} else {
 			// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
@@ -526,10 +551,10 @@ func (a *app) searchLiveKey(results bool) string {
 // search moves from one to the other is the same element, and the focus
 // given back to it when the page under it changed.
 func (a *app) searchLiveField(height float32, results bool) ui.Element {
-	// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.live.draft in a *ui.Signal and pass it
-	in := ui.TextInput(&a.live.draft).
-		Placeholder("搜索歌曲、歌手、听书").Key(a.searchLiveKey(results)).
-		Label("搜索").Style(style.FontSize(14), style.Height(height))
+	in := ui.TextInput(a.live.draft).
+		Placeholder("搜索歌曲、歌手、听书").
+		OnChange(func() { a.liveChanged(results) }).
+		OnSubmit(func() { a.liveSubmit() })
 	if a.live.refocus {
 		// The page was replaced by this search: the field it is typed in
 		// is new, and a phone would have put its keyboard away with the
@@ -537,27 +562,7 @@ func (a *app) searchLiveField(height float32, results bool) ui.Element {
 		in.AutoFocus()
 		a.live.refocus = false
 	}
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	if in.Changed() {
-		if a.phone && !results {
-			// The discover page offers the searches before it makes one:
-			// typing asks for the words KuGou's box would list, rather than
-			// searching each letter as it lands and leaving the field
-			// behind. The results page's own field still searches as it is
-			// typed — there the page is already about this query.
-			if q := strings.TrimSpace(a.live.draft); q == "" {
-				a.dismissSuggestions()
-			} else {
-				a.suggest(q)
-			}
-		} else {
-			a.liveTyped()
-		}
-	}
-	in.OnSubmit(func() {
-		a.liveSubmit()
-	})
-	return in
+	return in.Key(a.searchLiveKey(results)).Label("搜索").Style(style.FontSize(14), style.Height(height))
 }
 
 // artistCard is an artist's round photo over their name, opening their page.
@@ -606,7 +611,7 @@ func (a *app) discoverPage() {
 	a.scrollPage(func() {
 		ui.Text("发现音乐").Style(style.FontSize(26), style.FontWeight(800), style.LetterSpacing(-0.6), style.Margin(0, 0, 16, 0))
 		a.searchLiveField(40, false).Style(style.Margin(0, 0, 24, 0), style.Width(style.Fill))
-		if q := strings.TrimSpace(a.live.draft); q != "" {
+		if q := strings.TrimSpace(a.live.draft.Get()); q != "" {
 			a.tipsList(q)
 			return
 		}
@@ -660,12 +665,10 @@ func (a *app) discoverPage() {
 					// A chip is a tap to search again and a long press to ask
 					// to be rid of it: there is no room on a phone for a
 					// cross of its own inside the pill.
-					// TODO(mygo 1.0): LongPressed() is gone: use .OnLongPress(func() { … })
-					if pill.LongPressed() {
+					pill.OnLongPress(func() {
 						a.histSheet.open, a.histSheet.word = true, word
 						hapticImpact()
-						continue
-					}
+					})
 					pill.OnClick(func() {
 						a.searchChosen(word)
 					})

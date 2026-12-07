@@ -51,7 +51,7 @@ func (a *app) dailyCard(now time.Time) {
 	}
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	size := c.Size().Get()
-	w, _ := size.Width, _
+	w := size.Width
 	inner := w - 2*pagePad
 	if !a.phone {
 		inner -= sidebarWidth

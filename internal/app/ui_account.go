@@ -163,7 +163,8 @@ func (a *app) signedIn(prof *netease.Profile) {
 	a.likedPrograms, a.askedPrograms = nil, nil
 	// The cloud belongs to the account that just came or went: its page is
 	// read again, or emptied.
-	a.cloudTracks, a.cloudTotal, a.cloudErr, a.cloudFilter = nil, 0, "", ""
+	a.cloudTracks, a.cloudTotal, a.cloudErr = nil, 0, ""
+	a.cloudFilter.Set("")
 	// What the listener may play, and follows, changed: load the pages
 	// again.
 	a.playlists = map[int64]*netease.Playlist{}

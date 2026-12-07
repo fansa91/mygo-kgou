@@ -383,7 +383,7 @@ func localCounts(tracks []netease.Track) (artists, albums int) {
 // localShown returns the songs the page lists: the library's, or those of
 // them the filter keeps, and of a group picked, if one is.
 func (a *app) localShown() []netease.Track {
-	q := strings.ToLower(strings.TrimSpace(a.localFilter))
+	q := strings.ToLower(strings.TrimSpace(a.localFilter.Get()))
 	kind, name, artist, picked := a.localPicked()
 	if q == "" && !picked {
 		return a.localTracks
@@ -470,7 +470,7 @@ type localGroup struct {
 // kept until what they were gathered from changes, which the key says.
 func (a *app) localGroupList(kind int) []localGroup {
 	key := strings.Join([]string{
-		strconv.Itoa(kind), strings.ToLower(a.localFilter), a.localPickRef,
+		strconv.Itoa(kind), strings.ToLower(a.localFilter.Get()), a.localPickRef,
 		strconv.Itoa(len(a.localTracks)), strconv.FormatInt(a.localScanned.UnixNano(), 10),
 	}, "\x1f")
 	if key == a.localGroupKey {
@@ -1013,15 +1013,13 @@ func (a *app) localHeader() {
 	}
 	filter := func(w float32) {
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.localFilter in a *ui.Signal and pass it
-		in := ui.TextInput(&a.localFilter).
+		in := ui.TextInput(a.localFilter).
 			Placeholder("筛选歌名、歌手或专辑").Key("local-filter").
 			Style(s.FontSize(13))
 		if w > 0 {
-			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 			in.Style(s.Width(w))
 		} else {
-			// TODO(mygo 1.0): .FillWidth is an attribute now: put s.FillWidth(…) in the element's Style, given a signal or a function of the state
-			in.FillWidth()
+			in.Style(s.Width(s.Fill))
 		}
 	}
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -1051,7 +1049,6 @@ func (a *app) localHeader() {
 // are on, a row of cards at a time: a library of many builds only the rows
 // the page shows, as its songs do.
 func (a *app) localGroupsPage(kind int) {
-	c := ui.Current()
 	groups := a.localGroupList(kind)
 	width := float32(localArtistWidth)
 	if kind == localTabAlbums {
@@ -1064,9 +1061,8 @@ func (a *app) localGroupsPage(kind int) {
 		rows = (len(groups) + cols - 1) / cols
 	}
 	a.underTop, a.underBottom = true, true
-	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.List(&a.trackList, rows+1, func(i int) {
+	rowAt := make([]int, rows+1)
+	ui.List(rowAt, func(i int) int { return i }, func(i int, _ ui.ListRow) {
 		if i == 0 {
 			ui.Column().Children(func() {
 				a.startMark()
@@ -1078,7 +1074,7 @@ func (a *app) localGroupsPage(kind int) {
 			return
 		}
 		if i == rows {
-			defer a.endMark(c)
+			defer a.endMark()
 		}
 		ui.Row().Style(s.Gap(localGap), s.Align(s.Start)).Children(func() {
 			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -1195,7 +1191,7 @@ func (a *app) localEmpty(filtered bool) {
 			// TODO(mygo 1.0): this handler changes a.localFilter, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			pillButton(iconX, "清除筛选", p.hover.Over(p.bg), p.text).OnClick(func() {
-				a.localFilter = ""
+				a.localFilter.Set("")
 			})
 		default:
 			hint, pick := "把歌曲放进这个文件夹，或者选择一个装着音乐的文件夹", "选择文件夹"

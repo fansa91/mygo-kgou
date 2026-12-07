@@ -143,7 +143,7 @@ type app struct {
 	// localGen numbers the scans, so that what a scan of a folder the app
 	// has left behind reads is dropped when it arrives.
 	localGen     int
-	localFilter  string
+	localFilter  *ui.Signal[string]
 	localTab     int    // what the page lists: localTabSongs, localTabArtists or localTabAlbums
 	localPickRef string // the group of songs picked from those views, "" for all
 	localArtistN int    // how many artists and albums the library holds
@@ -167,7 +167,7 @@ type app struct {
 	cloudTotal   int
 	cloudLoading bool
 	cloudErr     string
-	cloudFilter  string
+	cloudFilter  *ui.Signal[string]
 	cloudBusy    string // "" when nothing is uploading
 	// Where the page and the sidebar are scrolled, kept while Now Playing
 	// covers them, unbuilt.
@@ -254,7 +254,7 @@ type app struct {
 	live             liveSearch            // the search page's own field, searched as it is typed
 	hot              []string              // the day's searches, for the empty field's popup
 	hotAsked         bool                  // whether they have been asked for
-	searchFilterOpen bool                  // the phone's side drawer of search kinds shows
+	searchFilterOpen *ui.Signal[bool]      // the phone's side drawer of search kinds shows
 
 	nowPlaying     bool
 	npOpen         bool                    // Now Playing as it last showed: open or not
@@ -418,6 +418,10 @@ func Run() error {
 	a.npQueueOpen = ui.NewSignal(false)
 	a.npCommentsOpen = ui.NewSignal(false)
 	a.npPaneTop = ui.NewSignal(float32(0))
+	a.localFilter = ui.NewSignal("")
+	a.cloudFilter = ui.NewSignal("")
+	a.searchFilterOpen = ui.NewSignal(false)
+	a.live.draft = ui.NewSignal("")
 	a.npZoom = ui.NewSignal(mobile.Zoom{})
 	a.playing = ui.NewSignal(false)
 	moveOldData()

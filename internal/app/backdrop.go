@@ -152,7 +152,7 @@ func (a *app) backdrop(art *artwork, tint style.Color) {
 		// the frames are busy moving the view, and a fog redrawn on each of
 		// them is what made opening it stutter. Until then the first frame's
 		// still backdrop stands, and the drift eases in when it comes to rest.
-		moving := fog && gpu && !still && a.npRest && a.npSwipe.offset.Y <= 0
+		moving := fog && gpu && !still && a.npRest && a.npSwipe.offset.Peek().Y <= 0
 		lv, live := pl.Levels()
 		moved := bd.step(now, pl.Playing() && moving, lv, live && moving)
 		due := now.Sub(bd.at) >= backdropFrame-2*time.Millisecond

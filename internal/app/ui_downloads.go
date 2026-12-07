@@ -12,14 +12,14 @@ import (
 // that failed.
 
 func (a *app) downloadsPage() {
-	c := ui.Current()
 	entries := a.downloads().entries()
 	n := len(entries)
 	top, bottom := a.insets()
 	rows := 1 + max(n, 1)
-	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.List(&a.dlList, rows, func(i int) {
+	// The rows are numbered: the header, then the downloads newest first,
+	// the last one marking where the page ends.
+	rowAt := make([]int, rows)
+	ui.List(rowAt, func(i int) int { return i }, func(i int, _ ui.ListRow) {
 		if i == 0 {
 			ui.Column().Children(func() {
 				a.startMark()
@@ -28,7 +28,7 @@ func (a *app) downloadsPage() {
 			return
 		}
 		if i == rows-1 {
-			defer a.endMark(c)
+			defer a.endMark()
 		}
 		if n == 0 {
 			a.downloadsEmpty()

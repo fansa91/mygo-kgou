@@ -156,7 +156,7 @@ func (a *app) searchField() {
 		// On a search's page this field refines it as it is typed, the
 		// same as the one the page has.
 		if in.Changed() && a.route.page == pageSearch {
-			a.live.draft = q
+			a.live.draft.Set(q)
 			a.liveTyped()
 		}
 		s := &a.suggestions

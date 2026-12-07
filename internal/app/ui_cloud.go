@@ -98,7 +98,7 @@ func (a *app) setCloud(tracks []netease.Track, total int, err error) {
 // cloudShown returns the songs the page lists: the cloud's, or those of them
 // the filter keeps.
 func (a *app) cloudShown() []netease.Track {
-	q := strings.ToLower(strings.TrimSpace(a.cloudFilter))
+	q := strings.ToLower(strings.TrimSpace(a.cloudFilter.Get()))
 	if q == "" {
 		return a.cloudTracks
 	}
@@ -166,7 +166,7 @@ func (a *app) cloudHeader() {
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(a.cloudTracks) > 0 {
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.cloudFilter in a *ui.Signal and pass it
-		ui.TextInput(&a.cloudFilter).
+		ui.TextInput(a.cloudFilter).
 			Placeholder("筛选歌名、歌手或文件名").Key("cloud-filter").
 			Style(s.FontSize(13), s.Width(280), s.Margin(0, 0, 8, 0))
 	}
@@ -211,7 +211,7 @@ func (a *app) cloudEmpty(filtered bool) {
 			// TODO(mygo 1.0): this handler changes a.cloudFilter, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			pillButton(iconX, "清除筛选", p.hover.Over(p.bg), p.text).OnClick(func() {
-				a.cloudFilter = ""
+				a.cloudFilter.Set("")
 			})
 		default:
 			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

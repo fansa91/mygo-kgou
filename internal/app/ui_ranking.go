@@ -37,7 +37,7 @@ func (a *app) loadRanking(id int64) {
 		rec, err := songRanking(id)
 		a.post(func() {
 			a.rankingLoading = false
-			a.refresh.Refreshing = false
+			a.refresh.Set(false)
 			if err != nil {
 				a.rankingErr = "成绩单暂时无法读取"
 				return
@@ -49,19 +49,16 @@ func (a *app) loadRanking(id int64) {
 
 // rankingPage shows the song, its record's headline, and each platform's.
 func (a *app) rankingPage() {
-	c := ui.Current()
 	p := a.pal
 	tr := a.rankingTrack
 	a.loadRanking(tr.ID)
 	top, bottom := a.insets()
 	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	rankScroll := ui.ScrollView().Key("ranking").TrackScroll(a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad, bottom+48, pagePad)).ScrollbarInsets(style.Pad(top, 0, bottom, 0))
-	if rankScroll.PullToRefresh(&a.refresh) {
-		a.refreshPage()
-	}
+	rankScroll.PullToRefresh(a.refresh, a.refreshPage)
 	rankScroll.Children(func() {
 		a.startMark()
-		defer a.endMark(c)
+		defer a.endMark()
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.phone {
 			// A phone sets the cover beside the name as every other detail

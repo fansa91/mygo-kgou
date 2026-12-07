@@ -322,12 +322,11 @@ func (a *app) artistPage() {
 // scrollPage scrolls a page of cards and rows, inset as one of tracks is:
 // a tab of a page that lists tracks puts its header in the same place.
 func (a *app) scrollPage(content func()) {
-	c := ui.Current()
 	top, bottom := a.insets()
 	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.ScrollView().Key(a.route).TrackScroll(a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, a.listPad(), bottom+32, a.listPad())).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
 		a.startMark()
-		defer a.endMark(c)
+		defer a.endMark()
 		content()
 	})
 }
@@ -338,12 +337,11 @@ func (a *app) scrollPage(content func()) {
 // to span the page's full width to cover what passes under it. Its blocks
 // carry the insets themselves.
 func (a *app) scrollPageFlush(content func()) {
-	c := ui.Current()
 	top, bottom := a.insets()
 	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.ScrollView().Key(a.route).TrackScroll(a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, 0, bottom+32, 0)).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
 		a.startMark()
-		defer a.endMark(c)
+		defer a.endMark()
 		content()
 	})
 }

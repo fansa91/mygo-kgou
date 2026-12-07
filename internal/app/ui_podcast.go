@@ -489,7 +489,6 @@ func (t *podcastTab) unsubscribed(id int64) {
 }
 
 func (a *app) podcastsPage() {
-	c := ui.Current()
 	t := a.podcastTab
 	if !t.hotPage.loaded && !t.loading {
 		a.centered(t.err, a.loadPodcastTab)
@@ -499,7 +498,7 @@ func (a *app) podcastsPage() {
 	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.ScrollView().Key("podcasts").TrackScroll(a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad, bottom+48, pagePad)).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
 		a.startMark()
-		defer a.endMark(c)
+		defer a.endMark()
 		a.pageHeading("听书", "")
 		cols := a.columns(150)
 		if !t.hotPage.loaded {
