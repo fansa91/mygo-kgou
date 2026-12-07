@@ -264,10 +264,10 @@ type app struct {
 	npChangedAt    time.Time               // when it last opened or closed
 	npPager        *ui.Signal[int]         // the phone's cover/lyrics pages, swiped left for lyrics
 	npGotoPane     bool                    // a pane was chosen: open it on the second page next build
-	npQueueOpen    bool                    // the phone's queue, as a sheet over Now Playing
-	npCommentsOpen bool                    // the phone's comments, as a sheet over Now Playing
+	npQueueOpen    *ui.Signal[bool]        // the phone's queue, as a sheet over Now Playing
+	npCommentsOpen *ui.Signal[bool]        // the phone's comments, as a sheet over Now Playing
 	npPane         int                     // paneLyrics, paneQueue, paneStage, paneComments, paneProgram or paneCaptions
-	npPaneTop      float32                 // how far the cover beside the pane starts below its top
+	npPaneTop      *ui.Signal[float32]     // how far the cover beside the pane starts below its top
 	npSwipe        npSwipe                 // the phone's Now Playing dragged down to close
 	npZoom         *ui.Signal[mobile.Zoom] // the phone's cover, pinched or double-tapped to enlarge
 	barStyle       mygo.BarStyle           // the phone's bars as last asked for, to ask once, not every frame
@@ -276,7 +276,7 @@ type app struct {
 	lyricGlide     lyricGlide
 	lyricAt        int
 	lyricTrack     int64
-	queueList      *ui.ScrollState
+	queueList      *ui.ListElement[int, int]
 	queueAt        int // the row of the queue pane last scrolled to, -1 while it is hidden
 	comments       commentState
 	tabCount       rollState // the count on the comments' tab, as it rolls
@@ -412,10 +412,12 @@ func Run() error {
 	a.pageScroll = ui.NewScrollState()
 	a.navScroll = ui.NewScrollState()
 	a.dlList = ui.NewScrollState()
-	a.queueList = ui.NewScrollState()
 	a.lyricScroll = ui.NewScrollState()
 	a.refresh = ui.NewSignal(false)
 	a.npPager = ui.NewSignal(0)
+	a.npQueueOpen = ui.NewSignal(false)
+	a.npCommentsOpen = ui.NewSignal(false)
+	a.npPaneTop = ui.NewSignal(float32(0))
 	a.npZoom = ui.NewSignal(mobile.Zoom{})
 	a.playing = ui.NewSignal(false)
 	moveOldData()

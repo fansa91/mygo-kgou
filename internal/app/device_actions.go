@@ -54,9 +54,8 @@ func (a *app) shareFile(path string) {
 // a phone's bars, cutout and keyboard. Tests replace it. On a desktop MyGo
 // reports zeros.
 var safeArea = func() (top, right, bottom, left float32) {
-	c := ui.Current()
-	// TODO(mygo 1.0): c.SafeArea() returns a ui.Reader[ui.Insets] in 1.0: read it with Get in a binding to follow it
-	return c.SafeArea()
+	in := ui.Current().SafeArea().Get()
+	return in.Top, in.Right, in.Bottom, in.Left
 }
 
 // setSystemBars styles the phone's status and navigation bars. Tests replace

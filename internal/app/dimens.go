@@ -88,6 +88,6 @@ func (a *app) layoutFromContext() {
 	c := ui.Current()
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	size := c.Size().Get()
-	w, _ := size.Width, _
+	w := size.Width
 	a.curLayout = pickLayout(a.phone, w)
 }

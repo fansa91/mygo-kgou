@@ -101,7 +101,7 @@ func (l wallLayout) shows(i int, off ui.Point, w, h, top, foot float32) bool {
 
 // wallPane fills Now Playing with the wall, the song playing over it and
 // the controls along its foot.
-func (a *app) wallPane(tr *netease.Track, art *artwork, accent s.Color, w, h float32, pointerIn bool) {
+func (a *app) wallPane(tr *netease.Track, art *artwork, accent s.Color, w, h float32, pointerIn *ui.Signal[bool]) {
 	// The song starts under the tabs, which are over its left. A phone's
 	// row of icons is taller, and in the flow above what it chooses.
 	top := topBar() + npTabsHeight
