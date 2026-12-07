@@ -90,8 +90,8 @@ func (a *app) setCover(id int64, cover string) {
 
 // nameDialog asks for a playlist's name: a new one's, or one's new name.
 type nameDialog struct {
-	open   bool
-	name   string
+	open   *ui.Signal[bool]
+	name   *ui.Signal[string]
 	rename int64          // the playlist renamed, or 0 to make one
 	add    *netease.Track // the song to add to the playlist made, if any
 	busy   bool           // NetEase is making the playlist
@@ -99,7 +99,7 @@ type nameDialog struct {
 
 // deleteDialog asks whether to delete one of the listener's playlists.
 type deleteDialog struct {
-	open bool
+	open *ui.Signal[bool]
 	id   int64
 	name string
 }
@@ -232,25 +232,25 @@ func (a *app) newPlaylist(tr *netease.Track) {
 		a.openLogin()
 		return
 	}
-	a.naming = nameDialog{open: true, add: tr}
+	a.naming = nameDialog{open: ui.NewSignal(true), name: ui.NewSignal(""), add: tr}
 }
 
 // startRename asks for a new name for the listener's playlist pl.
 func (a *app) startRename(pl *netease.Playlist) {
-	a.naming = nameDialog{open: true, name: pl.Name, rename: pl.ID}
+	a.naming = nameDialog{open: ui.NewSignal(true), name: ui.NewSignal(pl.Name), rename: pl.ID}
 }
 
 // submitName makes the playlist named, or renames one: at once in the app,
 // as NetEase may refuse, when renaming.
 func (a *app) submitName() {
 	d := &a.naming
-	name := strings.TrimSpace(d.name)
+	name := strings.TrimSpace(d.name.Peek())
 	if name == "" || d.busy {
 		return
 	}
 	if d.rename != 0 {
 		id := d.rename
-		d.open = false
+		d.open.Set(false)
 		pl := a.editable(id)
 		if pl == nil || pl.Name == name {
 			return
@@ -278,7 +278,7 @@ func (a *app) submitName() {
 				a.toast = "创建歌单失败，请稍后再试"
 				return
 			}
-			a.naming.open = false
+			a.naming.open.Set(false)
 			// Under the liked songs, as NetEase lists the newest.
 			at := 0
 			if len(a.mine) > 0 && a.mine[0].SpecialType == 5 {
@@ -297,7 +297,7 @@ func (a *app) submitName() {
 
 // confirmDelete asks whether to delete the listener's playlist pl.
 func (a *app) confirmDelete(pl *netease.Playlist) {
-	a.deleting = deleteDialog{open: true, id: pl.ID, name: pl.Name}
+	a.deleting = deleteDialog{open: ui.NewSignal(true), id: pl.ID, name: pl.Name}
 }
 
 // deleteChosen deletes the playlist the dialog asked about: at once from
@@ -305,7 +305,7 @@ func (a *app) confirmDelete(pl *netease.Playlist) {
 // it comes back then.
 func (a *app) deleteChosen() {
 	id := a.deleting.id
-	a.deleting.open = false
+	a.deleting.open.Set(false)
 	i := slices.IndexFunc(a.mine, func(pl netease.Playlist) bool { return pl.ID == id })
 	if i < 0 || a.mine[i].SpecialType == 5 {
 		return
@@ -435,14 +435,14 @@ func (a *app) playlistItems(m *ui.Menu, tr *netease.Track, pid int64) {
 func (a *app) playlistNameDialog() {
 	p := a.pal
 	d := &a.naming
-	// TODO(mygo 1.0): ui.DialogBase takes a signal in 1.0, not a pointer: keep d.open in a *ui.Signal and pass it
-	ui.DialogBase(&d.open, func(backdrop, panel ui.Element) {
+	ui.DialogBase(d.open, func(backdrop, panel ui.Element) {
 		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.35)))
-		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-		// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-		panel.Style(style.Width(dialogWidth(360))).Style(style.Padding(24)).Style(style.Radius(18)).Style(style.Gap(16)).
-			Background(p.bg).Border(1, p.hairline).Shadow(0, 24, 60, -12, style.RGBA(0, 0, 0, 0.4)).
-			Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{Scale: 0.94}, Exit: &ui.Motion{Scale: 0.96}})
+		panel.Style(style.Width(dialogWidth(360)), style.Padding(24), style.Radius(18), style.Gap(16),
+			style.Background(p.bg), style.BorderWidth(1), style.BorderColor(p.hairline),
+			style.Shadow(style.BoxShadow{X: 0, Y: 24, Blur: 60, Spread: -12, Color: style.RGBA(0, 0, 0, 0.4)}),
+			style.Enter(style.Scale(0.94)), style.Exit(style.Scale(0.96)),
+			ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy}),
+		).Key("playlist-name")
 		title, action := "新建歌单", "创建"
 		if d.rename != 0 {
 			title, action = "重命名歌单", "保存"
@@ -451,20 +451,16 @@ func (a *app) playlistNameDialog() {
 			action = "正在创建…"
 		}
 		ui.Text(title).Style(style.FontSize(17), style.FontWeight(700))
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.name in a *ui.Signal and pass it
-		in := ui.TextInput(&d.name).Placeholder("歌单名称").Key("name").Label("歌单名称").Style(style.FontSize(14)).AutoFocus()
-		in.OnSubmit(func() {
+		ui.TextInput(d.name).Placeholder("歌单名称").OnSubmit(func() {
 			a.submitName()
-		})
+		}).Key("name").Label("歌单名称").Style(style.FontSize(14)).AutoFocus()
 		ui.Row().Style(style.Gap(10), style.Justify(style.End)).Children(func() {
-			// TODO(mygo 1.0): this handler changes d.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			pillButton(nil, "取消", p.hover.Over(p.bg), p.text).OnClick(func() {
-				d.open = false
+				d.open.Set(false)
 			})
 			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			ok := pillButton(nil, action, p.accent, p.onAccent)
-			if strings.TrimSpace(d.name) == "" {
+			if strings.TrimSpace(d.name.Peek()) == "" {
 				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 				ok.Disabled(true).Style(ui.LiveOpacity(0.5))
 			}
@@ -472,7 +468,7 @@ func (a *app) playlistNameDialog() {
 				a.submitName()
 			})
 		})
-	}).Key("playlist-name")
+	})
 
 }
 
@@ -481,28 +477,26 @@ func (a *app) playlistNameDialog() {
 func (a *app) deletePlaylistDialog() {
 	p := a.pal
 	d := &a.deleting
-	// TODO(mygo 1.0): ui.DialogBase takes a signal in 1.0, not a pointer: keep d.open in a *ui.Signal and pass it
-	ui.DialogBase(&d.open, func(backdrop, panel ui.Element) {
+	ui.DialogBase(d.open, func(backdrop, panel ui.Element) {
 		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.35)))
-		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-		// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-		panel.Style(style.Width(dialogWidth(360))).Style(style.Padding(24)).Style(style.Radius(18)).Style(style.Gap(8)).
-			Background(p.bg).Border(1, p.hairline).Shadow(0, 24, 60, -12, style.RGBA(0, 0, 0, 0.4)).
-			Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{Scale: 0.94}, Exit: &ui.Motion{Scale: 0.96}})
+		panel.Style(style.Width(dialogWidth(360)), style.Padding(24), style.Radius(18), style.Gap(8),
+			style.Background(p.bg), style.BorderWidth(1), style.BorderColor(p.hairline),
+			style.Shadow(style.BoxShadow{X: 0, Y: 24, Blur: 60, Spread: -12, Color: style.RGBA(0, 0, 0, 0.4)}),
+			style.Enter(style.Scale(0.94)), style.Exit(style.Scale(0.96)),
+			ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy}),
+		).Key("playlist-delete")
 		ui.Text("删除歌单").Style(style.FontSize(17), style.FontWeight(700))
 		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text("确定删除歌单“"+d.name+"”吗？删除后无法恢复。").Style(style.FontSize(13), style.TextColor(p.muted), style.LineHeight(1.45))
 		ui.Row().Style(style.Gap(10), style.Justify(style.End), style.Margin(8, 0, 0, 0)).Children(func() {
-			// TODO(mygo 1.0): this handler changes d.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			pillButton(nil, "取消", p.hover.Over(p.bg), p.text).OnClick(func() {
-				d.open = false
+				d.open.Set(false)
 			})
 			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			pillButton(nil, "删除", p.accent, p.onAccent).OnClick(func() {
 				a.deleteChosen()
 			})
 		})
-	}).Key("playlist-delete")
+	})
 
 }

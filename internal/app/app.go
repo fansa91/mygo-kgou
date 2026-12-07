@@ -75,7 +75,7 @@ type app struct {
 	savingPl     map[int64]bool     // the playlists whose saving or its end is on its way
 	recPlaylists []netease.Playlist // the day's playlists picked for the listener
 	login        loginState
-	accountOpen  bool           // the dropdown of the account row shows
+	accountOpen  *ui.Signal[bool] // the dropdown of the account row shows
 	naming       nameDialog     // the name of a playlist asked for
 	deleting     deleteDialog   // whether to delete a playlist, asked
 	desc         descSheet      // the description of a page, asked for
@@ -440,6 +440,7 @@ func Run() error {
 		}
 		a.volume = ui.NewSignal(a.settings.Volume)
 		a.volumeOpen = ui.NewSignal(false)
+		a.accountOpen = ui.NewSignal(false)
 		a.tick = ui.NewSignal(time.Now().UnixMilli())
 		a.pl.SetVolume(a.settings.Volume)
 		a.win = mygo.NewWindow(mygo.WindowOptions{

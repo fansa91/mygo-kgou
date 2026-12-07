@@ -48,7 +48,7 @@ func debugLog(format string, args ...any) {
 
 // loginState is a login under way, by QR code or by texted code.
 type loginState struct {
-	open     bool
+	open     *ui.Signal[bool]
 	gen      int // counts logins, to stop the polls of closed ones
 	key      string
 	code     *qr.Code
@@ -62,8 +62,8 @@ type loginState struct {
 	// By text message: the number, the code texted to it, and how long
 	// until another may be asked for.
 	mode      int // 0: a QR code, 1: a phone number and its code
-	phone     string
-	sms       string
+	phone     *ui.Signal[string]
+	sms       *ui.Signal[string]
 	sending   bool
 	countdown int
 	trying    bool
@@ -189,7 +189,10 @@ func (a *app) openLogin() {
 	// What was typed for a code is kept, as switching away and back is
 	// no reason to ask for it again.
 	phone, sms := a.login.phone, a.login.sms
-	a.login = loginState{open: true, gen: a.login.gen + 1, phone: phone, sms: sms}
+	if phone == nil {
+		phone, sms = ui.NewSignal(""), ui.NewSignal("")
+	}
+	a.login = loginState{open: ui.NewSignal(true), gen: a.login.gen + 1, phone: phone, sms: sms}
 	gen := a.login.gen
 	debugLog("open, gen %d, mode %d", gen, a.login.mode)
 	go func() {
@@ -235,7 +238,7 @@ func (a *app) pollLogin(gen int, key string) {
 			done := make(chan bool, 1)
 			a.post(func() {
 				l := &a.login
-				if gen != l.gen || !l.open {
+				if gen != l.gen || !l.open.Peek() {
 					debugLog("poll dropped: gen %d, now %d, open=%v", gen, l.gen, l.open)
 					done <- true
 					return
@@ -276,7 +279,7 @@ func (a *app) closeLoginSoon(gen int) {
 		time.Sleep(1200 * time.Millisecond)
 		a.post(func() {
 			if gen == a.login.gen {
-				a.login.open = false
+				a.login.open.Set(false)
 			}
 		})
 	}()
@@ -293,14 +296,17 @@ func (a *app) signOut() {
 func (a *app) loginDialog() {
 	p := a.pal
 	l := &a.login
-	// TODO(mygo 1.0): ui.DialogBase takes a signal in 1.0, not a pointer: keep l.open in a *ui.Signal and pass it
-	ui.DialogBase(&l.open, func(backdrop, panel ui.Element) {
+	if l.open == nil {
+		l.open, l.phone, l.sms = ui.NewSignal(false), ui.NewSignal(""), ui.NewSignal("")
+	}
+	ui.DialogBase(l.open, func(backdrop, panel ui.Element) {
 		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.35)))
-		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-		// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-		panel.Style(style.Width(dialogWidth(340))).Style(style.Padding(28, 28, 26, 28)).Style(style.Radius(22)).Style(style.Gap(6)).AlignItems(style.Center).
-			Background(p.bg).Border(1, p.hairline).Shadow(0, 24, 60, -12, style.RGBA(0, 0, 0, 0.4)).
-			Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{Scale: 0.94}, Exit: &ui.Motion{Scale: 0.96}})
+		panel.Style(style.Width(dialogWidth(340)), style.Padding(28, 28, 26, 28), style.Radius(22), style.Gap(6),
+			style.Align(style.Center), style.Background(p.bg), style.BorderWidth(1), style.BorderColor(p.hairline),
+			style.Shadow(style.BoxShadow{X: 0, Y: 24, Blur: 60, Spread: -12, Color: style.RGBA(0, 0, 0, 0.4)}),
+			style.Enter(style.Scale(0.94)), style.Exit(style.Scale(0.96)),
+			ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy}),
+		).Key("login")
 		title, sub := "扫码登录", "打开酷狗音乐 App，扫一扫登录"
 		if netease.Concept() {
 			// The mode decides whose token the login hands back, and only
@@ -378,7 +384,7 @@ func (a *app) loginDialog() {
 		})
 		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text("登录后，每日推荐与歌单将根据你的口味生成").Style(style.FontSize(11.5), style.TextColor(p.faint), style.Margin(16, 0, 0, 0))
-	}).Key("login")
+	})
 
 }
 
@@ -411,14 +417,11 @@ func (a *app) loginTab(mode int, label string) {
 func (a *app) phoneLoginBox() {
 	p := a.pal
 	l := &a.login
-	// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep l.phone in a *ui.Signal and pass it
-	ui.TextInput(&l.phone).Placeholder("手机号").Key("phone").Label("手机号").Style(style.FontSize(14)).AutoFocus()
+	ui.TextInput(l.phone).Placeholder("手机号").Key("phone").Label("手机号").Style(style.FontSize(14)).AutoFocus()
 	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep l.sms in a *ui.Signal and pass it
-		in := ui.TextInput(&l.sms).Placeholder("验证码").Key("sms").Label("验证码").Style(style.FontSize(14))
-		in.OnSubmit(func() {
+		ui.TextInput(l.sms).Placeholder("验证码").OnSubmit(func() {
 			a.submitCode()
-		})
+		}).Key("sms").Label("验证码").Style(style.FontSize(14))
 		label := "获取验证码"
 		switch {
 		case l.sending:
@@ -428,7 +431,7 @@ func (a *app) phoneLoginBox() {
 		}
 		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 		b := pillButton(nil, label, p.hover.Over(p.bg), p.text)
-		if l.sending || l.countdown > 0 || !phoneOK(strings.TrimSpace(l.phone)) {
+		if l.sending || l.countdown > 0 || !phoneOK(strings.TrimSpace(l.phone.Peek())) {
 			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 			b.Disabled(true).Style(ui.LiveOpacity(0.5))
 		}
@@ -437,10 +440,9 @@ func (a *app) phoneLoginBox() {
 		})
 	})
 	ui.Row().Style(style.Gap(10), style.Justify(style.End), style.Margin(6, 0, 0, 0)).Children(func() {
-		// TODO(mygo 1.0): this handler changes l.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 		pillButton(nil, "取消", p.hover.Over(p.bg), p.text).OnClick(func() {
-			l.open = false
+			l.open.Set(false)
 		})
 		label := "验证码登录"
 		if l.trying {
@@ -448,7 +450,7 @@ func (a *app) phoneLoginBox() {
 		}
 		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 		ok := pillButton(nil, label, p.accent, p.onAccent)
-		if l.trying || len(strings.TrimSpace(l.sms)) < 4 {
+		if l.trying || len(strings.TrimSpace(l.sms.Peek())) < 4 {
 			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 			ok.Disabled(true).Style(ui.LiveOpacity(0.5))
 		}
@@ -461,7 +463,7 @@ func (a *app) phoneLoginBox() {
 // sendCode asks KuGou to text a code to the number the dialog holds.
 func (a *app) sendCode() {
 	l := &a.login
-	phone := strings.TrimSpace(l.phone)
+	phone := strings.TrimSpace(l.phone.Peek())
 	if !phoneOK(phone) {
 		l.err = "请输入 11 位手机号"
 		return
@@ -494,7 +496,7 @@ func (a *app) codeSent(gen int, err error) {
 // submitCode trades the number and the code for a session.
 func (a *app) submitCode() {
 	l := &a.login
-	phone, sms := strings.TrimSpace(l.phone), strings.TrimSpace(l.sms)
+	phone, sms := strings.TrimSpace(l.phone.Peek()), strings.TrimSpace(l.sms.Peek())
 	if !phoneOK(phone) || len(sms) < 4 || l.trying {
 		return
 	}
@@ -535,7 +537,7 @@ func (a *app) countDown(gen int) {
 			done := make(chan bool, 1)
 			a.post(func() {
 				l := &a.login
-				if gen != l.gen || !l.open {
+				if gen != l.gen || !l.open.Peek() {
 					done <- true
 					return
 				}
@@ -607,7 +609,7 @@ func (a *app) profileName() string {
 // sign in.
 func (a *app) accountRow() {
 	p := a.pal
-	open := a.accountOpen && a.profile != nil
+	open := a.accountOpen.Get() && a.profile != nil
 	b := ui.ButtonBase().Key("account").Style(
 		style.Height(40), style.Padding(0, 8, 0, 8), style.Gap(10), style.Radius(10), style.Align(style.Center), style.Justify(style.Start),
 		style.Background(func() style.Color {
@@ -620,7 +622,7 @@ func (a *app) accountRow() {
 	).FocusRing(false)
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.profile == nil {
-		a.accountOpen = false
+		a.accountOpen.Set(false)
 		b.Label("登录").Children(func() {
 			// TODO(mygo 1.0): .Background(p.press) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Width(26), style.Height(26)).Style(style.Radius(13), style.Background(p.press), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
@@ -636,7 +638,7 @@ func (a *app) accountRow() {
 		return
 	}
 	prof := a.profile
-	b.Label(prof.Nickname).Expanded(a.accountOpen).Children(func() {
+	b.Label(prof.Nickname).Expanded(open).Children(func() {
 		a.avatar(prof.AvatarURL, 26, p.press)
 		ui.Text(prof.Nickname).Style(style.FontSize(13), style.FontWeight(600), style.SingleLine(true), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 		// What the account holds, beside its name: a subscription is worth
@@ -647,9 +649,8 @@ func (a *app) accountRow() {
 		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(iconUpDown).Style(style.Width(13), style.Height(13)).Style(style.TextColor(p.faint))
 	})
-	// TODO(mygo 1.0): this handler changes a.accountOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	b.OnClick(func() {
-		a.accountOpen = !a.accountOpen
+		a.accountOpen.Set(!a.accountOpen.Peek())
 	})
 	a.accountMenu(b)
 }
@@ -659,14 +660,14 @@ func (a *app) accountRow() {
 // signing out.
 func (a *app) accountMenu(row ui.Element) {
 	pop := popoverColors(a.pal.dark)
-	// TODO(mygo 1.0): ui.PopoverBase takes a signal in 1.0, not a pointer: keep a.accountOpen in a *ui.Signal and pass it
-	ui.PopoverBase(row, &a.accountOpen, func(panel ui.Element) {
-		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-		// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-		panel.AttachTo(row, style.AnchorTopStart, style.AnchorBottomStart).Style(style.Margin(0, 0, 6, 0)).Style(style.Padding(5)).Style(style.Gap(1)).
-			Radius(12).Style(style.Background(pop.fill)).Border(0.5, pop.edge).Shadow(0, 8, 24, -4, style.RGBA(0, 0, 0, 0.2)).
-			Role(ui.RoleMenu).FocusGroup(ui.Vertical).Label("账户").TransformOrigin(0.5, 1).
-			Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{Scale: 0.96, Y: 4}, Exit: &ui.Motion{Scale: 0.98}})
+	ui.PopoverBase(row, a.accountOpen, func(panel ui.Element) {
+		panel.Style(style.Margin(0, 0, 6, 0), style.Padding(5), style.Gap(1), style.Radius(12),
+			style.Background(pop.fill), style.BorderWidth(0.5), style.BorderColor(pop.edge),
+			style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 24, Spread: -4, Color: style.RGBA(0, 0, 0, 0.2)}),
+			style.Origin(0.5, 1),
+			style.Enter(style.Scale(0.96), style.Y(4)), style.Exit(style.Scale(0.98)),
+			ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy})).
+			Role(ui.RoleMenu).FocusGroup(ui.Vertical).Label("账户")
 		if w := row.Bounds().W; w > 0 {
 			panel.Style(style.Width(w))
 		}
@@ -674,22 +675,21 @@ func (a *app) accountMenu(row ui.Element) {
 		if runtime.GOOS == "darwin" {
 			shortcut = "⌘,"
 		}
-		// TODO(mygo 1.0): this handler changes a.accountOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		a.menuItem(iconUser, "我的主页", "").AutoFocus().OnClick(func() {
-			a.accountOpen = false
+			a.accountOpen.Set(false)
 			a.open(route{page: pageUser, id: a.profile.UserID})
 		})
 		a.menuItem(iconSettings, "设置…", shortcut).OnClick(func() {
-			a.accountOpen = false
+			a.accountOpen.Set(false)
 			a.openSettings()
 		})
 		// TODO(mygo 1.0): .Background(pop.edge) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(style.Height(0.5), style.Margin(4, 8), style.Background(pop.edge))
 		a.menuItem(iconSignOut, "退出登录", "").OnClick(func() {
-			a.accountOpen = false
+			a.accountOpen.Set(false)
 			a.signOut()
 		})
-	}).Key("account-menu")
+	}, ui.Placement{Side: ui.SideTop, Align: style.Start})
 
 }
 

@@ -62,7 +62,7 @@ type commentState struct {
 	word      string // "" for all of them
 	// What the listener is writing, and the comment it answers when it is
 	// an answer rather than a comment of their own.
-	draft     string
+	draft     *ui.Signal[string]
 	answer    netease.Comment
 	answering bool
 	sending   bool
@@ -215,12 +215,12 @@ func (a *app) commentCount() int {
 	return a.tabCount.n
 }
 
-// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 // rollState is a count as it rolls from one value to another.
 type rollState struct {
 	n    int
-	up   bool       // whether it went up, last it changed
-	exit *ui.Motion // where the characters shown go as it changes
+	up   bool // whether it went up, last it changed
+	// exitY is where the characters shown go as it changes.
+	exitY float32
 }
 
 // rollLine is how far a character rolls, about a line of the tab's text.
@@ -236,13 +236,10 @@ func rollCount(st *rollState, n int, text string, fg style.Color) {
 		if !st.up {
 			dir = -1
 		}
-		if st.exit != nil {
-			// The characters shown leave from this frame on, which first
-			// knows the way.
-			st.exit.Y = -dir * rollLine
-		}
-		// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-		st.n, st.exit = n, &ui.Motion{}
+		// The characters shown leave from this frame on, which first knows
+		// the way.
+		st.exitY = -dir * rollLine
+		st.n = n
 	}
 	dir := float32(1)
 	if !st.up {
@@ -257,16 +254,17 @@ func rollCount(st *rollState, n int, text string, fg style.Color) {
 			// counter do: the units are always the last.
 			k := len(chars) - 1 - i
 			roll := ui.Animation{Spring: ui.SpringOptions{Duration: 420 * time.Millisecond, Bounce: 0.15}, Delay: time.Duration(k) * 30 * time.Millisecond}
-			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-			// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-			slot := ui.Box().Key(k).Transition(ui.ElementTransition{
-				Animation: &roll, Size: true,
-				Enter: &ui.Motion{Y: dir * rollLine, Collapse: true},
-				Exit:  &ui.Motion{Collapse: true},
-			})
+			slot := ui.Box().Key(k).Style(
+				style.Overflow(style.Clip),
+				style.Enter(style.Y(dir*rollLine)), style.Exit(style.Y(0)),
+				ui.Animate(&ui.Transition{Pose: true, Size: true, Animation: roll}),
+			)
 			slot.Children(func() {
-				ui.Text(string(ch)).Key(ch).Style(style.FontSize(13), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(fg)).
-					Transition(ui.ElementTransition{Animation: &roll, Colors: true, Enter: &ui.Motion{Y: dir * rollLine}, Exit: st.exit})
+				ui.Text(string(ch)).Key(ch).Style(
+					style.FontSize(13), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(fg),
+					style.Enter(style.Y(dir*rollLine)), style.Exit(style.Y(st.exitY)),
+					ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: roll}),
+				)
 			})
 		}
 	})
@@ -492,6 +490,9 @@ func (a *app) commentReply(cm *netease.Comment) {
 // Signed out, it asks to sign in instead.
 func (a *app) commentComposer() {
 	cs := &a.comments
+	if cs.draft == nil {
+		cs.draft = ui.NewSignal("")
+	}
 	ui.Column().Style(style.Padding(6, 12, 10, 12), style.Gap(6)).Children(func() {
 		if a.profile == nil {
 			pillButton(iconComment, "登录后可以评论", white.Alpha(0.1), white.Alpha(0.75)).OnClick(func() {
@@ -513,15 +514,13 @@ func (a *app) commentComposer() {
 			})
 		}
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep cs.draft in a *ui.Signal and pass it
-			in := ui.TextInput(&cs.draft).Placeholder("说点什么…").Key("draft").Label("评论").
-				Style(style.FontSize(13), style.Height(36), style.Padding(0, 14, 0, 14), style.Radius(999), style.Background(white.Alpha(0.08)), style.TextColor(white), style.Grow(1), style.MinWidth(0))
-			in.OnSubmit(func() {
+			ui.TextInput(cs.draft).Placeholder("说点什么…").OnSubmit(func() {
 				a.submitComment()
-			})
+			}).Key("draft").Label("评论").
+				Style(style.FontSize(13), style.Height(36), style.Padding(0, 14, 0, 14), style.Radius(999), style.Background(white.Alpha(0.08)), style.TextColor(white), style.Grow(1), style.MinWidth(0))
 			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			send := pillButton(nil, "发送", a.pal.accent, a.pal.onAccent)
-			if strings.TrimSpace(cs.draft) == "" || cs.sending {
+			if strings.TrimSpace(cs.draft.Peek()) == "" || cs.sending {
 				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 				send.Disabled(true).Style(ui.LiveOpacity(0.4))
 			}
@@ -536,7 +535,7 @@ func (a *app) commentComposer() {
 // one, and then shows the 最新 page from its first, with theirs at the top.
 func (a *app) submitComment() {
 	cs := &a.comments
-	text := strings.TrimSpace(cs.draft)
+	text := strings.TrimSpace(cs.draft.Peek())
 	if text == "" || cs.sending {
 		return
 	}
@@ -570,7 +569,8 @@ func (a *app) wroteComment(thread string, err error) {
 		a.toast = "评论发送失败，请稍后再试"
 		return
 	}
-	cs.draft, cs.answering = "", false
+	cs.draft.Set("")
+	cs.answering = false
 	a.toast = "评论已发送"
 	a.refreshComments()
 }
