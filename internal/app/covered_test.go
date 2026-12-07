@@ -29,7 +29,7 @@ func TestCoveredPageKeepsItsPlace(t *testing.T) {
 	for _, r := range []route{{page: pagePlaylist, id: 42}, {page: pageCharts}} {
 		a.open(r)
 		tt.Frame()
-		tt.Wheel(700, 400, 0, 2400)
+		tt.Scroll(ui.Point{X: 700, Y: 400}, 0, 2400)
 		tt.Advance(time.Second)
 		tt.Frame()
 		before := shown(tt)
@@ -69,9 +69,9 @@ func shown(tt *ui.Tester) string {
 // firstShown returns what a's page shows unscrolled.
 func firstShown(a *app) string {
 	b := *a
-	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	b.trackList, b.pageScroll = ui.ListState{}, ui.ScrollState{}
+	// A copy of the app with no list and no scroll: what it shows is the
+	// page as first drawn, as a build makes it.
+	b.trackList, b.pageScroll = nil, ui.NewScrollState()
 	tt := ui.NewTester(b.view, 1200, 800)
 	tt.Frame()
 	return shown(tt)

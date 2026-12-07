@@ -32,7 +32,7 @@ var skeletonScenes = []struct {
 		a.route = route{page: pageSearch, query: "春日影", kind: netease.SearchArtists}
 		a.searches[a.route] = &searchData{page: paged{loading: true}}
 	}},
-	{"login", func(a *app) { a.login = loginState{open: true} }},
+	{"login", func(a *app) { a.login = loginState{open: ui.NewSignal(true)} }},
 	{"comments", func(a *app) {
 		a.nowPlaying, a.npPane = true, paneComments
 		a.comments = commentState{track: 1, hot: commentPage{loading: true}}

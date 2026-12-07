@@ -71,7 +71,7 @@ func TestChartVolsOnAPhone(t *testing.T) {
 	// has come.
 	advanceFrames(tt, 500*time.Millisecond)
 	tt.Frame()
-	if !a.rankVolSheet.open {
+	if !a.rankVolSheet.open.Get() {
 		t.Fatal("the button did not bring the numbers up")
 	}
 	if !tt.HasText("第 50 期 · 12-01") {
@@ -84,7 +84,7 @@ func TestChartVolsOnAPhone(t *testing.T) {
 	if a.rankVolAt[5] != 11 {
 		t.Errorf("choosing a number set the chart to %d", a.rankVolAt[5])
 	}
-	if a.rankVolSheet.open {
+	if a.rankVolSheet.open.Get() {
 		t.Error("the sheet stayed up after a number was chosen")
 	}
 }
@@ -106,7 +106,7 @@ func TestStageChoicesOnAPhone(t *testing.T) {
 	tt.Frame()
 	advanceFrames(tt, 500*time.Millisecond)
 	tt.Frame()
-	if !a.stageMenuOpen {
+	if !a.stageMenuOpen.Get() {
 		t.Fatal("the button did not bring the choices up")
 	}
 	if !tt.HasText("流光（当前）") {

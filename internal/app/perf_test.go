@@ -46,7 +46,7 @@ func framesAt(a *app, tt *ui.Tester, pos time.Duration) int {
 	asked := 0
 	for range 60 {
 		tt.Advance(time.Second / 60)
-		if tt.FramePending() {
+		if tt.FrameRequested() {
 			asked++
 			tt.Frame()
 		}

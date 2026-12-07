@@ -18,9 +18,9 @@ func holdText(t *testing.T, tt *ui.Tester, label string) {
 		t.Fatalf("找不到 %q：%v", label, tt.Texts())
 	}
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	tt.FingerDown(x, y)
+	tt.FingerDown(ui.Point{X: x, Y: y})
 	advanceFrames(tt, 700*time.Millisecond)
-	tt.FingerUp(x, y)
+	tt.FingerUp(ui.Point{X: x, Y: y})
 	tt.Frame()
 	advanceFrames(tt, 400*time.Millisecond)
 	tt.Frame()
@@ -42,13 +42,13 @@ func mineWithPlaylist(t *testing.T) *app {
 // on a card needs the page scrolled to it first.
 func scrollMineToPlaylist(t *testing.T, tt *ui.Tester) {
 	t.Helper()
-	tt.FingerDown(200, 600)
+	tt.FingerDown(ui.Point{X: 200, Y: 600})
 	for i := 1; i <= 10; i++ {
-		tt.FingerMove(200, 600-float32(i)*18)
+		tt.FingerMove(ui.Point{X: 200, Y: 600-float32(i)*18})
 		tt.Advance(16 * time.Millisecond)
 		tt.Frame()
 	}
-	tt.FingerUp(200, 420)
+	tt.FingerUp(ui.Point{X: 200, Y: 420})
 	advanceFrames(tt, 400*time.Millisecond)
 	tt.Frame()
 }
@@ -61,7 +61,7 @@ func TestMinePlaylistHoldOpensSheet(t *testing.T) {
 	tt.Frame()
 	scrollMineToPlaylist(t, tt)
 	holdText(t, tt, "我的测试歌单")
-	if !a.plSheet.open {
+	if !a.plSheet.open.Get() {
 		t.Fatalf("长按没有打开歌单菜单：%v", tt.Texts())
 	}
 	if a.route.page != pageMine {
@@ -86,10 +86,10 @@ func TestPlaylistSheetDeleteAsks(t *testing.T) {
 		t.Fatalf("菜单里点不到删除：%v", err)
 	}
 	tt.Frame()
-	if !a.deleting.open || a.deleting.id != 13 {
+	if !a.deleting.open.Get() || a.deleting.id != 13 {
 		t.Fatalf("没有弹出确认：%+v", a.deleting)
 	}
-	if a.plSheet.open {
+	if a.plSheet.open.Get() {
 		t.Error("选了之后菜单还开着")
 	}
 }
@@ -140,10 +140,10 @@ func TestPlaylistSheetCancelCloses(t *testing.T) {
 		t.Fatalf("点不到取消：%v", err)
 	}
 	tt.Frame()
-	if a.plSheet.open {
+	if a.plSheet.open.Get() {
 		t.Error("点了取消菜单还开着")
 	}
-	if a.deleting.open || a.naming.open {
+	if a.deleting.open.Get() || a.naming.open.Get() {
 		t.Error("取消之后还弹了别的东西")
 	}
 }

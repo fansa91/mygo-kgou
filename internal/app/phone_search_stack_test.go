@@ -66,7 +66,7 @@ func TestPhoneLiveSearchKeepsTheRouteOnTheSystemStack(t *testing.T) {
 	}
 	tt.Type("天")
 	tt.Frame()
-	if a.live.draft != "晴天" {
+	if a.live.draft.Get() != "晴天" {
 		t.Fatalf("第二个字没打进去：输入框 %q", a.live.draft)
 	}
 }

@@ -17,7 +17,7 @@ import (
 // to miss until a narrow device shows it.
 func phoneFits(t *testing.T, a *app, w, h int, paged ...bool) {
 	t.Helper()
-	tt := ui.NewTester(a.view, w, h)
+	tt := ui.NewTester(a.view, float32(w), float32(h))
 	tt.Frame()
 	for _, text := range tt.Texts() {
 		r, ok := tt.Find(text)
@@ -318,7 +318,7 @@ func TestDesktopPagesFit(t *testing.T) {
 // is the window edge, not the content area — the same test phoneFits uses.
 func desktopFits(t *testing.T, a *app, w, h int, paged bool) {
 	t.Helper()
-	tt := ui.NewTester(a.view, w, h)
+	tt := ui.NewTester(a.view, float32(w), float32(h))
 	tt.Frame()
 	for _, text := range tt.Texts() {
 		r, ok := tt.Find(text)

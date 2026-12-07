@@ -71,7 +71,7 @@ func TestNewPlaylistInCollapsedSidebar(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !a.naming.open {
+	if !a.naming.open.Get() {
 		t.Error("the plus did not open the naming dialog")
 	}
 	if !a.mineCollapsed || !a.savedCollapsed {

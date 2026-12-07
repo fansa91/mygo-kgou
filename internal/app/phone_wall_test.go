@@ -136,13 +136,13 @@ func TestPhoneWallDragScrollsRatherThanCloses(t *testing.T) {
 // flick drags a finger up the grid from y to to, as a thumb scrolls it, and
 // lets what it set moving come to rest.
 func flick(tt *ui.Tester, from, to float32) {
-	tt.FingerDown(195, from)
+	tt.FingerDown(ui.Point{X: 195, Y: from})
 	for i := 1; i <= 8; i++ {
-		tt.FingerMove(195, from+(to-from)*float32(i)/8)
+		tt.FingerMove(ui.Point{X: 195, Y: from+(to-from)*float32(i)/8})
 		tt.Frame()
 		tt.Advance(16 * time.Millisecond)
 	}
-	tt.FingerUp(195, to)
+	tt.FingerUp(ui.Point{X: 195, Y: to})
 	tt.Advance(600 * time.Millisecond)
 	tt.Frame()
 }
@@ -152,7 +152,7 @@ func flick(tt *ui.Tester, from, to float32) {
 func TestPhoneWallHoldOpensTheSongSheet(t *testing.T) {
 	a, tt := phoneWallApp(t, 24)
 	holdText(t, tt, "歌04")
-	if !a.songSheet.open {
+	if !a.songSheet.open.Get() {
 		t.Fatalf("holding a cover opened no sheet: %v", tt.Texts())
 	}
 	if got := a.pl.Current().Name; got != "歌00" {

@@ -48,7 +48,7 @@ func TestTurnOffUpdateChecks(t *testing.T) {
 		if !ok1 || !ok2 {
 			t.Fatalf("no row %s", title)
 		}
-		tt.ClickAt(560-28-16-12, (top.Y+bottom.Y+bottom.H)/2)
+		tt.ClickAt(ui.Point{X: 560-28-16-12, Y: (top.Y+bottom.Y+bottom.H)/2})
 		tt.Frame()
 	}
 	toggle("自动检查更新", "每天检查一次是否有新版本")

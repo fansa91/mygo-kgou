@@ -93,7 +93,7 @@ func TestDesktopChoosingAnOfferedSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.route.page != pageSearch || a.route.query != "周杰伦 晴天" || a.query != "周杰伦 晴天" {
+	if a.route.page != pageSearch || a.route.query != "周杰伦 晴天" || a.query.Get() != "周杰伦 晴天" {
 		t.Fatalf("searched %v, field %q", a.route, a.query)
 	}
 }

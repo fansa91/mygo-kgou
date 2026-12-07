@@ -25,6 +25,9 @@ func (a *app) descDialog() {
 	c := ui.Current()
 	p := a.pal
 	d := &a.desc
+	if d.open == nil {
+		d.open = ui.NewSignal(false)
+	}
 	ui.DialogBase(d.open, func(backdrop, panel ui.Element) {
 		backdrop.Style(s.Background(s.RGBA(0, 0, 0, 0.4)))
 		// A phone's screen is narrow: the panel takes what it can, and the

@@ -490,9 +490,7 @@ func (a *app) commentReply(cm *netease.Comment) {
 // Signed out, it asks to sign in instead.
 func (a *app) commentComposer() {
 	cs := &a.comments
-	if cs.draft == nil {
-		cs.draft = ui.NewSignal("")
-	}
+	draft := a.commentDraft()
 	ui.Column().Style(style.Padding(6, 12, 10, 12), style.Gap(6)).Children(func() {
 		if a.profile == nil {
 			pillButton(iconComment, "登录后可以评论", white.Alpha(0.1), white.Alpha(0.75)).OnClick(func() {
@@ -514,13 +512,13 @@ func (a *app) commentComposer() {
 			})
 		}
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-			ui.TextInput(cs.draft).Placeholder("说点什么…").OnSubmit(func() {
+			ui.TextInput(draft).Placeholder("说点什么…").OnSubmit(func() {
 				a.submitComment()
 			}).Key("draft").Label("评论").
 				Style(style.FontSize(13), style.Height(36), style.Padding(0, 14, 0, 14), style.Radius(999), style.Background(white.Alpha(0.08)), style.TextColor(white), style.Grow(1), style.MinWidth(0))
 			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			send := pillButton(nil, "发送", a.pal.accent, a.pal.onAccent)
-			if strings.TrimSpace(cs.draft.Peek()) == "" || cs.sending {
+			if strings.TrimSpace(draft.Peek()) == "" || cs.sending {
 				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 				send.Disabled(true).Style(ui.LiveOpacity(0.4))
 			}
@@ -535,7 +533,7 @@ func (a *app) commentComposer() {
 // one, and then shows the 最新 page from its first, with theirs at the top.
 func (a *app) submitComment() {
 	cs := &a.comments
-	text := strings.TrimSpace(cs.draft.Peek())
+	text := strings.TrimSpace(a.commentDraft().Peek())
 	if text == "" || cs.sending {
 		return
 	}
@@ -569,7 +567,7 @@ func (a *app) wroteComment(thread string, err error) {
 		a.toast = "评论发送失败，请稍后再试"
 		return
 	}
-	cs.draft.Set("")
+	a.commentDraft().Set("")
 	cs.answering = false
 	a.toast = "评论已发送"
 	a.refreshComments()
@@ -711,4 +709,13 @@ func commentTime(t, now time.Time) string {
 	default:
 		return fmt.Sprintf("%d年%d月%d日", y1, m1, d1)
 	}
+}
+
+// commentDraft is what the composer holds, made the first time it is asked
+// for: a comment sent while the page is not built still clears it.
+func (a *app) commentDraft() *ui.Signal[string] {
+	if a.comments.draft == nil {
+		a.comments.draft = ui.NewSignal("")
+	}
+	return a.comments.draft
 }

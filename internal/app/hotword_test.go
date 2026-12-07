@@ -40,7 +40,7 @@ func TestHotWordsSearchFromTheField(t *testing.T) {
 	if a.route.page != pageSearch || a.route.query != "富士山下" {
 		t.Errorf("on %+v, want the search for 富士山下", a.route)
 	}
-	if a.query != "富士山下" {
+	if a.query.Get() != "富士山下" {
 		t.Errorf("the field holds %q", a.query)
 	}
 }

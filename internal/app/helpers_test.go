@@ -13,6 +13,7 @@ func newTestApp() *app {
 		selected: map[int64]*netease.Track{},
 		lyricAt:  -1, queueAt: -1,
 	}
+	a.initSignals()
 	a.art = newArtCache(func(func()) {})
 	a.pl = player.New(func(func()) {})
 	a.pl.SetVolume(0.5)

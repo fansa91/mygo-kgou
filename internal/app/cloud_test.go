@@ -43,7 +43,7 @@ func TestCloudPageListsWhatTheCloudHolds(t *testing.T) {
 		t.Error("the page does not say how much the cloud holds")
 	}
 
-	a.cloudFilter = "富士"
+	a.cloudFilter.Set("富士")
 	tt.Frame()
 	if tt.HasText("晴天") || !tt.HasText("富士山下") {
 		t.Error("the filter did not keep just the song it names")

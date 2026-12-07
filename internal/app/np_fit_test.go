@@ -13,7 +13,7 @@ func TestPhonePlayerFitsAShortScreen(t *testing.T) {
 	const w, h = 320, 568
 	a := phonePlayingApp(t)
 	a.nowPlaying = true
-	tt := ui.NewTester(a.view, w, h)
+	tt := ui.NewTester(a.view, float32(w), float32(h))
 	tt.Frame()
 	tt.Frame()
 	for _, label := range []string{"随机播放", "上一首", "播放/暂停", "下一首", "循环", "评论按钮", "歌曲列表按钮"} {

@@ -4,6 +4,7 @@ import (
 	"image"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -12,7 +13,7 @@ import (
 func TestArtFadesIn(t *testing.T) {
 	var bmp *ui.Bitmap
 	var in float32
-	tt := ui.NewTester(func() { in = artIn(ui.Box().Size(40, 40), bmp) }, 100, 100)
+	tt := ui.NewTester(func() { in = artIn(ui.Box().Style(style.Width(40), style.Height(40)), bmp) }, 100, 100)
 	tt.Frame()
 	if in != 0 {
 		t.Fatalf("shown %v while loading", in)
@@ -29,7 +30,7 @@ func TestArtFadesIn(t *testing.T) {
 	}
 
 	in = 0
-	ready := ui.NewTester(func() { in = artIn(ui.Box().Size(40, 40), bmp) }, 100, 100)
+	ready := ui.NewTester(func() { in = artIn(ui.Box().Style(style.Width(40), style.Height(40)), bmp) }, 100, 100)
 	ready.Frame()
 	if in != 1 {
 		t.Errorf("a cover ready at once shown %v", in)

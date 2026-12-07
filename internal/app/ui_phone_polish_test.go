@@ -46,7 +46,7 @@ func TestPhoneSearchKeepsTypingAfterTheFirstFind(t *testing.T) {
 	}
 	tt.Type("天")
 	tt.Frame()
-	if a.live.draft != "晴天" {
+	if a.live.draft.Get() != "晴天" {
 		t.Fatalf("第二个字没打进去：输入框 %q", a.live.draft)
 	}
 }
@@ -64,7 +64,7 @@ func TestPhoneBackFromResultsReturnsToDiscover(t *testing.T) {
 	tt.Frame()
 	a.phoneSelectTab(1)
 	tt.Frame()
-	a.live.draft = "晴天"
+	a.live.draft.Set("晴天")
 	a.liveSearch("晴天")
 	tt.Frame()
 	if a.route.query != "晴天" {
@@ -80,7 +80,7 @@ func TestPhoneBackFromResultsReturnsToDiscover(t *testing.T) {
 	if !tt.HasText("发现音乐") {
 		t.Errorf("返回没有回到发现页：%v", tt.Texts())
 	}
-	if a.live.draft != "" {
+	if a.live.draft.Get() != "" {
 		t.Errorf("返回后输入框还留着 %q", a.live.draft)
 	}
 }
@@ -128,7 +128,8 @@ func TestSheetKeepsToItsShareOfTheWindow(t *testing.T) {
 	if len(a.songActions(&tr, 0)) < 8 {
 		t.Skipf("这首歌只有 %d 个动作，撑不满面板", len(a.songActions(&tr, 0)))
 	}
-	a.songSheet.open, a.songSheet.track = true, tr
+	a.songSheet.track = tr
+	a.songSheet.open.Set(true)
 	tt.Frame()
 	settleSheet(tt)
 
@@ -162,7 +163,8 @@ func TestSheetOpensTheCopyChoicesInASecondSheet(t *testing.T) {
 	tt.Frame()
 
 	tr := a.daily[0]
-	a.songSheet.open, a.songSheet.track = true, tr
+	a.songSheet.track = tr
+	a.songSheet.open.Set(true)
 	tt.Frame()
 	settleSheet(tt)
 	if err := tt.Click("复制…"); err != nil {
@@ -170,7 +172,7 @@ func TestSheetOpensTheCopyChoicesInASecondSheet(t *testing.T) {
 	}
 	tt.Frame()
 	settleSheet(tt)
-	if !a.songSheet.subOpen || a.songSheet.open {
+	if !a.songSheet.subOpen.Get() || a.songSheet.open.Get() {
 		t.Fatalf("子面板没开：%+v", a.songSheet)
 	}
 	for _, want := range []string{"复制歌名", "复制歌名和歌手", "复制链接"} {
@@ -197,18 +199,18 @@ func TestPhoneMineKeepsThePlaylistControlAtTheTop(t *testing.T) {
 	// Swipe up the page, twice: the first drag carries a fling that the
 	// second takes further, to the foot of the list.
 	for i := 0; i < 2; i++ {
-		tt.FingerDown(200, 600)
+		tt.FingerDown(ui.Point{X: 200, Y: 600})
 		for j := 1; j <= 12; j++ {
-			tt.FingerMove(200, 600-float32(j)*40)
+			tt.FingerMove(ui.Point{X: 200, Y: 600-float32(j)*40})
 			tt.Advance(16 * time.Millisecond)
 			tt.Frame()
 		}
-		tt.FingerUp(200, 120)
+		tt.FingerUp(ui.Point{X: 200, Y: 120})
 		advanceFrames(tt, 500*time.Millisecond)
 		tt.Frame()
 	}
-	if a.pageScroll.Y < 400 {
-		t.Fatalf("页面没有滚到下面：%v", a.pageScroll.Y)
+	if a.pageScroll.Y() < 400 {
+		t.Fatalf("页面没有滚到下面：%v", a.pageScroll.Y())
 	}
 	// The heading has come up to the top of the page and stopped there,
 	// rather than scrolling out with the covers.
@@ -217,10 +219,10 @@ func TestPhoneMineKeepsThePlaylistControlAtTheTop(t *testing.T) {
 		t.Fatalf("滚动后没有歌单标题：%v", tt.Texts())
 	}
 	if after.W == 0 {
-		t.Fatalf("歌单标题滚出了页面，没有停在顶上（滚了 %v）", a.pageScroll.Y)
+		t.Fatalf("歌单标题滚出了页面，没有停在顶上（滚了 %v）", a.pageScroll.Y())
 	}
 	if after.Y >= before.Y-100 || after.Y > 140 {
-		t.Errorf("歌单标题没有停在顶上：%v → %v（滚了 %v）", before.Y, after.Y, a.pageScroll.Y)
+		t.Errorf("歌单标题没有停在顶上：%v → %v（滚了 %v）", before.Y, after.Y, a.pageScroll.Y())
 	}
 	// And the control under it is still there, on the same row it was.
 	if r, ok := tt.Find("收藏 0"); !ok || r.W == 0 || r.Y < after.Y || r.Y > after.Y+120 {
@@ -252,7 +254,7 @@ func TestPhoneDailyCardHoldsStillWhilePlaying(t *testing.T) {
 	// asked for another one.
 	tt.Advance(16 * time.Millisecond)
 	tt.Frame()
-	if tt.FramePending() {
+	if tt.FrameRequested() {
 		t.Error("首页还在每帧重画")
 	}
 	if !tt.HasText("正在播放") {
@@ -281,7 +283,7 @@ func TestPhoneQueueScrollsInItsSheet(t *testing.T) {
 	tt.Advance(time.Second)
 	tt.Frame()
 
-	a.npQueueOpen = true
+	a.npQueueOpen.Set(true)
 	tt.Frame()
 	settleSheet(tt)
 	first, _ := a.queueList.Visible()
@@ -290,13 +292,13 @@ func TestPhoneQueueScrollsInItsSheet(t *testing.T) {
 	}
 
 	// Drag up through the rows, and let go.
-	tt.FingerDown(200, 600)
+	tt.FingerDown(ui.Point{X: 200, Y: 600})
 	for i := 1; i <= 10; i++ {
-		tt.FingerMove(200, 600-float32(i)*20)
+		tt.FingerMove(ui.Point{X: 200, Y: 600-float32(i)*20})
 		tt.Advance(16 * time.Millisecond)
 		tt.Frame()
 	}
-	tt.FingerUp(200, 400)
+	tt.FingerUp(ui.Point{X: 200, Y: 400})
 	advanceFrames(tt, 400*time.Millisecond)
 	tt.Frame()
 	after, _ := a.queueList.Visible()
@@ -306,13 +308,13 @@ func TestPhoneQueueScrollsInItsSheet(t *testing.T) {
 
 	// And it goes on to the end of a queue of thirty.
 	for i := 0; i < 6; i++ {
-		tt.FingerDown(200, 700)
+		tt.FingerDown(ui.Point{X: 200, Y: 700})
 		for j := 1; j <= 10; j++ {
-			tt.FingerMove(200, 700-float32(j)*40)
+			tt.FingerMove(ui.Point{X: 200, Y: 700-float32(j)*40})
 			tt.Advance(16 * time.Millisecond)
 			tt.Frame()
 		}
-		tt.FingerUp(200, 300)
+		tt.FingerUp(ui.Point{X: 200, Y: 300})
 		advanceFrames(tt, 200*time.Millisecond)
 		tt.Frame()
 	}
@@ -460,7 +462,7 @@ func TestPhoneMiniPlayerOpensTheQueue(t *testing.T) {
 		t.Fatalf("mini 播放器上没有歌曲列表按钮：%v", err)
 	}
 	tt.Frame()
-	if !a.nowPlaying || !a.npQueueOpen {
+	if !a.nowPlaying || !a.npQueueOpen.Get() {
 		t.Fatalf("点了歌曲列表：nowPlaying=%v queueOpen=%v", a.nowPlaying, a.npQueueOpen)
 	}
 }

@@ -258,14 +258,14 @@ func TestPhoneShots(t *testing.T) {
 	tt4b.Frame()
 	tt4b.Advance(time.Second)
 	tt4b.Frame()
-	tt4b.FingerDown(320, 400)
+	tt4b.FingerDown(ui.Point{X: 320, Y: 400})
 	tt4b.Advance(16 * time.Millisecond)
 	for i := 1; i <= 8; i++ {
-		tt4b.FingerMove(320-float32(i)*32, 400)
+		tt4b.FingerMove(ui.Point{X: 320-float32(i)*32, Y: 400})
 		tt4b.Frame()
 		tt4b.Advance(16 * time.Millisecond)
 	}
-	tt4b.FingerUp(64, 400)
+	tt4b.FingerUp(ui.Point{X: 64, Y: 400})
 	tt4b.Advance(time.Second)
 	tt4b.Frame()
 	save("m-nowplaying-lyrics", tt4b)

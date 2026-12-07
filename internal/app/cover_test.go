@@ -34,15 +34,15 @@ func coverApp(t *testing.T) (*app, *ui.Tester, ui.Rect) {
 // after hold, still.
 func drag(tt *ui.Tester, r ui.Rect, dx float32, hold time.Duration) {
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	tt.Press(x, y)
+	tt.PressButton(ui.Point{X: x, Y: y}, 0, 1)
 	for i := 1; i <= 6; i++ {
 		tt.Advance(16 * time.Millisecond)
-		tt.Move(x+dx*float32(i)/6, y)
+		tt.MoveTo(ui.Point{X: x+dx*float32(i)/6, Y: y})
 	}
 	if hold > 0 {
 		tt.Advance(hold)
 	}
-	tt.Release(x+dx, y)
+	tt.ReleaseButton(ui.Point{X: x+dx, Y: y}, 0)
 	tt.Advance(time.Second)
 	tt.Frame()
 }
@@ -84,7 +84,7 @@ func TestSwipeCover(t *testing.T) {
 	a, tt, r := coverApp(t)
 	x, y := r.X+r.W/2, r.Y+r.H/2
 	for range 10 {
-		tt.Scroll(x, y, r.W*0.06, 0)
+		tt.Scroll(ui.Point{X: x, Y: y}, r.W*0.06, 0)
 		tt.Advance(16 * time.Millisecond)
 	}
 	tt.Advance(time.Second)

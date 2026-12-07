@@ -36,7 +36,7 @@ func (p npPhone) app(t *testing.T, setup func(a *app)) (*app, *ui.Tester) {
 	if setup != nil {
 		setup(a)
 	}
-	tt := ui.NewTester(a.view, p.w, p.h)
+	tt := ui.NewTester(a.view, float32(p.w), float32(p.h))
 	tt.SetInsets(p.top, 0, p.bottom, 0)
 	tt.Frame()
 	tt.Advance(time.Second)

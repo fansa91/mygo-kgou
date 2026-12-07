@@ -87,7 +87,7 @@ func TestWallPlaysTheCoverSwaying(t *testing.T) {
 		if sway > 0 {
 			x = r.X + r.W - 4
 		}
-		tt.ClickAt(x, r.Y+r.H/2)
+		tt.ClickAt(ui.Point{X: x, Y: r.Y+r.H/2})
 		tt.Frame()
 		if got := a.pl.Current().Name; got != "歌005" {
 			t.Fatalf("clicked at its edge, swayed %v, played %s", sway, got)
@@ -123,7 +123,7 @@ func TestWallGlidesAndStops(t *testing.T) {
 func TestWallFollowsTheTrackpad(t *testing.T) {
 	_, tt := wallApp(t, 300, 0)
 	r := find(t, tt, "歌003")
-	tt.Scroll(r.X+r.W/2, r.Y+r.H/2, 180, 60)
+	tt.Scroll(ui.Point{X: r.X+r.W/2, Y: r.Y+r.H/2}, 180, 60)
 	tt.Frame()
 	moved := find(t, tt, "歌003")
 	if dx, dy := moved.X-r.X, moved.Y-r.Y; dx > -170 || dx < -190 || dy > -50 || dy < -70 {
@@ -174,7 +174,7 @@ func TestWallFrames(t *testing.T) {
 		}
 		save(fmt.Sprintf("wall-%d.png", n))
 		// Scrolled up halfway into the frost.
-		tt.Scroll(600, 600, 0, 70)
+		tt.Scroll(ui.Point{X: 600, Y: 600}, 0, 70)
 		tt.Frame()
 		save(fmt.Sprintf("wall-%d-up.png", n))
 	}

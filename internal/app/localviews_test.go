@@ -129,7 +129,7 @@ func TestLocalPageOpensAnAlbum(t *testing.T) {
 func TestLocalPageFiltersTheOtherViews(t *testing.T) {
 	a := localLibrary(t)
 	a.localTab = localTabAlbums
-	a.localFilter = "林俊杰"
+	a.localFilter.Set("林俊杰")
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	if !tt.HasText("第二天堂") {

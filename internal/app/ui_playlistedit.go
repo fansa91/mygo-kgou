@@ -435,6 +435,9 @@ func (a *app) playlistItems(m *ui.Menu, tr *netease.Track, pid int64) {
 func (a *app) playlistNameDialog() {
 	p := a.pal
 	d := &a.naming
+	if d.open == nil {
+		d.open, d.name = ui.NewSignal(false), ui.NewSignal("")
+	}
 	ui.DialogBase(d.open, func(backdrop, panel ui.Element) {
 		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.35)))
 		panel.Style(style.Width(dialogWidth(360)), style.Padding(24), style.Radius(18), style.Gap(16),
@@ -477,6 +480,9 @@ func (a *app) playlistNameDialog() {
 func (a *app) deletePlaylistDialog() {
 	p := a.pal
 	d := &a.deleting
+	if d.open == nil {
+		d.open = ui.NewSignal(false)
+	}
 	ui.DialogBase(d.open, func(backdrop, panel ui.Element) {
 		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.35)))
 		panel.Style(style.Width(dialogWidth(360)), style.Padding(24), style.Radius(18), style.Gap(8),

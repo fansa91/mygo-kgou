@@ -227,7 +227,7 @@ func TestWriteComment(t *testing.T) {
 	}
 	a.npPane = paneComments
 	tt.Frame()
-	a.comments.draft = "循环了一整晚"
+	a.commentDraft().Set("循环了一整晚")
 	tt.Frame()
 	if err := tt.Click("发送"); err != nil {
 		t.Fatal(err)
@@ -239,7 +239,7 @@ func TestWriteComment(t *testing.T) {
 	// tester has none of: it is taken here as it arrives.
 	a.wroteComment(tr.Thread(), nil)
 	tt.Frame()
-	if a.comments.draft != "" {
+	if a.comments.draft.Get() != "" {
 		t.Errorf("the draft stayed: %q", a.comments.draft)
 	}
 	if a.comments.active != commentTabNew {
@@ -286,7 +286,7 @@ func TestReplyToComment(t *testing.T) {
 	if !tt.HasText("回复 @冰美式") {
 		t.Error("the composer does not say whose comment it answers")
 	}
-	a.comments.draft = "同感"
+	a.commentDraft().Set("同感")
 	tt.Frame()
 	if err := tt.Click("发送"); err != nil {
 		t.Fatal(err)

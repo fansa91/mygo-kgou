@@ -150,7 +150,7 @@ func TestLikeEpisodeRow(t *testing.T) {
 		t.Fatal("a heart shows with the pointer on no episode")
 	}
 	r, _ := tt.Find(a.podcasts[5].programs[2].Name)
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.MoveTo(ui.Point{X: r.X+r.W/2, Y: r.Y+r.H/2})
 	tt.Frame()
 	if err := tt.Click("喜欢"); err != nil {
 		t.Fatal(err)
@@ -379,7 +379,7 @@ func TestPlayerBarWidths(t *testing.T) {
 	var strip *image.RGBA
 	y := 0
 	for i, w := range widths {
-		tt := ui.NewTester(a.view, w, 600)
+		tt := ui.NewTester(a.view, float32(w), 600)
 		tt.Frame()
 		img := tt.Image()
 		s := float32(img.Bounds().Dx()) / float32(w)
@@ -407,7 +407,7 @@ func TestVolumePopoverFrames(t *testing.T) {
 		a.settings = defaultSettings()
 		tr := netease.Track{ID: 7, Name: "春日影", Artists: []netease.Artist{{Name: "MyGO!!!!!"}}, Duration: 199000}
 		a.pl.Cue([]netease.Track{tr})
-		a.volume = 0.63
+		a.volume.Set(0.63)
 		tt := ui.NewTester(a.view, 1000, 600)
 		tt.SetDark(dark)
 		tt.Frame()
@@ -418,7 +418,7 @@ func TestVolumePopoverFrames(t *testing.T) {
 		tt.Click("音量")
 		tt.Advance(time.Second)
 		tt.Frame()
-		if !a.volumeOpen || !tt.HasText("63%") {
+		if !a.volumeOpen.Get() || !tt.HasText("63%") {
 			t.Fatalf("popover not open: %v %q", a.volumeOpen, tt.Texts())
 		}
 		img := tt.Image()

@@ -116,7 +116,7 @@ func TestLocalPageFilters(t *testing.T) {
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 
-	a.localFilter = "林俊杰"
+	a.localFilter.Set("林俊杰")
 	tt.Frame()
 	if tt.HasText("晴天") {
 		t.Error("the filter kept a song by another artist")
@@ -124,7 +124,7 @@ func TestLocalPageFilters(t *testing.T) {
 	if !tt.HasText("江南") {
 		t.Error("the filter dropped the song it matches")
 	}
-	a.localFilter = "没有这首"
+	a.localFilter.Set("没有这首")
 	tt.Frame()
 	if !tt.HasText("没有符合的歌") {
 		t.Error("the page does not say the filter keeps nothing")

@@ -385,6 +385,39 @@ func (a *app) showMain() {
 	}
 }
 
+// initSignals makes what the view reads as it changes: the 1.0 view runs
+// once, so everything it shows that moves is held by a signal or a scroll
+// state the app owns, and outlives a page: a page shown again finds the row
+// and the scroll it left. Tests make them too, as they build the app by hand.
+func (a *app) initSignals() {
+	a.trackList = ui.NewScrollState()
+	a.pageScroll = ui.NewScrollState()
+	a.navScroll = ui.NewScrollState()
+	a.dlList = ui.NewScrollState()
+	a.lyricScroll = ui.NewScrollState()
+	a.refresh = ui.NewSignal(false)
+	a.npPager = ui.NewSignal(0)
+	a.npQueueOpen = ui.NewSignal(false)
+	a.npCommentsOpen = ui.NewSignal(false)
+	a.npPaneTop = ui.NewSignal(float32(0))
+	a.localFilter = ui.NewSignal("")
+	a.cloudFilter = ui.NewSignal("")
+	a.searchFilterOpen = ui.NewSignal(false)
+	a.live.draft = ui.NewSignal("")
+	a.query = ui.NewSignal("")
+	a.songSheet.open = ui.NewSignal(false)
+	a.songSheet.askPlaylist = ui.NewSignal(false)
+	a.songSheet.subOpen = ui.NewSignal(false)
+	a.histSheet.open = ui.NewSignal(false)
+	a.stageMenuOpen = ui.NewSignal(false)
+	a.npZoom = ui.NewSignal(mobile.Zoom{})
+	a.playing = ui.NewSignal(false)
+	a.volume = ui.NewSignal(float64(0))
+	a.volumeOpen = ui.NewSignal(false)
+	a.accountOpen = ui.NewSignal(false)
+	a.tick = ui.NewSignal(time.Now().UnixMilli())
+}
+
 // Run runs the app until it quits.
 func Run() error {
 	a := &app{
@@ -408,31 +441,7 @@ func Run() error {
 		pageStates:  map[route]pageState{},
 		phone:       runtime.GOOS == "ios" || runtime.GOOS == "android",
 	}
-	// The 1.0 view runs once, so what it reads as it changes is held by
-	// signals and scroll states the app owns, and outlives a page: a page
-	// shown again finds the row and the scroll it left.
-	a.trackList = ui.NewScrollState()
-	a.pageScroll = ui.NewScrollState()
-	a.navScroll = ui.NewScrollState()
-	a.dlList = ui.NewScrollState()
-	a.lyricScroll = ui.NewScrollState()
-	a.refresh = ui.NewSignal(false)
-	a.npPager = ui.NewSignal(0)
-	a.npQueueOpen = ui.NewSignal(false)
-	a.npCommentsOpen = ui.NewSignal(false)
-	a.npPaneTop = ui.NewSignal(float32(0))
-	a.localFilter = ui.NewSignal("")
-	a.cloudFilter = ui.NewSignal("")
-	a.searchFilterOpen = ui.NewSignal(false)
-	a.live.draft = ui.NewSignal("")
-	a.query = ui.NewSignal("")
-	a.songSheet.open = ui.NewSignal(false)
-	a.songSheet.askPlaylist = ui.NewSignal(false)
-	a.songSheet.subOpen = ui.NewSignal(false)
-	a.histSheet.open = ui.NewSignal(false)
-	a.stageMenuOpen = ui.NewSignal(false)
-	a.npZoom = ui.NewSignal(mobile.Zoom{})
-	a.playing = ui.NewSignal(false)
+	a.initSignals()
 	moveOldData()
 	a.useUpdater()
 	mygo.App.WhenReady(func() {
@@ -453,10 +462,7 @@ func Run() error {
 			a.syncCaptions()
 			a.notePlay()
 		}
-		a.volume = ui.NewSignal(a.settings.Volume)
-		a.volumeOpen = ui.NewSignal(false)
-		a.accountOpen = ui.NewSignal(false)
-		a.tick = ui.NewSignal(time.Now().UnixMilli())
+		a.volume.Set(a.settings.Volume)
 		a.pl.SetVolume(a.settings.Volume)
 		a.win = mygo.NewWindow(mygo.WindowOptions{
 			Title:         mygo.App.Name(),

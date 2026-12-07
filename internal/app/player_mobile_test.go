@@ -78,15 +78,15 @@ func TestPhoneNowPlayingControls(t *testing.T) {
 		t.Fatalf("Now Playing has no tappable pane tab: %v", err)
 	}
 	tt.Frame()
-	if !a.npQueueOpen {
+	if !a.npQueueOpen.Get() {
 		t.Error("tapping 待播清单 did not bring the queue up")
 	}
-	if a.npPager.Page != 0 {
-		t.Errorf("the queue turned the page to %d; the cover stays in sight", a.npPager.Page)
+	if a.npPager.Get() != 0 {
+		t.Errorf("the queue turned the page to %d; the cover stays in sight", a.npPager.Get())
 	}
 	// The sheet is over the view: close it before reaching the chevron
 	// under it.
-	a.npQueueOpen = false
+	a.npQueueOpen.Set(false)
 	tt.Frame()
 	advanceFrames(tt, 500*time.Millisecond)
 	tt.Frame()
@@ -108,8 +108,8 @@ func TestPhonePlayerSheets(t *testing.T) {
 		open   func(a *app) bool
 		label  string
 	}{
-		{"评论按钮", func(a *app) bool { return a.npCommentsOpen }, "评论"},
-		{"歌曲列表按钮", func(a *app) bool { return a.npQueueOpen }, "待播清单"},
+		{"评论按钮", func(a *app) bool { return a.npCommentsOpen.Get() }, "评论"},
+		{"歌曲列表按钮", func(a *app) bool { return a.npQueueOpen.Get() }, "待播清单"},
 	} {
 		t.Run(tc.button, func(t *testing.T) {
 			a := phonePlayingApp(t)
@@ -120,8 +120,8 @@ func TestPhonePlayerSheets(t *testing.T) {
 			tt.Frame()
 			advanceFrames(tt, 700*time.Millisecond)
 			tt.Frame()
-			if a.npPager.Page != 0 {
-				t.Fatalf("Now Playing opens on page %d, want the cover (0)", a.npPager.Page)
+			if a.npPager.Get() != 0 {
+				t.Fatalf("Now Playing opens on page %d, want the cover (0)", a.npPager.Get())
 			}
 			if err := tt.Click(tc.button); err != nil {
 				t.Fatalf("no tappable %s under the controls: %v", tc.button, err)
@@ -132,8 +132,8 @@ func TestPhonePlayerSheets(t *testing.T) {
 			if !tc.open(a) {
 				t.Errorf("%s did not bring its sheet up", tc.button)
 			}
-			if a.npPager.Page != 0 {
-				t.Errorf("%s turned the page to %d; the cover stays", tc.button, a.npPager.Page)
+			if a.npPager.Get() != 0 {
+				t.Errorf("%s turned the page to %d; the cover stays", tc.button, a.npPager.Get())
 			}
 			if !tt.HasText(tc.label) {
 				t.Errorf("the sheet says nothing: %v", tt.Texts())
@@ -153,23 +153,23 @@ func TestPhonePlayerSwipe(t *testing.T) {
 	advanceFrames(tt, 700*time.Millisecond)
 	tt.Frame()
 	swipe := func(from, to float32) {
-		tt.FingerDown(from, 400)
+		tt.FingerDown(ui.Point{X: from, Y: 400})
 		tt.Advance(16 * time.Millisecond)
 		for i := 1; i <= 8; i++ {
-			tt.FingerMove(from+(to-from)*float32(i)/8, 400)
+			tt.FingerMove(ui.Point{X: from+(to-from)*float32(i)/8, Y: 400})
 			tt.Frame()
 			tt.Advance(16 * time.Millisecond)
 		}
-		tt.FingerUp(to, 400)
+		tt.FingerUp(ui.Point{X: to, Y: 400})
 		tt.Advance(2 * time.Second)
 		tt.Frame()
 	}
 	swipe(330, 50)
-	if a.npPager.Page != 1 {
-		t.Errorf("swiping left left page %d, want the lyrics (1)", a.npPager.Page)
+	if a.npPager.Get() != 1 {
+		t.Errorf("swiping left left page %d, want the lyrics (1)", a.npPager.Get())
 	}
 	swipe(50, 330)
-	if a.npPager.Page != 0 {
-		t.Errorf("swiping right left page %d, want the cover (0)", a.npPager.Page)
+	if a.npPager.Get() != 0 {
+		t.Errorf("swiping right left page %d, want the cover (0)", a.npPager.Get())
 	}
 }

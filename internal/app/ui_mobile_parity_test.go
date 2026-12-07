@@ -152,7 +152,7 @@ func TestDesktopLocalSongActionReveals(t *testing.T) {
 // margin, which the desktop's 340 and 360 did not.
 func TestDialogsFitANarrowPhone(t *testing.T) {
 	a := phoneApp(t)
-	a.naming = nameDialog{open: true, name: "深夜循环"}
+	a.naming = nameDialog{open: ui.NewSignal(true), name: ui.NewSignal("深夜循环")}
 	tt := ui.NewTester(a.view, 320, 568)
 	tt.Frame()
 	if !tt.HasText("新建歌单") {

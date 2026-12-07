@@ -26,7 +26,7 @@ func TestPhoneLogin(t *testing.T) {
 
 	a := newTestApp()
 	a.settings = defaultSettings()
-	a.login = loginState{open: true, gen: 3, mode: 1}
+	a.login = loginState{open: ui.NewSignal(true), gen: 3, mode: 1}
 	tt := ui.NewTester(a.view, 1000, 700)
 	tt.Frame()
 
@@ -35,7 +35,7 @@ func TestPhoneLogin(t *testing.T) {
 	}
 	tt.Type("13800000000")
 	tt.Frame()
-	if a.login.phone != "13800000000" {
+	if a.login.phone.Get() != "13800000000" {
 		t.Fatalf("the number typed became %q", a.login.phone)
 	}
 	if err := tt.Click("获取验证码"); err != nil {
@@ -49,7 +49,7 @@ func TestPhoneLogin(t *testing.T) {
 		t.Fatalf("countdown is %d, want 60", a.login.countdown)
 	}
 
-	a.login.sms = "123456"
+	a.login.sms.Set("123456")
 	tt.Frame()
 	if err := tt.Click("验证码登录"); err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func TestPhoneLoginChecksNumber(t *testing.T) {
 
 	a := newTestApp()
 	a.settings = defaultSettings()
-	a.login = loginState{open: true, gen: 1, mode: 1, phone: "138000"}
+	a.login = loginState{open: ui.NewSignal(true), gen: 1, mode: 1, phone: ui.NewSignal("138000")}
 	a.sendCode()
 	if fired {
 		t.Fatal("asked KuGou for a code for a number that is not one")

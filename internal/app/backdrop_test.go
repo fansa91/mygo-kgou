@@ -78,7 +78,7 @@ func TestBackdropDriftFrames(t *testing.T) {
 		for i, s := range shots {
 			tt := ui.NewTester(func() {
 				ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(p *ui.Painter, r ui.Rect) { drawFog(p, r, art.tint, s.drift, s.bass) })
-			}, w, h)
+			}, float32(w), float32(h))
 			tt.Frame()
 			shot := tt.Image()
 			draw.Draw(row, image.Rect(i*w, 0, (i+1)*w, h), shot, shot.Bounds().Min, draw.Src)

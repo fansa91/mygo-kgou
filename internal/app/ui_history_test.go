@@ -39,7 +39,7 @@ func TestPhoneHoldOnAHistoryChipOffersToDeleteIt(t *testing.T) {
 	a, tt := discoverWithHistory(t, "周杰伦", "富士山下", "迷星叫")
 
 	holdText(t, tt, "富士山下")
-	if !a.histSheet.open || a.histSheet.word != "富士山下" {
+	if !a.histSheet.open.Get() || a.histSheet.word != "富士山下" {
 		t.Fatalf("holding a chip did not ask: %+v", a.histSheet)
 	}
 	if a.route.page != pageSearch || a.route.query != "" {
@@ -53,7 +53,7 @@ func TestPhoneHoldOnAHistoryChipOffersToDeleteIt(t *testing.T) {
 	if got := a.settings.SearchHistory; len(got) != 2 || got[0] != "周杰伦" || got[1] != "迷星叫" {
 		t.Errorf("the history is %q, not the two searches around it", got)
 	}
-	if a.histSheet.open {
+	if a.histSheet.open.Get() {
 		t.Error("the sheet stayed open")
 	}
 	if _, ok := tt.Find("富士山下"); ok {
@@ -75,7 +75,7 @@ func TestPhoneHistorySheetCanBeCancelled(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.histSheet.open || len(a.settings.SearchHistory) != 1 {
+	if a.histSheet.open.Get() || len(a.settings.SearchHistory) != 1 {
 		t.Errorf("cancelling left %+v, history %q", a.histSheet, a.settings.SearchHistory)
 	}
 }
@@ -125,7 +125,7 @@ func TestAChosenWordLeavesTheFocusBehind(t *testing.T) {
 	b := phoneApp(t)
 	b.settings = defaultSettings()
 	b.route = route{page: pageSearch}
-	b.live.draft = "晴天"
+	b.live.draft.Set("晴天")
 	b.liveSubmit()
 	if !b.live.refocus {
 		t.Error("a typed search gave the focus up")
@@ -152,7 +152,7 @@ func TestSearchHistoryRowTakesItselfOut(t *testing.T) {
 	if got := a.settings.SearchHistory; len(got) != 1 || got[0] != "迷星叫" {
 		t.Errorf("the history is %q", got)
 	}
-	if a.route.page != pageHome || a.query != "" {
+	if a.route.page != pageHome || a.query.Get() != "" {
 		t.Errorf("the cross searched: route %v, field %q", a.route, a.query)
 	}
 	if _, ok := tt.Find("删除“迷星叫”"); !ok {
@@ -169,7 +169,7 @@ func TestSearchHistoryPopupStaysInTheWindow(t *testing.T) {
 		a.settings.SearchHistory = append(a.settings.SearchHistory, fmt.Sprintf("第%d首", i+1))
 	}
 	const h = 800
-	tt := ui.NewTester(a.view, 1200, h)
+	tt := ui.NewTester(a.view, 1200, float32(h))
 	tt.Frame()
 	if err := tt.Click("搜索"); err != nil {
 		t.Fatal(err)
@@ -188,8 +188,8 @@ func TestSearchHistoryPopupStaysInTheWindow(t *testing.T) {
 	if r, ok := tt.Find("第20首"); ok && r.H > 0 {
 		t.Errorf("the oldest row shows at %v, past the room the popup has", r)
 	}
-	tt.Move(panel.X+panel.W/2, panel.Y+panel.H/2)
-	tt.Scroll(panel.X+panel.W/2, panel.Y+panel.H/2, 0, 600)
+	tt.MoveTo(ui.Point{X: panel.X+panel.W/2, Y: panel.Y+panel.H/2})
+	tt.Scroll(ui.Point{X: panel.X+panel.W/2, Y: panel.Y+panel.H/2}, 0, 600)
 	tt.Frame()
 	r, ok := tt.Find("第20首")
 	if !ok || r.H < 30 {
@@ -216,7 +216,8 @@ func TestARemovedSearchIsNotKeptAgain(t *testing.T) {
 		a.settings.SearchHistory = []string{"晴天", "周杰伦"}
 		r := route{page: pageSearch, query: "晴天", kind: netease.SearchSongs}
 		a.searches[r] = &searchData{}
-		a.route, a.live.draft, a.live.query = r, "晴天", "晴天"
+		a.route, a.live.query = r, "晴天"
+		a.live.draft.Set("晴天")
 		a.keepSearch(r)
 
 		tc.remove(a)

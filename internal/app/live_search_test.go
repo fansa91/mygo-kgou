@@ -44,7 +44,7 @@ func TestSearchPageSearchesAsYouType(t *testing.T) {
 		t.Fatalf("searched %+v", got)
 	}
 	// The page's field starts on the query it was opened with.
-	if a.live.draft != "晴天" || a.live.query != "晴天" {
+	if a.live.draft.Get() != "晴天" || a.live.query != "晴天" {
 		t.Fatalf("field %q, page %q", a.live.draft, a.live.query)
 	}
 	// What came back lands by hand: the tester has no window to post to.
@@ -59,7 +59,7 @@ func TestSearchPageSearchesAsYouType(t *testing.T) {
 
 	// Typed, but not yet paused on: nothing is asked for, and the page says
 	// it is searching.
-	a.live.draft = "晴天 周杰伦"
+	a.live.draft.Set("晴天 周杰伦")
 	a.liveTyped()
 	tt.Frame()
 	select {
@@ -101,7 +101,7 @@ func TestTypingIsDroppedWhenThePageIsLeft(t *testing.T) {
 	a.open(route{page: pageSearch, query: "晴天", kind: netease.SearchSongs})
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
-	a.live.draft = "稻香"
+	a.live.draft.Set("稻香")
 	a.liveTyped()
 	// Off to another page, and back to the search.
 	a.show(route{page: pageHome})
@@ -113,7 +113,7 @@ func TestTypingIsDroppedWhenThePageIsLeft(t *testing.T) {
 		t.Error("typing searched after the page was left")
 	}
 	a.show(route{page: pageSearch, query: "晴天", kind: netease.SearchSongs})
-	if a.live.draft != "晴天" {
+	if a.live.draft.Get() != "晴天" {
 		t.Errorf("the field holds %q", a.live.draft)
 	}
 }
@@ -128,7 +128,7 @@ func TestTypedSearchesAreKeptOnceSettled(t *testing.T) {
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	for _, q := range []string{"周", "周杰", "周杰伦"} {
-		a.live.draft = q
+		a.live.draft.Set(q)
 		a.liveTyped()
 		a.liveFire(q)
 	}
@@ -146,7 +146,7 @@ func TestTypedSearchesAreKeptOnceSettled(t *testing.T) {
 		}
 	}
 	// Enter does not wait for a pause to keep what it searched.
-	a.live.draft = "晴天"
+	a.live.draft.Set("晴天")
 	a.liveSubmit()
 	if len(a.settings.SearchHistory) == 0 || a.settings.SearchHistory[0] != "晴天" {
 		t.Errorf("history %q", a.settings.SearchHistory)
@@ -163,7 +163,7 @@ func TestStaleResultNeverReplacesTheNewer(t *testing.T) {
 	old := a.searches[a.route]
 	oldGen := old.gen
 
-	a.live.draft = "稻香"
+	a.live.draft.Set("稻香")
 	a.liveTyped()
 	a.liveFire("稻香")
 	d := a.searches[a.route]
@@ -194,7 +194,7 @@ func TestFailedLiveSearchDropsTheLastQuery(t *testing.T) {
 		t.Fatal("the first search found nothing")
 	}
 
-	a.live.draft = "稻香"
+	a.live.draft.Set("稻香")
 	a.liveTyped()
 	a.liveFire("稻香")
 	d = a.searches[a.route]
