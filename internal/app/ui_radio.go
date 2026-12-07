@@ -337,13 +337,13 @@ func (a *app) fmPage() {
 					labels[i] = m.label
 				}
 				// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
-				if segmented(&mode, labels...) {
+				segmented(&mode, func() {
 					a.fmMode = mode
 					// Playing the FM, it changes to the mode at once.
 					if strings.HasPrefix(a.pl.Radio(), "fm:") {
 						a.playFM()
 					}
-				}
+				}, labels...)
 			})
 		})
 		a.fmCard()
@@ -446,7 +446,7 @@ func (a *app) fmCard() {
 					}
 					// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 					play.AnimatePose(pose, ui.Snappy)
-					play.Children(func() { playPause(play, pl.Playing(), 22) })
+					play.Children(func() { playPause(play, a.playing, 22) })
 					play.OnClick(func() {
 						pl.TogglePlay()
 					})

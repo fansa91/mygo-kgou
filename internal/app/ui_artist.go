@@ -442,18 +442,14 @@ func (a *app) artistHeader(d *artistData) {
 		// in the strip beside the title. On a phone the title keeps its row
 		// and the choice comes under it, as wide as the page.
 		ui.Text(artistTabTitles[a.artistTab]).Style(style.FontSize(19), style.FontWeight(700), style.LetterSpacing(-0.3), style.Margin(12, 0, 12, 0))
-		if a.segmentedTabs(&a.artistTab, tabs, "歌手的内容") {
-			a.loadArtist(ar.ID)
-		}
+		a.segmentedTabs(&a.artistTab, tabs, "歌手的内容", func() { a.loadArtist(ar.ID) })
 		return
 	}
 	ui.Row().Style(style.Align(style.Center), style.Margin(34, 0, 14, 0)).Children(func() {
 		ui.Text(artistTabTitles[a.artistTab]).Style(style.FontSize(19), style.FontWeight(700), style.LetterSpacing(-0.3))
 		ui.Spacer()
 		// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
-		if segmented(&a.artistTab, tabs...) {
-			a.loadArtist(ar.ID)
-		}
+		segmented(&a.artistTab, func() { a.loadArtist(ar.ID) }, tabs...)
 	})
 }
 

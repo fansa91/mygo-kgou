@@ -353,7 +353,7 @@ func (a *app) phonePlayer() {
 		// comes before the row's: a tap on play plays, a tap elsewhere in
 		// the strip opens Now Playing.
 		// TODO(mygo 1.0): playButton no longer takes a context: give the key to the element it makes with .Key
-		playButton(a.pl.Playing(), 18, p.text).OnClick(func() {
+		playButton(a.playing, 18, p.text).OnClick(func() {
 			a.pl.TogglePlay()
 		})
 		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key

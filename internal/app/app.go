@@ -321,7 +321,11 @@ type app struct {
 	quiet                 quietState    // the quiet parts of the song playing, for its hot comments
 	captions              captionState  // the episode playing's captions, and the model that writes them
 	sig                   playerSig
-	quitting              bool
+	// playing mirrors the player's state for the views that follow it: the
+	// 1.0 view runs once, so an icon that turns with the player reads this,
+	// and it is set wherever the player's state is read (see redraw).
+	playing  *ui.Signal[bool]
+	quitting bool
 
 	settings    settings
 	settingsWin *mygo.Window
@@ -346,6 +350,11 @@ func (a *app) post(fn func()) {
 }
 
 func (a *app) redraw() {
+	// The player tells nobody when its state changes: the app reads it
+	// whenever it draws, and the views follow the copy here.
+	if a.pl != nil && a.playing != nil {
+		a.playing.Set(a.pl.Playing())
+	}
 	if a.win != nil {
 		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		a.win.Invalidate()
@@ -405,6 +414,7 @@ func Run() error {
 	a.refresh = ui.NewSignal(false)
 	a.npPager = ui.NewSignal(0)
 	a.npZoom = ui.NewSignal(mobile.Zoom{})
+	a.playing = ui.NewSignal(false)
 	moveOldData()
 	a.useUpdater()
 	mygo.App.WhenReady(func() {

@@ -404,7 +404,7 @@ func (a *app) minePlaylistHead() {
 		return
 	}
 	a.segmentedTabs(&a.mineTab,
-		[]string{fmt.Sprintf("创建 %d", len(a.mine)), fmt.Sprintf("收藏 %d", len(a.saved))}, "歌单：创建与收藏")
+		[]string{fmt.Sprintf("创建 %d", len(a.mine)), fmt.Sprintf("收藏 %d", len(a.saved))}, "歌单：创建与收藏", nil)
 }
 
 // minePlaylistGrid is the playlists the control chose: the ones made, or the

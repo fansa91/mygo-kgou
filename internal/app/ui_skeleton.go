@@ -40,8 +40,7 @@ func npShimmer() shimmer {
 
 func (s shimmer) in() shimmer {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	s.span, _ = c.Size()
+	s.span = c.Size().Get().Width
 	s.still = c.Preferences().ReduceMotion
 	return s
 }
@@ -120,7 +119,7 @@ func (a *app) chartCardsSkeleton(s shimmer) {
 		for i := range 4 {
 			// TODO(mygo 1.0): .Background(a.pal.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Key(i).Style(style.Gap(14), style.Padding(12), style.Radius(14), style.Align(style.Center), style.Background(a.pal.hover)).Children(func() {
-				s.bone(9).Size(84, 84)
+				s.bone(9).Style(style.Width(84), style.Height(84))
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(5)).Children(func() {
 					s.text(14, 1.3).Style(style.Width(style.Percent(46)))
 					for j := range 3 {
@@ -156,10 +155,10 @@ func (a *app) playlistCardsSkeleton(s shimmer, n int, min float32, freq bool) {
 
 // trackSkeleton is trackRows while its tracks load: rows of blocks under
 // the header, which may hold blocks of its own.
-func (a *app) trackSkeleton(s shimmer, covers bool, header func(c *ui.Context)) {
+func (a *app) trackSkeleton(s shimmer, covers bool, header func()) {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
+	size := c.Size().Get()
+	w, h := size.Width, size.Height
 	inner := w - 2*pagePad
 	if !a.phone {
 		inner -= sidebarWidth
@@ -176,7 +175,7 @@ func (a *app) trackSkeleton(s shimmer, covers bool, header func(c *ui.Context)) 
 			ui.Row().Key(i).Style(style.Height(54), style.NoShrink(true), style.Padding(0, 12, 0, 12), style.Gap(14), style.Align(style.Center)).Children(func() {
 				ui.Box().Style(style.Width(26), style.Align(style.Center), style.Justify(style.Center)).Children(func() { s.text(13, 1.3).Style(style.Width(12)) })
 				if covers {
-					s.bone(6).Size(38, 38)
+					s.bone(6).Style(style.Width(38), style.Height(38))
 				}
 				ui.Column().Style(style.Grow(3), style.Basis(0), style.MinWidth(0), style.Gap(3)).Children(func() {
 					// TODO(mygo 1.0): .WidthPercent(boneWidth(i) * 0.8) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.WidthPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -190,7 +189,7 @@ func (a *app) trackSkeleton(s shimmer, covers bool, header func(c *ui.Context)) 
 						s.text(12.5, 1.3).Style(style.Width(style.Percent(boneWidth(i+3) * 0.8)))
 					})
 				}
-				ui.Box().Size(32, 32)
+				ui.Box().Style(style.Width(32), style.Height(32))
 				ui.Row().Style(style.Width(44), style.Justify(style.End)).Children(func() { s.text(12.5, 1.3).Style(style.Width(30)) })
 			})
 		}
@@ -200,7 +199,7 @@ func (a *app) trackSkeleton(s shimmer, covers bool, header func(c *ui.Context)) 
 // playlistHeaderSkeleton is playlistHeader while the playlist loads.
 func (a *app) playlistHeaderSkeleton(s shimmer) {
 	ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 26, 0)).Children(func() {
-		s.bone(14).Size(212, 212)
+		s.bone(14).Style(style.Width(212), style.Height(212))
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8)).Children(func() {
 			s.text(12, 1.3).Style(style.Width(36))
 			s.text(30, 1.2).Style(style.Width(style.Percent(48)))
@@ -210,8 +209,8 @@ func (a *app) playlistHeaderSkeleton(s shimmer) {
 				s.text(12.5, 1.45).Style(style.Width(style.Percent(52)))
 			})
 			ui.Row().Style(style.Gap(10), style.Margin(10, 0, 0, 0)).Children(func() {
-				s.bone(18).Size(92, 36)
-				s.bone(18).Size(120, 36)
+				s.bone(18).Style(style.Width(92), style.Height(36))
+				s.bone(18).Style(style.Width(120), style.Height(36))
 			})
 		})
 	})
@@ -223,7 +222,7 @@ func (a *app) playlistHeaderSkeleton(s shimmer) {
 func commentSkeleton(s shimmer, n int) {
 	for i := range n {
 		ui.Row().Key(i).Style(style.Padding(12), style.Gap(12), style.Align(style.Start)).Children(func() {
-			s.bone(17).Size(34, 34)
+			s.bone(17).Style(style.Width(34), style.Height(34))
 			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(6)).Children(func() {
 				// TODO(mygo 1.0): .Width(60 + boneWidth(i)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				s.text(13, 1.3).Style(style.Width(60 + boneWidth(i)))
@@ -255,9 +254,8 @@ func lyricsSkeleton(s shimmer) {
 // stageSkeleton is stageLine's words while the lyrics load.
 func stageSkeleton(s shimmer, f, w float32) {
 	ui.Row().Style(style.Wrap(true), style.Justify(style.Center), style.Align(style.Center), style.Padding(0, w*0.1), style.Gap(f*0.35)).Children(func() {
-		for i, n := range []float32{2.2, 1.3, 3.1, 1.8} {
-			// TODO(mygo 1.0): bone no longer takes a context: give the key to the element it makes with .Key
-			s.bone(f*0.22).Size(f*n, f*0.85)
+		for _, n := range []float32{2.2, 1.3, 3.1, 1.8} {
+			s.bone(f*0.22).Style(style.Width(f*n), style.Height(f*0.85))
 		}
 	})
 }

@@ -354,7 +354,7 @@ func (a *app) transport(color, dim, on style.Color, size float32) {
 			pl.Prev()
 		})
 		// TODO(mygo 1.0): playButton no longer takes a context: give the key to the element it makes with .Key
-		playButton(pl.Playing(), size*1.25, color).OnClick(func() {
+		playButton(a.playing, size*1.25, color).OnClick(func() {
 			hapticImpact()
 			pl.TogglePlay()
 		})

@@ -479,7 +479,10 @@ func (a *app) searchHeader(d *searchData) {
 		for i, k := range searchKinds {
 			labels[i] = k.label
 		}
-		changed := false
+		pick := func() {
+			r.kind = searchKinds[at].kind
+			a.show(r)
+		}
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.phone {
 			// Six kinds wrap to two lines on a narrow screen: the pill
@@ -487,7 +490,7 @@ func (a *app) searchHeader(d *searchData) {
 			// side drawer listing every kind for a finger to choose.
 			ui.Box().Style(style.Grow(1), style.Basis(0)).Children(func() {
 				// TODO(mygo 1.0): segmentedPhone no longer takes a context: give the key to the element it makes with .Key
-				changed = a.segmentedPhone(&at, labels...)
+				a.segmentedPhone(&at, pick, labels...)
 			})
 			fb := ui.ButtonBase().Key("search-filter").Size(40, 40).Style(style.Align(style.Center), style.Justify(style.Center), style.Radius(20)).
 				FocusRing(false).Label("筛选搜索类型")
@@ -499,12 +502,9 @@ func (a *app) searchHeader(d *searchData) {
 			})
 		} else {
 			// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
-			changed = segmented(&at, labels...)
+			segmented(&at, pick, labels...)
 		}
-		if changed {
-			r.kind = searchKinds[at].kind
-			a.show(r)
-		}
+
 	})
 }
 
