@@ -304,9 +304,12 @@ type app struct {
 
 	scrub      float64
 	scrubbing  bool
-	volume     float64
-	volumeOpen bool // the volume popover of the player bar shows
+	volume     *ui.Signal[float64]
+	volumeOpen *ui.Signal[bool] // the volume popover of the player bar shows
 	mutedFrom  float64
+	// tick is the millisecond the clock labels were made at: it moves on as
+	// each second of the track begins, and what shows the times follows it.
+	tick *ui.Signal[int64]
 
 	rowBars barState
 	// underTop and underBottom say whether the page has content under its
@@ -435,8 +438,10 @@ func Run() error {
 			a.syncCaptions()
 			a.notePlay()
 		}
-		a.volume = a.settings.Volume
-		a.pl.SetVolume(a.volume)
+		a.volume = ui.NewSignal(a.settings.Volume)
+		a.volumeOpen = ui.NewSignal(false)
+		a.tick = ui.NewSignal(time.Now().UnixMilli())
+		a.pl.SetVolume(a.settings.Volume)
 		a.win = mygo.NewWindow(mygo.WindowOptions{
 			Title:         mygo.App.Name(),
 			Width:         1180,
@@ -489,7 +494,7 @@ func Run() error {
 	})
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
 		a.quitting = true
-		a.settings.Volume = a.volume
+		a.settings.Volume = a.volume.Peek()
 		a.settings.save()
 		a.saveSession()
 		if write := a.transcriptWrite(); write != nil {
