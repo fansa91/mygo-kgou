@@ -149,7 +149,8 @@ func (a *app) liveSearch(q string) {
 		r.kind = netease.SearchSongs
 	}
 	l.query = q
-	a.route, a.searched, a.query = r, r, q
+	a.route, a.searched = r, r
+	a.query.Set(q)
 	// On a phone the system router owns the current screen. A live search
 	// changes the route in place rather than opening a page; the router has
 	// to be told, or its next frame sees a location that disagrees with the

@@ -240,7 +240,7 @@ type app struct {
 	mineLoaded bool
 	mineAsking bool // a read of them is on its way
 
-	query     string
+	query     *ui.Signal[string]
 	searchBox ui.Element
 	// searchQuiet counts the searches a phone opened by choosing a word —
 	// a hot search, one from the history, a suggestion — rather than by
@@ -422,6 +422,7 @@ func Run() error {
 	a.cloudFilter = ui.NewSignal("")
 	a.searchFilterOpen = ui.NewSignal(false)
 	a.live.draft = ui.NewSignal("")
+	a.query = ui.NewSignal("")
 	a.npZoom = ui.NewSignal(mobile.Zoom{})
 	a.playing = ui.NewSignal(false)
 	moveOldData()

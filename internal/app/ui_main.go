@@ -173,7 +173,8 @@ func (a *app) show(r route) {
 	was := a.route
 	a.route = r
 	if r.page == pageSearch {
-		a.query, a.searched = r.query, r
+		a.query.Set(r.query)
+		a.searched = r
 		// A search opened from elsewhere, rather than made by the page's
 		// own field, which has already put what was typed there.
 		if r.query != a.live.query {

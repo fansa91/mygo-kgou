@@ -131,34 +131,42 @@ func suggestionList(res netease.Suggestions) []suggestion {
 // its query may be after as it is typed, and, empty, lists the searches
 // before.
 func (a *app) searchField() {
-	c := ui.Current()
 	p := a.pal
-	field := ui.Row().Style(style.Height(32), style.Padding(0, 10, 0, 10), style.Gap(7), style.Radius(9), style.Align(style.Center), style.Margin(0, 0, 14, 0))
-	// TODO(mygo 1.0): c.Focused(h) is gone: el.Focused() in a binding, or .OnFocus(fn), on the ui.Element itself
-	if c.Focused(a.searchBox) {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		field.Style(style.Background(p.bg)).Shadow(0, 0, 0, 3, p.accent.Alpha(0.25)).Border(1, p.accent.Alpha(0.6))
-	} else {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		field.Style(style.Background(p.hover)).Border(1, p.hairline)
-	}
+	// The field lights while it holds the focus, and cools when it loses it.
+	field := ui.Row().Style(style.Height(32), style.Padding(0, 10, 0, 10), style.Gap(7), style.Radius(9), style.Align(style.Center), style.Margin(0, 0, 14, 0),
+		style.Dynamic(func() style.Attr {
+			if a.searchBox.Focused() {
+				return style.Of(
+					style.Background(p.bg),
+					style.Shadow(style.BoxShadow{Spread: 3, Color: p.accent.Alpha(0.25)}),
+					style.BorderWidth(1), style.BorderColor(p.accent.Alpha(0.6)),
+					ui.Animate(&ui.Transition{Colors: true, Shadow: true, Animation: ui.Snappy}),
+				)
+			}
+			return style.Of(
+				style.Background(p.hover),
+				style.BorderWidth(1), style.BorderColor(p.hairline),
+				ui.Animate(&ui.Transition{Colors: true, Shadow: true, Animation: ui.Snappy}),
+			)
+		}),
+	)
 	field.Children(func() {
 		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(iconSearch).Style(style.Width(14), style.Height(14)).Style(style.TextColor(p.muted))
-		// TODO(mygo 1.0): ui.ComboboxBase takes a signal in 1.0, not a pointer: keep a.query in a *ui.Signal and pass it
-		cb := ui.ComboboxBase(&a.query).Key("search")
-		in := cb.Input.Bind(&a.searchBox).Style(style.Grow(1)).Style(style.MinWidth(0)).
-			Placeholder("搜索歌曲、歌手、听书").Style(style.FontSize(13)).Label("搜索")
-		q := strings.TrimSpace(a.query)
+		cb := ui.ComboboxBase(a.query)
+		in := cb.Input
+		in.Placeholder("搜索歌曲、歌手、听书").Label("搜索")
 		// On a search's page this field refines it as it is typed, the
 		// same as the one the page has.
-		if in.Changed() && a.route.page == pageSearch {
-			a.live.draft.Set(q)
-			a.liveTyped()
-		}
+		in.OnChange(func() {
+			if a.route.page == pageSearch {
+				a.live.draft.Set(strings.TrimSpace(a.query.Get()))
+				a.liveTyped()
+			}
+		})
+		in.Style(style.Grow(1), style.MinWidth(0), style.FontSize(13)).Key("search")
+		in.Ref(&a.searchBox)
+		q := strings.TrimSpace(a.query.Get())
 		s := &a.suggestions
 		switch {
 		case in.Focused() && cb.Open() && q != "":
@@ -171,20 +179,19 @@ func (a *app) searchField() {
 			cb.SetOpen(false)
 		}
 		cb.Popup(func(panel ui.Element) {
-			panel.AttachTo(field, style.AnchorBottomStart, style.AnchorTopStart).
-				Width(360).Style(style.Padding(6)).Style(style.Margin(8, 0, 0, 0)).Style(style.Radius(12)).
-				Background(p.bg).Border(1, p.hairline).
-				Shadow(0, 8, 24, -4, style.RGBA(0, 0, 0, 0.2))
+			panel.Style(style.Width(360), style.Padding(6), style.Margin(8, 0, 0, 0), style.Radius(12),
+				style.Background(p.bg), style.BorderWidth(1), style.BorderColor(p.hairline),
+				style.Shadow(style.BoxShadow{Y: 8, Blur: 24, Spread: -4, Color: style.RGBA(0, 0, 0, 0.2)}))
 			option := func(key, label string) ui.Element {
 				// TODO(mygo 1.0): .AlignItems is an attribute now: put s.AlignItems(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
-				row := cb.Item(key).Style(style.MinHeight(36)).Style(style.Padding(6, 10)).Style(style.Gap(10)).Style(style.Radius(7)).AlignItems(style.Center).Label(label)
-				if row.Highlighted() {
-					row.Style(style.Background(p.hover))
-				}
+				// TODO(mygo 1.0): the highlight the arrows move is the
+				// option's Checked state, which a style follows: s.Checked(…) here.
+				row := cb.Item(label).Style(style.MinHeight(36), style.Padding(6, 10), style.Gap(10), style.Radius(7), style.Align(style.Center), style.Hover(style.Background(p.hover))).Label(label)
+				row.OnClick(func() { a.choose(key, q) })
 				return row
 			}
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -209,11 +216,8 @@ func (a *app) searchField() {
 							// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
 							// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 							// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
-							chip := cb.Item("hot:" + w).Style(style.MinHeight(28)).Style(style.Padding(3, 7)).Style(style.Gap(6)).
-								Radius(7).AlignItems(style.Center)
-							if chip.Highlighted() {
-								chip.Style(style.Background(p.hover))
-							}
+							chip := cb.Item(w).Style(style.MinHeight(28), style.Padding(3, 7), style.Gap(6), style.Radius(7), style.Align(style.Center), style.Hover(style.Background(p.hover)))
+							chip.OnClick(func() { a.choose("hot:"+w, q) })
 							chip.Children(func() {
 								// TODO(mygo 1.0): .TextColor(rank) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 								ui.Text(fmt.Sprint(i+1)).Style(style.FontSize(10.5), style.FontWeight(800), style.TextColor(rank))
@@ -294,14 +298,12 @@ func (a *app) searchField() {
 				}
 			}
 		})
-		// TODO(mygo 1.0): .Chosen is not in 1.0: see docs/ui/migration.md
-		if key, ok := cb.Chosen(); ok {
-			cb.SetOpen(false)
-			a.choose(key, q)
-		} else if in.Submitted() && q != "" {
-			cb.SetOpen(false)
-			a.search(q)
-		}
+		in.OnSubmit(func() {
+			if q != "" {
+				cb.Close()
+				a.search(q)
+			}
+		})
 	})
 }
 
@@ -315,17 +317,17 @@ func (a *app) choose(key, q string) {
 		a.live.refocus = false
 	}
 	if h, ok := strings.CutPrefix(key, "history:"); ok {
-		a.query = h
+		a.query.Set(h)
 		a.search(h)
 		return
 	}
 	if w, ok := strings.CutPrefix(key, "hot:"); ok {
-		a.query = w
+		a.query.Set(w)
 		a.search(w)
 		return
 	}
 	if w, ok := strings.CutPrefix(key, "word:"); ok {
-		a.query = w
+		a.query.Set(w)
 		a.search(w)
 		return
 	}
@@ -338,7 +340,7 @@ func (a *app) choose(key, q string) {
 			continue
 		}
 		if sg.route.page == pageSearch {
-			a.query = sg.route.query
+			a.query.Set(sg.route.query)
 			a.searchFor(sg.route)
 			return
 		}
