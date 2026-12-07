@@ -137,17 +137,20 @@ func (a *app) phoneView(npOpen, npSettled bool) {
 	// finger holds it clear of the top; otherwise, settled over the pages,
 	// it leaves them unbuilt: they keep their scroll and cost nothing per
 	// frame.
-	if npOpen && npSettled && a.npSwipe.offset.Y <= 0 {
+	if npOpen && npSettled && a.npSwipe.offset.Peek().Y <= 0 {
 		return
 	}
 	// The bar writes the destination it was tapped into selected; following
-	// it is what opens that destination's page. Compare with the tab this
-	// frame started on, not with the route now: a button on the page can
-	// open another tab's page while the frame is being built, and that is
-	// not a tap on the bar. Comparing with the new route would send the
-	// listener straight back to where they were.
+	// it is what opens that destination's page. It is compared with the
+	// route as the tap lands, not as the view is made: a button on the page
+	// can open another tab's page, and that is not a tap on the bar.
 	selected := a.phoneTabOf(a.route)
-	startedOn := selected
+	barTab := ui.NewSignal(selected)
+	ui.Watch(barTab.Get, func(chosen, _ int) {
+		if chosen != a.phoneTabOf(a.route) {
+			a.phoneSelectTab(chosen)
+		}
+	})
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		// A tab's own page needs no title bar over it: the bar at the foot
 		// already says which tab shows, and the page starts with its own
@@ -159,12 +162,9 @@ func (a *app) phoneView(npOpen, npSettled bool) {
 		a.phonePages()
 		a.selectBarPhone()
 		a.phonePlayer()
-		mobile.BottomBar(&selected, phoneBarButtons...)
+		mobile.BottomBar(barTab, phoneBarButtons...)
 		a.phoneBackToTop()
 	})
-	if selected != startedOn {
-		a.phoneSelectTab(selected)
-	}
 }
 
 // phoneBackToTop is a floating button on long pages once a finger has
@@ -224,22 +224,22 @@ func (a *app) phonePages() {
 	// it shows, so that its state comes back to it.
 	box := ui.Box().Key("phone-pages").Style(s.Grow(1), s.Basis(0), s.Width(s.Fill), s.Overflow(s.Clip))
 	dir := float32(a.navDir) * npPageShift
-	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-	// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-	turn := ui.ElementTransition{
-		Duration: npPageTurn,
-		Enter:    &ui.Motion{X: dir},
-		Exit:     &ui.Motion{X: -dir},
+	// A step slides the pages over each other; a tab switch cross-fades
+	// them where they are, the one arriving over the one going.
+	turn := &ui.Transition{
+		Animation: ui.Animation{Duration: npPageTurn, Ease: ui.EaseOut},
+		Position:  true, Size: true, Colors: true, Shadow: true,
+		Pose: true, Opacity: true,
 	}
+	enter, exit := s.X(dir), s.X(-dir)
 	if a.navDir == 0 {
-		turn.Duration, turn.ExitDuration = npTabFadeIn, npTabFadeOut
-		turn.Enter, turn.Exit = &ui.Motion{}, &ui.Motion{}
+		turn.Animation.Duration, turn.ExitDuration = npTabFadeIn, npTabFadeOut
+		enter, exit = s.Opacity(0), s.Opacity(0)
 	}
 	// The page going leaves the way the coming one does not: the parent
 	// says so, in the frame it goes.
-	box.ChildExit(ui.Motion{X: -dir}).Children(func() {
-		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-		ui.Column().Key(a.route).Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill)).Transition(turn).Children(func() { a.content() })
+	box.ChildExit(s.X(-dir)).Children(func() {
+		ui.Column().Key(a.route).Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill), s.Enter(enter), s.Exit(exit), ui.Animate(turn)).Children(func() { a.content() })
 	})
 }
 
@@ -247,11 +247,15 @@ func (a *app) phonePages() {
 // router is outside it (see view); only the system bar is omitted, while the
 // app's player and tabs remain inside every screen.
 func (a *app) phoneStackPage(npOpen, npSettled bool) {
-	if npOpen && npSettled && a.npSwipe.offset.Y <= 0 {
+	if npOpen && npSettled && a.npSwipe.offset.Peek().Y <= 0 {
 		return
 	}
-	selected := a.phoneTabOf(a.route)
-	startedOn := selected
+	barTab := ui.NewSignal(a.phoneTabOf(a.route))
+	ui.Watch(barTab.Get, func(chosen, _ int) {
+		if chosen != a.phoneTabOf(a.route) {
+			a.phoneSelectTab(chosen)
+		}
+	})
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		if !a.stack.InSystemStack() && !a.isPhoneTabRoot(a.route) {
 			a.phoneTop()
@@ -259,12 +263,9 @@ func (a *app) phoneStackPage(npOpen, npSettled bool) {
 		ui.Box().Style(s.Grow(1), s.Basis(0), s.Width(s.Fill), s.Overflow(s.Clip)).Children(func() { a.content() })
 		a.selectBarPhone()
 		a.phonePlayer()
-		mobile.BottomBar(&selected, phoneBarButtons...)
+		mobile.BottomBar(barTab, phoneBarButtons...)
 		a.phoneBackToTop()
 	})
-	if selected != startedOn {
-		a.phoneSelectTab(selected)
-	}
 }
 
 func (a *app) phoneTop() {
@@ -363,7 +364,7 @@ func (a *app) phonePlayer() {
 		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 		iconButton(iconQueue, 18, p.muted, "歌曲列表").OnClick(func() {
 			a.npPane = paneQueue
-			a.npQueueOpen = true
+			a.npQueueOpen.Set(true)
 			a.nowPlaying = true
 		})
 	})

@@ -59,8 +59,7 @@ func (a *app) captionsPane(tr *netease.Track, h float32) {
 	}
 	if pl.Playing() {
 		if i := lyrics.Index(lines, pos); i+1 < len(lines) {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(lines[i+1].At - pos + 20*time.Millisecond)
+			c.After(lines[i+1].At-pos+20*time.Millisecond, a.redraw)
 		}
 	}
 	if a.lyricTrack != tr.ID {
@@ -69,7 +68,7 @@ func (a *app) captionsPane(tr *netease.Track, h float32) {
 		a.lyricScroll, a.lyricGlide = ui.NewScrollState(), lyricGlide{}
 	}
 	lag := a.lyricGlide.step(a.lyricScroll)
-	scroll := ui.ScrollView().Key("captions").Style(style.Grow(1), style.Padding(0, 8, h*0.5, 0)).TrackScroll(&a.lyricScroll)
+	scroll := ui.ScrollView().Key("captions").Style(style.Grow(1), style.Padding(0, 8, h*0.5, 0)).TrackScroll(a.lyricScroll)
 	a.timedLines(scroll, lines, pos, cur, lag, linesStyle{size: 24, weight: 700, lineHeight: 1.4}, false, func() {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if cs.work != nil {

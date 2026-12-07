@@ -39,6 +39,10 @@ type notch struct {
 
 	bars  barState
 	scrub scrubState
+
+	// The shape springs to the housing, out to the player: animated values
+	// made once, as the view is made once.
+	anW, anH, anOpen, anHello *ui.Animated
 }
 
 const (
@@ -354,33 +358,50 @@ func (n *notch) view() {
 	}
 	stage := ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill))
 	// A spring overshoots: never below nothing.
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	w := max(0, stage.AnimateTo("w", tw, spring))
-	h := max(0, stage.AnimateTo("h", th, spring))
+	if n.anW == nil {
+		n.anW, n.anH = ui.NewAnimated(max(0, tw), spring), ui.NewAnimated(max(0, th), spring)
+		n.anOpen, n.anHello = ui.NewAnimated(0, spring), ui.NewAnimated(0, spring)
+	}
+	n.anW.Animate(max(0, tw), spring)
+	n.anH.Animate(max(0, th), spring)
 	opened := float32(0)
 	if n.open {
 		opened = 1
 	}
-	open := stage.AnimateTo("open", opened, spring)
-	hello := stage.AnimateTo("hello", b2f(n.hello), spring)
-	foot := 10 + 18*open
-	flare := 6 + 8*open
+	n.anOpen.Animate(opened, spring)
+	n.anHello.Animate(b2f(n.hello), spring)
+	// Where they are, read in this frame: the draw below paints them, and
+	// the body follows them as they move.
+	w := n.anW.Peek()
+	open, hello := n.anOpen.Peek(), n.anHello.Peek()
 	cx := n.winW / 2
 
 	stage.Draw(func(p *ui.Painter, r ui.Rect) {
+		w, h := n.anW.Peek(), n.anH.Peek()
+		open := n.anOpen.Peek()
 		if w < 1 || h < 1 {
 			return
 		}
+		flare, foot := 6+8*open, 10+18*open
 		path := shape(r.X+cx, w, h, flare, foot)
 		if open > 0.05 {
 			p.Shadow(ui.Rect{X: r.X + cx - w/2, Y: r.Y + h - 40, W: w, H: 40}, foot, 0, 14, 30, -6, style.RGBA(0, 0, 0, 0.45*open))
 		}
 		p.FillPath(path, style.RGB(0, 0, 0))
+		if !n.anW.Settled() || !n.anH.Settled() || !n.anOpen.Settled() {
+			p.RepaintNext()
+		}
 	})
 	stage.Children(func() {
-		// TODO(mygo 1.0): .Left(cx - w/2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Radius(foot) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		body := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(cx-w/2), style.Overflow(style.Clip), style.TextColor(white), style.Radius(0, 0, foot, foot)).Style(style.Width(w), style.Height(h))
+		body := ui.Box().Style(
+			style.Position(style.Absolute), style.Top(0),
+			style.Left(func() float32 { return cx - n.anW.Get()/2 }),
+			style.Overflow(style.Clip), style.TextColor(white),
+			style.Dynamic(func() style.Attr {
+				f := 10 + 18*n.anOpen.Get()
+				return style.Radius(0, 0, f, f)
+			}),
+		).Style(style.Width(func() float32 { return n.anW.Get() }), style.Height(func() float32 { return n.anH.Get() }))
 		body.Children(func() {
 			if tr == nil {
 				n.idle(open, (w-notchIdleW)/2)
@@ -432,7 +453,7 @@ func (n *notch) levels(tr *netease.Track, w, h float32, count int) {
 		n.bars.step(p.Now(), lv, live)
 		drawBars(p, r, &n.bars, count, color, 2.5)
 		if live || n.bars.group(0, player.Bands) > 0.01 {
-			p.AnimationFrame()
+			p.RepaintNext()
 		}
 	})
 }
@@ -443,9 +464,7 @@ func (n *notch) expanded(tr *netease.Track, open, left float32) {
 	art := a.art.get(netease.Sized(tr.Album.PicURL, 200), false)
 	a.tickTimes()
 	// TODO(mygo 1.0): .Top(n.h0 + 6) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	col := ui.Column().Style(style.Position(style.Absolute), style.Top(n.h0+6), style.Left(left), style.Width(notchOpenW), style.Padding(8, 22, 16, 22), style.Gap(12), style.Opacity(max(0, open*1.4-0.4)))
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	col.Translate(0, (1-open)*-10)
+	col := ui.Column().Style(style.Position(style.Absolute), style.Top(n.h0+6), style.Left(left), style.Width(notchOpenW), style.Padding(8, 22, 16, 22), style.Gap(12), style.Opacity(max(0, open*1.4-0.4)), style.Y((1-open)*-10))
 	col.Children(func() {
 		ui.Row().Style(style.Gap(14), style.Align(style.Center)).Children(func() {
 			cov := ui.ButtonBase().Key("cover").Style(
@@ -498,9 +517,7 @@ func (n *notch) helloRow(shown, left float32) {
 	}
 	a := n.a
 	// TODO(mygo 1.0): .Top(n.h0 + 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	row := ui.Row().Style(style.Position(style.Absolute), style.Top(n.h0+2), style.Left(left), style.Width(notchHelloW), style.Padding(6, 14, 14, 20), style.Gap(12), style.Align(style.Center), style.Opacity(max(0, shown*1.4-0.4)))
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	row.Translate(0, (1-shown)*-8)
+	row := ui.Row().Style(style.Position(style.Absolute), style.Top(n.h0+2), style.Left(left), style.Width(notchHelloW), style.Padding(6, 14, 14, 20), style.Gap(12), style.Align(style.Center), style.Opacity(max(0, shown*1.4-0.4)), style.Y((1-shown)*-8))
 	row.Children(func() {
 		title, hint := "刘海里也能控制播放", "指针停在这里，即可暂停、切歌"
 		if !n.real {
@@ -551,7 +568,7 @@ func (a *app) syncWindows() {
 	if tr := pl.Current(); tr != nil {
 		id = tr.ID
 	}
-	sig := playerSig{id, pl.Playing(), pl.Loading(), pl.Shuffle(), pl.Repeat(), a.volume, a.nowPlaying, pl.Err()}
+	sig := playerSig{id, pl.Playing(), pl.Loading(), pl.Shuffle(), pl.Repeat(), a.volume.Peek(), a.nowPlaying, pl.Err()}
 	if sig != a.sig {
 		a.sig = sig
 		a.redraw()

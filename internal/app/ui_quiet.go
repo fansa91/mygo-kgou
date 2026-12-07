@@ -33,6 +33,7 @@ type quietState struct {
 	lines  int // how many lines they were found among
 	quiets []lyrics.Quiet
 	cm     *netease.Comment
+	dim    *ui.Animated // how far in the comment showing has come
 }
 
 // quietComment returns the hot comment to show at pos, nil for none, and
@@ -88,23 +89,29 @@ func (a *app) quietComment(tr *netease.Track, lines []lyrics.Line, loaded bool, 
 // quietShown returns how far a hot comment has come in on el, the
 // lyrics, from 0 to 1, keeping it to show as it goes, and whether one
 // shows now.
-func (a *app) quietShown(el ui.Element, tr *netease.Track, lines []lyrics.Line, loaded bool) (float32, bool) {
+func (a *app) quietShown(_ ui.Element, tr *netease.Track, lines []lyrics.Line, loaded bool) (float32, bool) {
 	c := ui.Current()
 	pl := a.pl
 	cm, next := a.quietComment(tr, lines, loaded, pl.Position())
 	if pl.Playing() && next > 0 {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(next + 20*time.Millisecond)
+		c.After(next+20*time.Millisecond, a.redraw)
 	}
 	to := float32(0)
 	if cm != nil {
 		to = 1
 	}
-	dim := el.AnimateTo("quiet", to, ui.Animation{Duration: 600 * time.Millisecond})
+	// Made once, then headed for what shows: it comes in and goes out over
+	// 600 ms, and the view reads where it is as it is made.
+	fade := ui.Animation{Duration: 600 * time.Millisecond}
+	if a.quiet.dim == nil {
+		a.quiet.dim = ui.NewAnimated(to, fade)
+	} else {
+		a.quiet.dim.Animate(to, fade)
+	}
 	if cm != nil {
 		a.quiet.cm = cm
 	}
-	return dim, cm != nil
+	return a.quiet.dim.Peek(), cm != nil
 }
 
 // quietFaded is how much of the lyrics shows under a hot comment.
@@ -114,7 +121,7 @@ const quietFaded = 0.06
 // and hides it once the comment is all in.
 func quietUnder(e ui.Element, dim float32) ui.Element {
 	if dim > 0.98 {
-		e.Invisible()
+		e.Style(s.Invisible(true))
 	} else if dim > 0.01 {
 		e.Style(ui.LiveOpacity(1 - (1-quietFaded)*dim))
 	}
@@ -124,7 +131,7 @@ func quietUnder(e ui.Element, dim float32) ui.Element {
 // quietCard shows the hot comment kept, top down the pane, as far in as
 // dim.
 func (a *app) quietCard(dim, top float32) {
-	a.hotCard(dim, 22, func(card ui.Element) { card.Absolute().Style(s.Top(top)).Style(s.Left(0)).Style(s.Right(24)) })
+	a.hotCard(dim, 22, func(card ui.Element) { card.Style(s.Position(s.Absolute), s.Top(top), s.Left(0), s.Right(24)) })
 }
 
 // stageQuiet shows the hot comment kept in the middle of the stage, w

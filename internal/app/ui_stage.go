@@ -53,13 +53,11 @@ func easeOutCubic(t float32) float32 {
 
 // stageShapes lays out the words of a line at font size f.
 func stageShapes(l *lyrics.Line, f float32) []wordShape {
-	c := ui.Current()
 	seed := float64(l.At / time.Millisecond)
 	shapes := make([]wordShape, len(l.Words))
 	widths := make([]float32, len(l.Words))
 	for i, w := range l.Words {
-		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-		widths[i], _ = c.MeasureText(0, ui.Span{Text: w.Text, Style: style.Of(style.FontSize(f), style.FontWeight(800))})
+		widths[i] = ui.ShapeText(w.Text, style.Of(style.FontSize(f), style.FontWeight(800)), 0).Width
 	}
 	for i := range l.Words {
 		ws := seed + float64(i)
@@ -130,11 +128,11 @@ func (a *app) stage(tr *netease.Track, accent style.Color) {
 		if a.settings.StageStyle == "tilt" {
 			lead = tiltLead
 		}
-		stageNextFrame(lines, cur, pos, lead)
+		stageNextFrame(lines, cur, pos, lead, a.redraw)
 	}
 
 	box.Children(func() {
-		defer a.stageQuiet(c, dim, f, w)
+		defer a.stageQuiet(dim, f, w)
 		quietUnder(ui.Box().Key("sung").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0)).PassThrough(true), dim).Children(func() {
 			// The line before goes as the new one comes.
 			if cur > 0 {
@@ -177,12 +175,11 @@ func (a *app) stage(tr *netease.Track, accent style.Color) {
 // changes: at once while a word springs in or its glow changes, a few
 // times a second while words only drift, and else when the next word is
 // due, lead before it. Most of a song is the slow kind.
-func stageNextFrame(lines []lyrics.Line, cur int, pos, lead time.Duration) {
+func stageNextFrame(lines []lyrics.Line, cur int, pos, lead time.Duration, again func()) {
 	c := ui.Current()
 	if cur < 0 {
 		if len(lines) > 0 {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(min(100*time.Millisecond, lines[0].At-pos))
+			c.After(min(100*time.Millisecond, lines[0].At-pos), again)
 		}
 		return
 	}
@@ -193,8 +190,8 @@ func stageNextFrame(lines []lyrics.Line, cur int, pos, lead time.Duration) {
 			switch {
 			case pos >= start && pos < max(start+700*time.Millisecond, end+900*time.Millisecond):
 				// Springing in, filling, or its glow fading.
-				// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-				c.AnimationFrame()
+				// TODO(mygo 1.0): the words springing in have to be animated
+				// values or an ui.OnFrame loop: a repaint shows them as they were.
 				return
 			case pos >= end && pos < end+5*time.Second:
 				drifting = true
@@ -207,8 +204,7 @@ func stageNextFrame(lines []lyrics.Line, cur int, pos, lead time.Duration) {
 	if !drifting && next > 0 {
 		wait = min(next, 250*time.Millisecond)
 	}
-	// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-	c.After(wait)
+	c.After(wait, again)
 }
 
 // stageLine shows the words of l as they are at pos, the whole line at
@@ -230,7 +226,7 @@ func (a *app) stageLine(l *lyrics.Line, pos time.Duration, f, w, h, fade float32
 
 	// TODO(mygo 1.0): .Justify(justify) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Justify(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	ui.Row().Key(l.At).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Padding(0, w*0.1), style.Wrap(true), style.Justify(justify), style.AlignContent(style.Center), style.Align(style.Center), style.Opacity(fade)).Translate(0, lift).
+	ui.Row().Key(l.At).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Padding(0, w*0.1), style.Wrap(true), style.Justify(justify), style.AlignContent(style.Center), style.Align(style.Center), style.Opacity(fade), style.Y(lift)).
 		PassThrough(true).Children(func() {
 		for i, word := range l.Words {
 			// TODO(mygo 1.0): stageWord no longer takes a context: give the key to the element it makes with .Key
@@ -277,7 +273,7 @@ func (a *app) stageWord(word lyrics.Word, s wordShape, pos time.Duration, f floa
 
 	// TODO(mygo 1.0): .MarginEnd(s.margin) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MarginEnd(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	box := ui.Box().Style(style.MarginEnd(s.margin), style.Opacity(opacity)).Translate(x, y).Rotate(rotate).Scale(scale, scale)
+	box := ui.Box().Style(style.MarginEnd(s.margin), style.Opacity(opacity), style.Pose(style.Transform{X: x, Y: y, Rotate: rotate, Scale: scale}))
 	box.Children(func() {
 		text := ui.Text(word.Text).Key("body").Style(style.FontSize(f), style.FontWeight(800), style.NoWrap(true), style.TextColor(color))
 		if blur > 0.3 {
@@ -305,7 +301,7 @@ func (a *app) interlude(pos, from, to time.Duration) {
 			lit := clamp01(progress*3 - float32(i))
 			// TODO(mygo 1.0): .Background(white.Alpha(0.2 + 0.7*lit)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			ui.Box().Key(i).Style(style.Width(16), style.Height(16)).Style(style.Radius(8), style.Background(white.Alpha(0.2+0.7*lit))).Scale(breath, breath)
+			ui.Box().Key(i).Style(style.Width(16), style.Height(16)).Style(style.Radius(8), style.Background(white.Alpha(0.2+0.7*lit)), style.Scale(breath))
 		}
 	})
 }
