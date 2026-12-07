@@ -144,8 +144,6 @@ func (a *app) songMenuItems(m *ui.Menu, actions []songAction) {
 			m.Submenu(act.label, func(sm *ui.Menu) { a.songMenuItems(sm, act.sub) })
 			continue
 		}
-		if m.Item(act.label).Chosen() {
-			act.run()
-		}
+		m.Item(act.label).OnClick(act.run)
 	}
 }

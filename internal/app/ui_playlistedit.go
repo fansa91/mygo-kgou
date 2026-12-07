@@ -404,9 +404,9 @@ func (a *app) playlistItems(m *ui.Menu, tr *netease.Track, pid int64) {
 	}
 	m.Separator()
 	m.Submenu("添加到歌单", func(m *ui.Menu) {
-		if m.Item("新建歌单…").Chosen() {
+		m.Item("新建歌单…").OnClick(func() {
 			a.newPlaylist(tr)
-		}
+		})
 		var to []*netease.Playlist
 		for i := range a.mine {
 			if pl := &a.mine[i]; pl.SpecialType != 5 && pl.ID != pid {
@@ -417,13 +417,16 @@ func (a *app) playlistItems(m *ui.Menu, tr *netease.Track, pid int64) {
 			m.Separator()
 		}
 		for _, pl := range to {
-			if m.Item(pl.Name).Chosen() {
+			pl := pl
+			m.Item(pl.Name).OnClick(func() {
 				a.addTo(pl.ID, tr)
-			}
+			})
 		}
 	})
-	if a.editable(pid) != nil && m.Item("从歌单中移除").Chosen() {
-		a.removeFrom(pid, tr)
+	if a.editable(pid) != nil {
+		m.Item("从歌单中移除").OnClick(func() {
+			a.removeFrom(pid, tr)
+		})
 	}
 }
 

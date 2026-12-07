@@ -390,9 +390,10 @@ func (a *app) loginTab(mode int, label string) {
 	if l.mode == mode {
 		bg, fg = p.accent, p.onAccent
 	}
-	// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if pillButton(nil, label, bg, fg).Clicked() && l.mode != mode {
+	pillButton(nil, label, bg, fg).OnClick(func() {
+		if l.mode == mode {
+			return
+		}
 		l.mode, l.err = mode, ""
 		if mode == 0 {
 			// The poll stops while the phone form shows, so going back to
@@ -403,7 +404,7 @@ func (a *app) loginTab(mode int, label string) {
 		} else {
 			l.polling = false
 		}
-	}
+	})
 }
 
 // phoneLoginBox is the number, the code, and the way to ask for one.
@@ -606,12 +607,17 @@ func (a *app) profileName() string {
 // sign in.
 func (a *app) accountRow() {
 	p := a.pal
-	b := ui.ButtonBase().Key("account").Style(style.Height(40), style.Padding(0, 8, 0, 8), style.Gap(10), style.Radius(10), style.Align(style.Center), style.Justify(style.Start)).FocusRing(false)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() || a.accountOpen && a.profile != nil {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Style(style.Background(p.hover))
-	}
+	open := a.accountOpen && a.profile != nil
+	b := ui.ButtonBase().Key("account").Style(
+		style.Height(40), style.Padding(0, 8, 0, 8), style.Gap(10), style.Radius(10), style.Align(style.Center), style.Justify(style.Start),
+		style.Background(func() style.Color {
+			if open {
+				return p.hover
+			}
+			return style.Transparent
+		}),
+		style.Hover(style.Background(p.hover)),
+	).FocusRing(false)
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.profile == nil {
 		a.accountOpen = false
@@ -691,12 +697,11 @@ func (a *app) accountMenu(row ui.Element) {
 // that does the same, if any.
 func (a *app) menuItem(icon *ui.SVG, label, shortcut string) ui.Element {
 	p := a.pal
-	b := ui.ButtonBase().Key(label).Role(ui.RoleMenuItem).Label(label).Style(style.Height(30), style.Padding(0, 8, 0, 8), style.Gap(9), style.Radius(7), style.Align(style.Center), style.Justify(style.Start)).FocusRing(false)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() || b.FocusVisible() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Style(style.Background(p.press))
-	}
+	b := ui.ButtonBase().Key(label).Role(ui.RoleMenuItem).Label(label).Style(
+		style.Height(30), style.Padding(0, 8, 0, 8), style.Gap(9), style.Radius(7), style.Align(style.Center), style.Justify(style.Start),
+		style.Hover(style.Background(p.press)),
+		style.FocusVisible(style.Background(p.press)),
+	).FocusRing(false)
 	b.Children(func() {
 		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(icon).Style(style.Width(15), style.Height(15)).Style(style.TextColor(p.muted))
@@ -724,11 +729,7 @@ func (a *app) myPlaylists(title string, lists []netease.Playlist, mine bool, col
 			*collapsed = !*collapsed
 		})
 		b.Expanded(!*collapsed)
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if b.Hovered() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Style(style.Background(p.hover))
-		}
+		b.Style(style.Hover(style.Background(p.hover)))
 		b.Children(func() {
 			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(title).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(p.faint), style.Grow(1))
@@ -739,10 +740,10 @@ func (a *app) myPlaylists(title string, lists []netease.Playlist, mine bool, col
 			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(arrow).Style(style.Width(12), style.Height(12)).Style(style.TextColor(p.faint))
 		})
-		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if mine && iconButton(iconPlus, 13, p.faint, "新建歌单").Style(style.Width(26), style.Height(26)).Style(style.Radius(6)).Clicked() {
-			a.newPlaylist(nil)
+		if mine {
+			iconButton(iconPlus, 13, p.faint, "新建歌单").Style(style.Width(26), style.Height(26)).Style(style.Radius(6)).OnClick(func() {
+				a.newPlaylist(nil)
+			})
 		}
 	})
 	if *collapsed {
@@ -751,15 +752,9 @@ func (a *app) myPlaylists(title string, lists []netease.Playlist, mine bool, col
 	for i := range lists {
 		pl := &lists[i]
 		selected := a.route.page == pagePlaylist && a.route.id == pl.ID && !a.nowPlaying
-		b := ui.ButtonBase().Key(pl.ID).Style(style.Height(34), style.Padding(0, 8, 0, 8), style.Gap(10), style.Radius(8), style.Align(style.Center), style.Justify(style.Start)).FocusRing(false).Label(pl.Name)
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		switch {
-		case selected:
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b := ui.ButtonBase().Key(pl.ID).Style(style.Height(34), style.Padding(0, 8, 0, 8), style.Gap(10), style.Radius(8), style.Align(style.Center), style.Justify(style.Start), style.Hover(style.Background(p.hover))).FocusRing(false).Label(pl.Name)
+		if selected {
 			b.Style(style.Background(p.press))
-		case b.Hovered():
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Style(style.Background(p.hover))
 		}
 		b.Children(func() {
 			a.cover(pl.Cover(), 80, 22, 5)
@@ -768,30 +763,30 @@ func (a *app) myPlaylists(title string, lists []netease.Playlist, mine bool, col
 		switch {
 		case mine && pl.SpecialType != 5:
 			b.ContextMenu(func(m *ui.Menu) {
-				if m.Item("重命名…").Chosen() {
+				m.Item("重命名…").OnClick(func() {
 					a.startRename(pl)
-				}
+				})
 				m.Separator()
-				if m.Item("上移").Chosen() {
+				m.Item("上移").OnClick(func() {
 					a.movePlaylistOrder(pl.ID, true)
-				}
-				if m.Item("下移").Chosen() {
+				})
+				m.Item("下移").OnClick(func() {
 					a.movePlaylistOrder(pl.ID, false)
-				}
+				})
 				m.Separator()
-				if m.Item("更换封面…").Chosen() {
+				m.Item("更换封面…").OnClick(func() {
 					a.changeCover(pl.ID)
-				}
+				})
 				m.Separator()
-				if m.Item("删除歌单…").Chosen() {
+				m.Item("删除歌单…").OnClick(func() {
 					a.confirmDelete(pl)
-				}
+				})
 			})
 		case !mine:
 			b.ContextMenu(func(m *ui.Menu) {
-				if m.Item("取消收藏").Chosen() {
+				m.Item("取消收藏").OnClick(func() {
 					a.toggleSaved(*pl)
-				}
+				})
 			})
 		}
 		b.OnClick(func() {

@@ -393,7 +393,7 @@ func (a *app) playerBar() {
 	edge := ui.Box().Key("bottom-edge").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(playerBarHeight)).
 		Material(glass.ScrollEdge{Hard: true, Bottom: true, Background: p.bg})
 	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-	edge.Style(ui.LiveOpacity(edgeShown(edge, a.underBottom)))
+	edge.Style(ui.LiveOpacity(edgeShown(a.underBottom)))
 	// The controls keep the middle, between sides that share what is left:
 	// narrower, the middle gives up to 140 DIPs, and what plays keeps room
 	// for its cover, some of its title and its heart.
@@ -415,19 +415,17 @@ func (a *app) playerBar() {
 				return
 			}
 			info := ui.ButtonBase().Key("info").Style(style.Gap(12), style.Align(style.Center), style.Shrink(1), style.MinWidth(0)).FocusRing(false).Label("打开正在播放")
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			hovered := info.Hovered()
+			hovered := hoveredBy(info)
 			info.Children(func() {
 				ui.Box().Style(style.Width(48), style.Height(48)).Style(style.NoShrink(true)).Children(func() {
 					// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					a.cover(tr.Album.PicURL, 120, 48, 8).Style(style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: 0, Color: p.cardShade}))
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-					if hovered {
+					// The pointer over the bar shows the way into Now Playing.
+					ui.Show(hovered, func() {
 						ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.Background(style.RGBA(0, 0, 0, 0.35)), style.TextColor(style.RGB(255, 255, 255))).Children(func() {
-							// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-							ui.Icon(iconDown).Style(style.Width(18), style.Height(18)).Rotate(180)
+							ui.Icon(iconDown).Style(style.Width(18), style.Height(18), style.Rotate(180))
 						})
-					}
+					})
 				})
 				ui.Column().Style(style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
 					ui.Text(tr.Name).Style(style.FontSize(13.5), style.FontWeight(600), style.SingleLine(true))
@@ -481,15 +479,16 @@ func (a *app) playerBar() {
 			if tr != nil && tr.ProgramID != 0 {
 				label = "节目简介"
 			}
-			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if iconButton(iconLyrics, 16, lyr, label).Clicked() && tr != nil {
-				a.nowPlaying, a.npPane = true, a.lyricsPaneChosen()
-			}
-			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if iconButton(iconQueue, 16, p.muted, "播放队列").Clicked() && tr != nil {
-				a.nowPlaying, a.npPane = true, paneQueue
+			if tr != nil {
+				iconButton(iconLyrics, 16, lyr, label).OnClick(func() {
+					a.nowPlaying, a.npPane = true, a.lyricsPaneChosen()
+				})
+				iconButton(iconQueue, 16, p.muted, "播放队列").OnClick(func() {
+					a.nowPlaying, a.npPane = true, paneQueue
+				})
+			} else {
+				iconButton(iconLyrics, 16, lyr, label)
+				iconButton(iconQueue, 16, p.muted, "播放队列")
 			}
 			a.volumeButton(p.text.Alpha(0.75))
 		})

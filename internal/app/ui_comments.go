@@ -479,11 +479,7 @@ func (a *app) commentRow(cm *netease.Comment, now time.Time) {
 // answering that comment.
 func (a *app) commentReply(cm *netease.Comment) {
 	fg := white.Alpha(0.4)
-	b := ui.ButtonBase().Key("reply").Style(style.Padding(1, 4), style.Radius(6))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		fg = white.Alpha(0.85)
-	}
+	b := ui.ButtonBase().Key("reply").Style(style.Padding(1, 4), style.Radius(6), style.TextColor(fg), style.Hover(style.TextColor(white.Alpha(0.85))))
 	b.Children(func() { ui.Text("回复").Style(style.FontSize(11.5), style.TextColor(fg)) })
 	b.OnClick(func() {
 		cs := &a.comments
@@ -498,11 +494,9 @@ func (a *app) commentComposer() {
 	cs := &a.comments
 	ui.Column().Style(style.Padding(6, 12, 10, 12), style.Gap(6)).Children(func() {
 		if a.profile == nil {
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
-			if b := pillButton(iconComment, "登录后可以评论", white.Alpha(0.1), white.Alpha(0.75)); b.Clicked() {
+			pillButton(iconComment, "登录后可以评论", white.Alpha(0.1), white.Alpha(0.75)).OnClick(func() {
 				a.openLogin()
-			}
+			})
 			return
 		}
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -608,14 +602,13 @@ func (a *app) commentLike(cm *netease.Comment) {
 	if cm.Liked {
 		label, fg = "取消赞", a.pal.accent
 	}
-	b := ui.ButtonBase().Style(style.Gap(4), style.Padding(3, 6), style.Margin(-3, -6), style.Radius(999), style.Align(style.Center)).FocusRing(false).Label(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() && !cm.Liked {
-		fg = white.Alpha(0.75)
-	}
-	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(style.TextColor(b.AnimateColor("fg", fg, ui.Animation{Duration: 120 * time.Millisecond})))
+	b := ui.ButtonBase().Style(
+		style.Gap(4), style.Padding(3, 6), style.Margin(-3, -6), style.Radius(999), style.Align(style.Center),
+		style.TextColor(fg),
+		// Under the pointer the label brightens, unless chosen.
+		style.Hover(style.TextColor(white.Alpha(0.75))),
+		ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}}),
+	).FocusRing(false).Label(label)
 	b.Children(func() {
 		icon := iconThumb
 		if cm.Liked {

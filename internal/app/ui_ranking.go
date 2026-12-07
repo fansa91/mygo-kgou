@@ -55,7 +55,7 @@ func (a *app) rankingPage() {
 	a.loadRanking(tr.ID)
 	top, bottom := a.insets()
 	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	rankScroll := ui.ScrollView().Key("ranking").TrackScroll(&a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad, bottom+48, pagePad)).ScrollbarInsets(style.Pad(top, 0, bottom, 0))
+	rankScroll := ui.ScrollView().Key("ranking").TrackScroll(a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad, bottom+48, pagePad)).ScrollbarInsets(style.Pad(top, 0, bottom, 0))
 	if rankScroll.PullToRefresh(&a.refresh) {
 		a.refreshPage()
 	}

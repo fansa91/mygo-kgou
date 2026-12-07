@@ -37,10 +37,12 @@ func (a *app) stageStyleButton() {
 	}
 	b := ui.ButtonBase().Key("stage-style").Style(mygostyle.Padding(6, 10, 6, 14), mygostyle.Radius(999), mygostyle.Gap(4), mygostyle.Align(mygostyle.Center)).
 		FocusRing(false).Label("律动效果").Tooltip("律动效果")
-	bg, fg := mygostyle.Transparent, white.Alpha(0.55)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		bg, fg = white.Alpha(0.06), white.Alpha(0.8)
+	hovered := hoveredBy(b)
+	fg := func() mygostyle.Color {
+		if hovered.Get() {
+			return white.Alpha(0.8)
+		}
+		return white.Alpha(0.55)
 	}
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.phone {
@@ -51,7 +53,11 @@ func (a *app) stageStyleButton() {
 		// TODO(mygo 1.0): .Center is an attribute now: put s.Center(…) in the element's Style, given a signal or a function of the state
 		b.Style(mygostyle.Width(34), mygostyle.Height(34)).Style(mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).Style(mygostyle.Radius(17))
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Style(mygostyle.Background(white.Alpha(0.08))).Children(func() {
+		b.Style(
+			mygostyle.Background(white.Alpha(0.08)),
+			mygostyle.Hover(mygostyle.Background(white.Alpha(0.12))),
+			ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}}),
+		).Children(func() {
 			ui.Icon(iconSettings).Style(mygostyle.Width(17), mygostyle.Height(17)).Style(mygostyle.TextColor(fg))
 		})
 		// TODO(mygo 1.0): this handler changes a.stageMenuOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
@@ -61,25 +67,31 @@ func (a *app) stageStyleButton() {
 		})
 		return
 	}
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(mygostyle.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond})))
+	b.Style(
+		mygostyle.Background(mygostyle.Transparent),
+		mygostyle.Hover(mygostyle.Background(white.Alpha(0.06))),
+		ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}}),
+	)
 	b.Children(func() {
 		ui.Text(label).Style(mygostyle.FontSize(13), mygostyle.FontWeight(600), mygostyle.TextColor(fg))
 		ui.Icon(iconDown).Style(mygostyle.Width(12), mygostyle.Height(12)).Style(mygostyle.TextColor(fg))
 	})
 	b.Menu(func(m *ui.Menu) {
 		for _, s := range stageStyles {
-			if m.Item(s.label).Checked(a.settings.StageStyle == s.id).Chosen() && a.settings.StageStyle != s.id {
+			s := s
+			m.Item(s.label).Checked(a.settings.StageStyle == s.id).OnClick(func() {
+				if a.settings.StageStyle == s.id {
+					return
+				}
 				a.settings.StageStyle = s.id
 				a.settings.save()
-			}
+			})
 		}
 		m.Separator()
-		if m.Item("火花").Checked(a.settings.StageSparks).Chosen() {
+		m.Item("火花").Checked(a.settings.StageSparks).OnClick(func() {
 			a.settings.StageSparks = !a.settings.StageSparks
 			a.settings.save()
-		}
+		})
 	})
 }
 

@@ -173,19 +173,17 @@ func (a *app) phoneView(npOpen, npSettled bool) {
 // back. Pages listing songs in a ListState keep their offset there, so they
 // are left alone rather than given a button that would not move them.
 func (a *app) phoneBackToTop() {
-	c := ui.Current()
-	if !a.phone || a.nowPlaying || !phoneUsesPageScroll(a.route.page) || a.pageScroll.Y < 320 {
+	if !a.phone || a.nowPlaying || !phoneUsesPageScroll(a.route.page) || a.pageScroll.Y() < 320 {
 		return
 	}
-	// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
-	b := mobile.FloatingButton(c.Key("back-to-top"), "回到顶部", func(p *ui.Painter, r ui.Rect, color s.Color) {
+	b := mobile.FloatingButton("回到顶部", func(p *ui.Painter, r ui.Rect, color s.Color) {
 		p.Icon(iconUp, r, color)
-	})
-	b.Absolute().Style(s.Right(16)).Style(s.Bottom(playerBarHeight + 76))
-	if b.Clicked() {
+	}).Key("back-to-top")
+	b.Style(s.Position(s.Absolute), s.Right(16), s.Bottom(playerBarHeight+76))
+	b.OnClick(func() {
 		hapticSelection()
-		a.pageScroll.ScrollTo(0, 0, ui.Smooth)
-	}
+		a.pageScroll.ScrollTo(0, 0)
+	})
 }
 
 // phoneUsesPageScroll reports whether a page keeps its scroll in the shared
@@ -286,8 +284,7 @@ func (a *app) phoneTop() {
 			}
 			b := ui.ButtonBase().Key("phone-back").Style(s.Width(40), s.Height(40)).Style(s.Align(s.Center), s.Justify(s.Center), s.Radius(20)).FocusRing(false).Label("返回")
 			b.Children(func() { ui.Icon(iconBack).Style(s.Width(20), s.Height(20)) })
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-			if b.Clicked() {
+			b.OnClick(func() {
 				// Searching is not a step away from another page: a search
 				// the field made replaces the discover page rather than
 				// opening one, so back returns to it with the field empty.
@@ -297,7 +294,7 @@ func (a *app) phoneTop() {
 					return
 				}
 				a.back()
-			}
+			})
 		},
 		Trailing: func() {
 			// The four tabs search from the 发现 tab of the bar below, so

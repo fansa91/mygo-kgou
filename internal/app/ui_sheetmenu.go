@@ -90,26 +90,22 @@ func (a *app) sheetActions(open *bool, title string, dark bool, acts []mobile.Ac
 						if act.Destructive {
 							color = danger
 						}
-						row := ui.ButtonBase().Key(i).Style(s.Height(rowH), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center)).
+						row := ui.ButtonBase().Key(i).Style(s.Height(rowH), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Pressed(s.Background(surface2(dark)))).
 							FocusRing(false).Label(act.Label).Disabled(act.Disabled)
 						if act.Disabled {
 							// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 							row.Style(ui.LiveOpacity(0.4))
 						}
-						// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-						if row.Pressed() {
-							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-							row.Style(s.Background(surface2(dark)))
-						}
 						row.Children(func() {
 							ui.Text(act.Label).Style(s.FontSize(16.5), s.TextColor(color), s.SingleLine(true))
 						})
-						// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-						if row.Clicked() && !act.Disabled {
-							*open = false
-							if act.OnTap != nil {
-								act.OnTap()
-							}
+						if !act.Disabled {
+							row.OnClick(func() {
+								*open = false
+								if act.OnTap != nil {
+									act.OnTap()
+								}
+							})
 						}
 					}
 				}
@@ -125,12 +121,7 @@ func (a *app) sheetActions(open *bool, title string, dark bool, acts []mobile.Ac
 			})
 			// Cancel is a card of its own, away from the rows, so a thumb
 			// cannot mistake it for one of them.
-			cancel := ui.ButtonBase().Key("cancel").Style(s.Height(rowH), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Background(surface), s.Radius(14)).FocusRing(false).Label("取消")
-			// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-			if cancel.Pressed() {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				cancel.Style(s.Background(surface2(dark)))
-			}
+			cancel := ui.ButtonBase().Key("cancel").Style(s.Height(rowH), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Background(surface), s.Radius(14), s.Pressed(s.Background(surface2(dark)))).FocusRing(false).Label("取消")
 			cancel.Children(func() {
 				ui.Text("取消").Style(s.FontSize(16.5), s.FontWeight(600), s.TextColor(accent))
 			})

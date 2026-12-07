@@ -171,8 +171,8 @@ type app struct {
 	cloudBusy    string // "" when nothing is uploading
 	// Where the page and the sidebar are scrolled, kept while Now Playing
 	// covers them, unbuilt.
-	pageScroll ui.ScrollState
-	navScroll  ui.ScrollState
+	pageScroll *ui.ScrollState
+	navScroll  *ui.ScrollState
 	scrolled   route // the page trackList and pageScroll are of
 	// On phones the pages stay in one window, so their list and scroll
 	// states are kept for each route: going back to a playlist finds the

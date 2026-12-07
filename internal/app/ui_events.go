@@ -89,12 +89,7 @@ func (a *app) event(e *netease.Event) {
 func (a *app) shared(name, sub, pic string, r route) {
 	p := a.pal
 	// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	card := ui.ButtonBase().Key("shared").Style(style.Gap(12), style.Padding(8), style.Radius(10), style.Align(style.Center), style.Background(p.hover), style.MaxWidth(480)).FocusRing(false).Label(name).Disabled(r.id == 0)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if card.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		card.Style(style.Background(p.press))
-	}
+	card := ui.ButtonBase().Key("shared").Style(style.Gap(12), style.Padding(8), style.Radius(10), style.Align(style.Center), style.Background(p.hover), style.MaxWidth(480), style.Hover(style.Background(p.press))).FocusRing(false).Label(name).Disabled(r.id == 0)
 	card.Children(func() {
 		a.cover(pic, 120, 44, 6)
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {

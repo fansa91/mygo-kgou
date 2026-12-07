@@ -67,6 +67,15 @@ func iconButton(icon *ui.SVG, size float32, color style.Color, label string) ui.
 	return b
 }
 
+// hoveredBy tracks the pointer's hover of el in a signal. A look that only
+// changes what paints follows the pointer with the style's Hover and needs
+// none; a card that shows something as it is hovered needs a value to read.
+func hoveredBy(el ui.Element) *ui.Signal[bool] {
+	h := ui.NewSignal(false)
+	el.OnHover(h.Set)
+	return h
+}
+
 // playButton is the icon button that plays and pauses, its icon turning
 // from one into the other as playing changes.
 func playButton(playing *ui.Signal[bool], size float32, color style.Color) ui.Element {

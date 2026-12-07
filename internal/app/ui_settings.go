@@ -63,16 +63,20 @@ func (a *app) changed() {
 }
 
 // settingSwitch is the system switch on a phone and the desktop's in the
-// settings window. Both write to the setting the caller hands in.
-func (a *app) settingSwitch(key any, on *bool, label string, off bool) bool {
-	c := ui.Current()
+// settings window. Both write to the setting the caller hands in, and call
+// changed as the listener flips it.
+func (a *app) settingSwitch(key any, on *bool, label string, off bool, changed func()) {
+	value := ui.NewSignal(*on)
+	el := ui.Switch(value, "").Label(label)
 	if a.phone {
-		// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
-		return mobile.Switch(c.Key(key), on).Disabled(off).Changed()
+		el = mobile.Switch(value, label)
 	}
-	// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	return ui.Switch(on).Key(key).Label(label).Disabled(off).Changed()
+	el.Key(key).Disabled(off).OnChange(func() {
+		*on = value.Peek()
+		if changed != nil {
+			changed()
+		}
+	})
 }
 
 func (a *app) settingsView() {
@@ -137,18 +141,16 @@ func (a *app) settingsView() {
 							chosen = ic.label
 						}
 					}
-					// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-					// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-					if ui.Select(&chosen, labels).Key("app-icon").Label("应用图标").Style(style.Width(150)).Changed() {
+					sel := ui.NewSignal(chosen)
+					ui.Select(sel, labels).Key("app-icon").Label("应用图标").Style(style.Width(150)).OnChange(func() {
 						for _, ic := range appIcons {
-							if ic.label == chosen {
+							if ic.label == sel.Peek() {
 								s.AppIcon = ic.id
 							}
 						}
 						a.changed()
 						a.changeAppIcon()
-					}
+					})
 				})
 			})
 		}
@@ -157,19 +159,13 @@ func (a *app) settingsView() {
 		if a.notch != nil {
 			group("刘海播放器", func() {
 				row("显示刘海播放器", "在屏幕顶部的刘海处显示迷你播放器，鼠标悬停即可展开", func() {
-					if a.settingSwitch("notch", &s.Notch, "显示刘海播放器", false) {
-						a.changed()
-					}
+					a.settingSwitch("notch", &s.Notch, "显示刘海播放器", false, a.changed)
 				})
 				row("播放时显示实时活动", "在刘海两侧显示封面与音频波形，可能遮挡刘海旁的菜单栏图标", func() {
-					if a.settingSwitch("activity", &s.NotchActivity, "播放时显示实时活动", !s.Notch) {
-						a.changed()
-					}
+					a.settingSwitch("activity", &s.NotchActivity, "播放时显示实时活动", !s.Notch, a.changed)
 				})
 				row("在无刘海的屏幕上常驻显示", "关闭时，将鼠标移至屏幕顶部中央即可唤出，不会遮挡菜单栏", func() {
-					if a.settingSwitch("virtual", &s.NotchVirtual, "在无刘海的屏幕上常驻显示", !s.Notch) {
-						a.changed()
-					}
+					a.settingSwitch("virtual", &s.NotchVirtual, "在无刘海的屏幕上常驻显示", !s.Notch, a.changed)
 				})
 			})
 		}
@@ -184,25 +180,21 @@ func (a *app) settingsView() {
 						chosen = q.label
 					}
 				}
-				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if ui.Select(&chosen, labels).Key("quality").Label("音质").Style(style.Width(150)).Changed() {
+				sel := ui.NewSignal(chosen)
+				ui.Select(sel, labels).Key("quality").Label("音质").Style(style.Width(150)).OnChange(func() {
 					for _, q := range qualityLevels {
-						if q.label == chosen {
+						if q.label == sel.Peek() {
 							s.Quality = q.level
 						}
 					}
 					a.changed()
-				}
+				})
 			})
 			row("间奏时显示热评", "前奏、间奏与尾奏时，歌词处换成这首歌的热门评论", func() {
-				if a.settingSwitch("hot-comments", &s.HotComments, "间奏时显示热评", false) {
-					a.changed()
-				}
+				a.settingSwitch("hot-comments", &s.HotComments, "间奏时显示热评", false, a.changed)
 			})
 			row("酷狗概念版", "以酷狗概念版的身份播放：概念版会员可听会员歌曲，账号旁显示概念版标识；切换后需要重新登录", func() {
-				if a.settingSwitch("concept", &s.Concept, "酷狗概念版", false) {
+				a.settingSwitch("concept", &s.Concept, "酷狗概念版", false, func() {
 					a.changed()
 					// The mode decides how everything is signed from here
 					// on, including the code the sign-in dialog asks for.
@@ -214,13 +206,13 @@ func (a *app) settingsView() {
 						a.signOut()
 						a.openLogin()
 					}
-				}
+				})
 			})
 			row("音量均衡", "按酷狗音乐测得的响度调整每首歌的音量，让歌曲听起来一样响", func() {
-				if a.settingSwitch("normalize", &s.Normalize, "音量均衡", false) {
+				a.settingSwitch("normalize", &s.Normalize, "音量均衡", false, func() {
 					a.pl.SetVolume(a.volume)
 					a.changed()
-				}
+				})
 			})
 		})
 
@@ -238,18 +230,16 @@ func (a *app) settingsView() {
 						chosen = l.label
 					}
 				}
-				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if ui.Select(&chosen, labels).Key("cache").Label("歌曲缓存").Style(style.Width(150)).Changed() {
+				sel := ui.NewSignal(chosen)
+				ui.Select(sel, labels).Key("cache").Label("歌曲缓存").Style(style.Width(150)).OnChange(func() {
 					for _, l := range cacheLimits {
-						if l.label == chosen {
+						if l.label == sel.Peek() {
 							s.CacheMB = l.mb
 						}
 					}
 					a.changed()
 					a.applyCacheLimit()
-				}
+				})
 			})
 			row("清除缓存", "删除保存在本机的全部歌曲", func() {
 				ui.Button("清除").Key("clear-cache").Disabled(a.cacheUsed <= 0).OnClick(func() {
@@ -314,17 +304,15 @@ func (a *app) settingsView() {
 						chosen = q.label
 					}
 				}
-				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if ui.Select(&chosen, labels).Key("download-quality").Label("下载音质").Style(style.Width(150)).Changed() {
+				sel := ui.NewSignal(chosen)
+				ui.Select(sel, labels).Key("download-quality").Label("下载音质").Style(style.Width(150)).OnChange(func() {
 					for _, q := range qualityLevels {
-						if q.label == chosen {
+						if q.label == sel.Peek() {
 							s.DownloadQuality = q.level
 						}
 					}
 					a.changed()
-				}
+				})
 			})
 		})
 
@@ -369,14 +357,10 @@ func (a *app) settingsView() {
 
 		group("实验性功能", func() {
 			row("进度条烟雾特效", "播放时进度条化作拖着烟雾的光点，随音乐起伏；会多用一些电量", func() {
-				if a.settingSwitch("smoke", &s.Smoke, "进度条烟雾特效", false) {
-					a.changed()
-				}
+				a.settingSwitch("smoke", &s.Smoke, "进度条烟雾特效", false, a.changed)
 			})
 			row("烟雾背景", "播放页的背景化作封面色调的烟雾，缓缓升起，随低音起伏；仍在打磨，会多用一些电量", func() {
-				if a.settingSwitch("fog", &s.Fog, "烟雾背景", false) {
-					a.changed()
-				}
+				a.settingSwitch("fog", &s.Fog, "烟雾背景", false, a.changed)
 			})
 		})
 
@@ -416,15 +400,11 @@ func (a *app) settingsView() {
 				}
 				row("自动检查更新", desc, func() {
 					on := updateChecks()
-					if a.settingSwitch("update-checks", &on, "自动检查更新", false) {
-						setUpdateChecks(on)
-					}
+					a.settingSwitch("update-checks", &on, "自动检查更新", false, func() { setUpdateChecks(on) })
 				})
 				row("自动下载并安装", "在后台下载新版本，下次打开时生效", func() {
 					on := updateDownloads()
-					if a.settingSwitch("update-downloads", &on, "自动下载并安装", !updateChecks()) {
-						setUpdateDownloads(on)
-					}
+					a.settingSwitch("update-downloads", &on, "自动下载并安装", !updateChecks(), func() { setUpdateDownloads(on) })
 				})
 				row("当前版本 "+mygo.App.Version(), "", func() {
 					ui.Button("检查更新").Key("check-updates").OnClick(func() {

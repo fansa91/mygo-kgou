@@ -448,13 +448,11 @@ func (n *notch) expanded(tr *netease.Track, open, left float32) {
 	col.Translate(0, (1-open)*-10)
 	col.Children(func() {
 		ui.Row().Style(style.Gap(14), style.Align(style.Center)).Children(func() {
-			cov := ui.ButtonBase().Key("cover").Style(style.Width(60), style.Height(60)).Style(style.Radius(12)).FocusRing(false).Label("打开正在播放")
-			lift := style.Transform{}
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if cov.Hovered() {
-				lift.Scale = 1.05
-			}
-			cov.AnimatePose(lift, ui.Snappy)
+			cov := ui.ButtonBase().Key("cover").Style(
+				style.Width(60), style.Height(60), style.Radius(12),
+				style.Hover(style.Scale(1.05)),
+				ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy}),
+			).FocusRing(false).Label("打开正在播放")
 			in := artIn(cov, bitmap(art))
 			if in < 1 {
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state

@@ -83,10 +83,10 @@ func (a *app) captionsPane(tr *netease.Track, h float32) {
 func (a *app) captionsNote(text, button string, act func()) {
 	ui.Column().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(18)).Children(func() {
 		ui.Text(text).Style(style.FontSize(22), style.FontWeight(700), style.TextColor(white.Alpha(0.4)))
-		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if button != "" && pillButton(nil, button, white.Alpha(0.14), white).Clicked() {
-			act()
+		if button != "" {
+			pillButton(nil, button, white.Alpha(0.14), white).OnClick(func() {
+				act()
+			})
 		}
 	})
 }
@@ -148,10 +148,10 @@ func (a *app) captionSettings(row func(label, desc string, control func())) {
 	m := &a.captions.model
 	s := &a.settings
 	row("听书字幕", "播放节目时在本机转写语音，生成可滚动的字幕；转写时会多用一些电量", func() {
-		if a.settingSwitch("captions", &s.Captions, "听书字幕", !a.modelReady()) {
+		a.settingSwitch("captions", &s.Captions, "听书字幕", !a.modelReady(), func() {
 			a.changed()
 			a.syncCaptions()
-		}
+		})
 	})
 	var desc string
 	switch {

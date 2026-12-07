@@ -332,12 +332,7 @@ func (a *app) minePage() {
 		ui.Column().Style(style.Padding(0, pad)).Children(func() {
 			entry := func(key string, icon *ui.SVG, label string, act func()) {
 				// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				tile := ui.ButtonBase().Key(key).Style(style.Direction(style.Vertical), style.Gap(10), style.Align(style.Center), style.Justify(style.Center), style.Padding(16, 4), style.Radius(14), style.Background(p.hover)).FocusRing(false).Label(label)
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-				if tile.Hovered() {
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					tile.Style(style.Background(p.press))
-				}
+				tile := ui.ButtonBase().Key(key).Style(style.Direction(style.Vertical), style.Gap(10), style.Align(style.Center), style.Justify(style.Center), style.Padding(16, 4), style.Radius(14), style.Background(p.hover), style.Hover(style.Background(p.press))).FocusRing(false).Label(label)
 				tile.Children(func() {
 					// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Icon(icon).Style(style.Width(24), style.Height(24)).Style(style.TextColor(p.accent))
@@ -454,12 +449,7 @@ func vipDay(stamp string) string {
 // userRow is a user in a list, opening their page.
 func (a *app) userRow(u *netease.User) {
 	p := a.pal
-	row := ui.ButtonBase().Style(style.Padding(10, 12), style.Gap(14), style.Radius(10), style.Align(style.Center)).FocusRing(false).Label(u.Nickname)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if row.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Style(style.Background(p.hover))
-	}
+	row := ui.ButtonBase().Style(style.Padding(10, 12), style.Gap(14), style.Radius(10), style.Align(style.Center), style.Hover(style.Background(p.hover))).FocusRing(false).Label(u.Nickname)
 	row.Children(func() {
 		a.cover(u.AvatarURL, 120, 48, 24)
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(func() {

@@ -146,21 +146,24 @@ func (a *app) albumGrid(albums []netease.AlbumProfile) {
 func (a *app) albumCard(al *netease.AlbumProfile) {
 	p := a.pal
 	card := ui.ButtonBase().Style(style.Direction(style.Vertical), style.Gap(10), style.Align(style.Stretch)).FocusRing(false).Label(al.Name)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hovered := card.Hovered()
+	hovered := hoveredBy(card)
 	card.Children(func() {
-		art := ui.Box().Style(style.AspectRatio(1), style.Radius(10))
-		lift := style.Transform{}
-		if hovered {
-			lift = style.Transform{Y: -3}
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			art.Shadow(0, 12, 28, -6, p.cardShade)
-		} else {
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			art.Shadow(0, 2, 8, -2, p.cardShade)
-		}
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		art.AnimatePose(lift, ui.Snappy)
+		art := ui.Box().Style(
+			style.AspectRatio(1), style.Radius(10),
+			style.Y(func() float32 {
+				if hovered.Get() {
+					return -3
+				}
+				return 0
+			}),
+			style.Shadow(func() style.BoxShadow {
+				if hovered.Get() {
+					return style.BoxShadow{X: 0, Y: 12, Blur: 28, Spread: -6, Color: p.cardShade}
+				}
+				return style.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: -2, Color: p.cardShade}
+			}),
+			ui.Animate(&ui.Transition{Pose: true, Shadow: true, Animation: ui.Snappy}),
+		)
 		art.Children(func() { a.coverFill(al.PicURL, 400, 10) })
 		ui.Text(al.Name).Style(style.FontSize(13), style.FontWeight(500), style.MaxLines(2), style.LineHeight(1.35))
 		var meta []string

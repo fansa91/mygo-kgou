@@ -318,7 +318,7 @@ func (a *app) fmPage() {
 	p := a.pal
 	top, bottom := a.insets()
 	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.ScrollView().Key("fm").TrackScroll(&a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad, bottom+48, pagePad)).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
+	ui.ScrollView().Key("fm").TrackScroll(a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad, bottom+48, pagePad)).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
 		a.startMark()
 		defer a.endMark(c)
 		a.loadScenes()
@@ -436,16 +436,11 @@ func (a *app) fmCard() {
 					// TODO(mygo 1.0): likeButton no longer takes a context: give the key to the element it makes with .Key
 					a.likeButton(tr, 20, white.Alpha(0.8))
 					play := ui.ButtonBase().Key("play").Style(style.Width(56), style.Height(56)).Style(style.Align(style.Center), style.Justify(style.Center), style.Radius(999), style.Background(white), style.TextColor(style.Hex("#1d1d1f"))).Label("播放/暂停")
-					pose := style.Transform{}
-					// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					if play.Pressed() {
-						pose.Scale = 0.92
-					} else if play.Hovered() {
-						pose.Scale = 1.05
-					}
-					// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-					play.AnimatePose(pose, ui.Snappy)
+					play.Style(
+						style.Hover(style.Scale(1.05)),
+						style.Pressed(style.Scale(0.92)),
+						ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy}),
+					)
 					play.Children(func() { playPause(play, a.playing, 22) })
 					play.OnClick(func() {
 						pl.TogglePlay()

@@ -912,7 +912,6 @@ func (a *app) localGroupHeader(kind int, name, artist string, songs []netease.Tr
 // localHeader names the page, the folder it reads and how many songs are in
 // it, with what can be done with them all and a field to find one.
 func (a *app) localHeader() {
-	c := ui.Current()
 	p := a.pal
 	sub := "还没有扫描"
 	switch {
@@ -964,9 +963,9 @@ func (a *app) localHeader() {
 			})
 		}
 		// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
-		if pill(c.Key("local-dir"), iconFolder, pickLabel, p.hover.Over(p.bg), p.text).Clicked() {
+		pill(iconFolder, pickLabel, p.hover.Over(p.bg), p.text).Key("local-dir").OnClick(func() {
 			a.chooseLocalDir()
-		}
+		})
 		if addSongs {
 			// Reading a folder where it is does not stop adding a song from
 			// elsewhere, which the app keeps a copy of: an icon, as the row
@@ -977,17 +976,19 @@ func (a *app) localHeader() {
 			})
 		}
 		if len(a.localTracks) > 0 {
-			if pill(c.Key("local-play"), iconPlay, "播放全部", p.accent, p.onAccent).Clicked() {
+			pill(iconPlay, "播放全部", p.accent, p.onAccent).Key("local-play").OnClick(func() {
 				songs := a.localShown()
 				a.pl.PlayQueue(songs, firstPlayable(songs))
-			}
+			})
 			if a.phone {
 				// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 				iconButton(iconReload, 18, p.text, "重新扫描").OnClick(func() {
 					a.scanLocal()
 				})
-			} else if pill(c.Key("local-rescan"), iconReload, "重新扫描", p.hover.Over(p.bg), p.text).Clicked() {
-				a.scanLocal()
+			} else {
+				pill(iconReload, "重新扫描", p.hover.Over(p.bg), p.text).Key("local-rescan").OnClick(func() {
+					a.scanLocal()
+				})
 			}
 		}
 	}
@@ -1108,17 +1109,14 @@ func (a *app) localArtistCard(g localGroup) {
 	p := a.pal
 	ref := g
 	card := ui.ButtonBase().Style(s.Direction(s.Vertical), s.Grow(1), s.Gap(10), s.Align(s.Stretch)).FocusRing(false).Label(g.name)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hovered := card.Hovered()
+	hovered := hoveredBy(card)
 	card.Children(func() {
-		art := ui.Box().Style(s.AspectRatio(1), s.Radius(999))
-		if hovered {
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			art.Shadow(0, 12, 28, -6, p.cardShade)
-		} else {
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			art.Shadow(0, 2, 8, -2, p.cardShade)
-		}
+		art := ui.Box().Style(s.AspectRatio(1), s.Radius(999), s.Shadow(func() s.BoxShadow {
+			if hovered.Get() {
+				return s.BoxShadow{X: 0, Y: 12, Blur: 28, Spread: -6, Color: p.cardShade}
+			}
+			return s.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: -2, Color: p.cardShade}
+		}), ui.Animate(&ui.Transition{Shadow: true, Animation: ui.Snappy}))
 		art.Children(func() { a.coverFill(g.cover, 400, 999) })
 		ui.Text(g.name).Style(s.FontSize(13), s.FontWeight(500), s.SingleLine(true), s.AlignSelf(s.Center))
 		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -1134,17 +1132,14 @@ func (a *app) localArtistCard(g localGroup) {
 func (a *app) localAlbumCard(g localGroup) {
 	p := a.pal
 	card := ui.ButtonBase().Style(s.Direction(s.Vertical), s.Grow(1), s.Gap(10), s.Align(s.Stretch)).FocusRing(false).Label(g.name)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hovered := card.Hovered()
+	hovered := hoveredBy(card)
 	card.Children(func() {
-		art := ui.Box().Style(s.AspectRatio(1), s.Radius(10))
-		if hovered {
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			art.Shadow(0, 12, 28, -6, p.cardShade)
-		} else {
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			art.Shadow(0, 2, 8, -2, p.cardShade)
-		}
+		art := ui.Box().Style(s.AspectRatio(1), s.Radius(10), s.Shadow(func() s.BoxShadow {
+			if hovered.Get() {
+				return s.BoxShadow{X: 0, Y: 12, Blur: 28, Spread: -6, Color: p.cardShade}
+			}
+			return s.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: -2, Color: p.cardShade}
+		}), ui.Animate(&ui.Transition{Shadow: true, Animation: ui.Snappy}))
 		art.Children(func() { a.coverFill(g.cover, 400, 10) })
 		ui.Text(g.name).Style(s.FontSize(13), s.FontWeight(500), s.MaxLines(2), s.LineHeight(1.35))
 		meta := g.artist

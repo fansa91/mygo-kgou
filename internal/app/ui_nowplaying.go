@@ -162,13 +162,15 @@ func (a *app) nowPlayingView() {
 	// has no pointer to hover: there, the close chevron and the pane tabs
 	// stay shown, or a listener could neither leave Now Playing nor reach
 	// the lyrics or the queue.
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	pointerIn := root.Hovered() || a.phone
+	pointerIn := hoveredBy(root)
+	if a.phone {
+		pointerIn.Set(true)
+	}
 	root.Children(func() {
 		a.backdrop(shown, tint)
 		// Over the backdrop, which is positioned too: positioned elements
 		// paint over those in the flow.
-		ui.Column().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0)).Children(func() { a.nowPlayingBody(tr, art, accent, w, h, pointerIn) })
+		ui.Column().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0)).Children(func() { a.nowPlayingBody(tr, art, accent, w, h, pointerIn.Get()) })
 	})
 	if a.phone {
 		a.npPhoneSheets(tr)
@@ -630,11 +632,7 @@ func (a *app) npPaneShortcut(key string, icon *ui.SVG, label string, pane int) {
 	// TODO(mygo 1.0): .TextColor(white.Alpha(0.85)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.ButtonBase().Key(key).Style(mygostyle.Direction(mygostyle.Horizontal), mygostyle.Gap(8), mygostyle.Padding(9, 18), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Background(white.Alpha(0.08)), mygostyle.TextColor(white.Alpha(0.85))).FocusRing(false).Label(label + "按钮")
 
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Style(mygostyle.Background(white.Alpha(0.16)))
-	}
+	b.Style(mygostyle.Hover(mygostyle.Background(white.Alpha(0.16))), ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}}))
 	b.Children(func() {
 		ui.Icon(icon).Style(mygostyle.Width(16), mygostyle.Height(16))
 		ui.Text(label).Style(mygostyle.FontSize(13), mygostyle.FontWeight(600), mygostyle.SingleLine(true))
@@ -816,15 +814,29 @@ func (a *app) radioChip(name string) {
 		icon, exit = iconHeartFill, "退出心动模式"
 	}
 	chip := ui.ButtonBase().Key("radio-chip").Style(mygostyle.Gap(5), mygostyle.Padding(3, 6, 3, 8), mygostyle.Margin(0, 0, 4, -8), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center), mygostyle.AlignSelf(mygostyle.Start)).FocusRing(false).Label(exit).Tooltip(exit)
-	bg, fg, cross := mygostyle.Transparent, white.Alpha(0.6), float32(0.5)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if chip.Hovered() {
-		bg, fg, cross = white.Alpha(0.12), white.Alpha(0.85), 1
+	hovered := hoveredBy(chip)
+	fg := func() mygostyle.Color {
+		if hovered.Get() {
+			return white.Alpha(0.85)
+		}
+		return white.Alpha(0.6)
 	}
-	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	chip.Style(mygostyle.Background(chip.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))).Style(mygostyle.TextColor(fg))
+	cross := func() float32 {
+		if hovered.Get() {
+			return 1
+		}
+		return 0.5
+	}
+	chip.Style(
+		mygostyle.Background(func() mygostyle.Color {
+			if hovered.Get() {
+				return white.Alpha(0.12)
+			}
+			return mygostyle.Transparent
+		}),
+		mygostyle.TextColor(fg),
+		ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}}),
+	)
 	chip.Children(func() {
 		ui.Icon(icon).Style(mygostyle.Width(12), mygostyle.Height(12))
 		ui.Text(radioLabel(name)).Style(mygostyle.FontSize(11.5), mygostyle.FontWeight(700), mygostyle.LetterSpacing(0.3))
@@ -916,16 +928,22 @@ func (a *app) stageBar(tr *netease.Track, art *artwork, accent mygostyle.Color) 
 
 func (a *app) paneTab(i int, label string) {
 	b := ui.ButtonBase().Key(i).Style(mygostyle.Padding(6, 14), mygostyle.Radius(999)).FocusRing(false).Label(label)
-	bg, fg := mygostyle.Transparent, white.Alpha(0.55)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if a.npPane == i {
-		bg, fg = white.Alpha(0.14), white
-	} else if b.Hovered() {
-		bg = white.Alpha(0.06)
+	chosen := a.npPane == i
+	fg := white.Alpha(0.55)
+	if chosen {
+		fg = white
 	}
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(mygostyle.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond})))
+	b.Style(
+		mygostyle.Background(func() mygostyle.Color {
+			if chosen {
+				return white.Alpha(0.14)
+			}
+			return mygostyle.Transparent
+		}),
+		mygostyle.Hover(mygostyle.Background(white.Alpha(0.06))),
+		mygostyle.TextColor(fg),
+		ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}}),
+	)
 	b.Children(func() {
 		if i != paneComments {
 			// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -1010,25 +1028,29 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) {
 		if !showable {
 			btn.Disabled(true)
 		}
-		bg := white.Alpha(0.08)
 		fg := white.Alpha(0.55)
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if on {
-			bg, fg = white.Alpha(0.18), white
-		} else if btn.Hovered() && showable {
-			bg, fg = white.Alpha(0.12), white.Alpha(0.85)
+			fg = white
 		}
-		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		btn.Style(mygostyle.Background(btn.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))).Style(mygostyle.TextColor(fg))
+		btn.Style(
+			mygostyle.Background(func() mygostyle.Color {
+				if on {
+					return white.Alpha(0.18)
+				}
+				return white.Alpha(0.08)
+			}),
+			mygostyle.TextColor(fg),
+			mygostyle.Hover(mygostyle.Background(white.Alpha(0.12)), mygostyle.TextColor(white.Alpha(0.85))),
+			ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}}),
+		)
 		btn.Children(func() {
 			ui.Text(label).Style(mygostyle.FontSize(11.5), mygostyle.FontWeight(600))
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if btn.Clicked() && showable {
-			a.settings.LyricsTrans = !a.settings.LyricsTrans
-			a.settings.save()
+		if showable {
+			btn.OnClick(func() {
+				a.settings.LyricsTrans = !a.settings.LyricsTrans
+				a.settings.save()
+			})
 		}
 	})
 
@@ -1076,28 +1098,18 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 			for i, l := range lines {
 				line := ui.ButtonBase().Key(i).Style(mygostyle.Direction(mygostyle.Vertical), mygostyle.Align(mygostyle.Start), mygostyle.Padding(10, 12), mygostyle.Radius(12), mygostyle.Gap(6)).FocusRing(false).Label(l.Text)
 				on := i == cur
-				alpha := float32(0.28)
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-				if on {
-					alpha = 1
-				} else if line.Hovered() {
-					alpha = 0.55
-				}
-				if st.quiet {
-					// Nearly gone under a hot comment.
-					alpha *= quietFaded
-				}
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-				if line.Hovered() {
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					line.Style(mygostyle.Background(white.Alpha(0.06)))
-				}
+				// The line sung stands out; the pointer marks the one under
+				// it, as it may be clicked to seek there.
 				scale := float32(0.94)
 				if on {
 					scale = 1
 				}
-				// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
-				line.TransformOrigin(0, 0.5).AnimatePose(mygostyle.Transform{Scale: scale}, ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.1}})
+				line.Style(
+					mygostyle.Origin(0, 0.5),
+					mygostyle.Scale(scale),
+					mygostyle.Hover(mygostyle.Background(white.Alpha(0.06))),
+					ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.1}}}),
+				)
 				line.Children(func() {
 					// The line fades as a pose, in frames that only paint, rather
 					// than building the view at the display's rate as it does.
@@ -1275,14 +1287,10 @@ func (a *app) queuePane() {
 		playing := r == at
 		row := ui.ButtonBase().Key(i).Style(mygostyle.Height(58), mygostyle.Padding(0, 10, 0, 10), mygostyle.Gap(14), mygostyle.Radius(12), mygostyle.Align(mygostyle.Center)).FocusRing(false).Label(tr.Name)
 		a.songContext(row, tr, 0)
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		switch {
-		case playing:
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		if playing {
 			row.Style(mygostyle.Background(white.Alpha(0.12)))
-		case row.Hovered():
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			row.Style(mygostyle.Background(white.Alpha(0.08)))
+		} else {
+			row.Style(mygostyle.Hover(mygostyle.Background(white.Alpha(0.08))))
 		}
 		if !tr.Playable() {
 			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
@@ -1297,9 +1305,10 @@ func (a *app) queuePane() {
 			// TODO(mygo 1.0): .TextColor(white.Alpha(0.4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(clock(tr.Length())).Style(mygostyle.FontSize(12), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.4)))
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if row.Clicked() && tr.Playable() && !playing {
-			pl.Jump(i)
+		if tr.Playable() && !playing {
+			row.OnClick(func() {
+				pl.Jump(i)
+			})
 		}
 	}).Key("queue").
 		Style(mygostyle.Grow(1), mygostyle.Padding(8, 8, 40, 0), mygostyle.Gap(2))

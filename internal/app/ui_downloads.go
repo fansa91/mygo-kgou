@@ -90,14 +90,14 @@ func (a *app) downloadRow(t *downloadTask) {
 		case dlDone:
 			// Off a phone the file is shown in its folder; on one there is
 			// no folder to show, and the file is shared instead.
-			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if a.phone {
 				ui.Button("分享").Key("share").OnClick(func() {
 					a.shareFile(t.name)
 				})
-			} else if iconButton(iconFolder, 15, p.muted, "在文件夹中显示").Clicked() {
-				a.downloads().reveal(t.name)
+			} else {
+				iconButton(iconFolder, 15, p.muted, "在文件夹中显示").OnClick(func() {
+					a.downloads().reveal(t.name)
+				})
 			}
 		case dlFailed:
 			ui.Button("重试").Key("retry").OnClick(func() {

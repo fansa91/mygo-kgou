@@ -54,12 +54,7 @@ func (a *app) artistLinks(tr *netease.Track, color, hover style.Color, album ...
 
 // link is text in a RichText that opens a page.
 func (a *app) link(text string, color, hover style.Color, r route) {
-	link := ui.Link(text, "").Style(style.TextColor(color))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if link.Hovered() {
-		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-		link.Style(style.TextColor(hover))
-	}
+	link := ui.Link(text, "").Style(style.TextColor(color), style.Hover(style.TextColor(hover)))
 	// Once built: a song's row is in a list, which a new page resets.
 	link.OnClick(func() { a.openPage(r) })
 }
@@ -330,7 +325,7 @@ func (a *app) scrollPage(content func()) {
 	c := ui.Current()
 	top, bottom := a.insets()
 	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.ScrollView().Key(a.route).TrackScroll(&a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, a.listPad(), bottom+32, a.listPad())).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
+	ui.ScrollView().Key(a.route).TrackScroll(a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, a.listPad(), bottom+32, a.listPad())).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
 		a.startMark()
 		defer a.endMark(c)
 		content()
@@ -346,7 +341,7 @@ func (a *app) scrollPageFlush(content func()) {
 	c := ui.Current()
 	top, bottom := a.insets()
 	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.ScrollView().Key(a.route).TrackScroll(&a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, 0, bottom+32, 0)).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
+	ui.ScrollView().Key(a.route).TrackScroll(a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, 0, bottom+32, 0)).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
 		a.startMark()
 		defer a.endMark(c)
 		content()

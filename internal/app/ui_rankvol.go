@@ -119,18 +119,19 @@ func (a *app) rankVolItems(pl *netease.Playlist) func(m *ui.Menu) {
 			if v.ID == cur {
 				label += "（当前）"
 			}
-			if m.Item(label).Chosen() {
+			v := v
+			m.Item(label).OnClick(func() {
 				a.openRankVol(pl, v)
-			}
+			})
 		}
 		m.Separator()
 		if cur == 0 {
 			m.Item("最新一期").Disabled(true)
 			return
 		}
-		if m.Item("回到最新一期").Chosen() {
+		m.Item("回到最新一期").OnClick(func() {
 			a.closeRankVol(pl)
-		}
+		})
 	}
 }
 

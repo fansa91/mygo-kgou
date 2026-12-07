@@ -350,20 +350,12 @@ func removeTrack(tracks []netease.Track, id int64) []netease.Track {
 // it here, which is copying its name, playing it, and taking it out of the
 // cloud.
 func (a *app) cloudItems(m *ui.Menu, tr *netease.Track) {
-	if m.Item("复制歌名").Chosen() {
-		copyText(tr.Name)
-	}
-	if m.Item("复制歌名和歌手").Chosen() {
-		copyText(tr.Name + " - " + tr.ArtistNames())
-	}
+	m.Item("复制歌名").OnClick(func() { copyText(tr.Name) })
+	m.Item("复制歌名和歌手").OnClick(func() { copyText(tr.Name + " - " + tr.ArtistNames()) })
 	m.Separator()
-	if m.Item("下载").Chosen() {
-		a.downloads().add([]netease.Track{*tr})
-	}
+	m.Item("下载").OnClick(func() { a.downloads().add([]netease.Track{*tr}) })
 	m.Separator()
-	if m.Item("从云盘删除").Chosen() {
-		a.deleteCloud(tr)
-	}
+	m.Item("从云盘删除").OnClick(func() { a.deleteCloud(tr) })
 }
 
 // cloudSize is how many bytes the cloud's songs take, as it listed them.

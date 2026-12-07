@@ -564,21 +564,18 @@ func (a *app) searchLiveField(height float32, results bool) ui.Element {
 func (a *app) artistCard(ar *netease.ArtistProfile) {
 	p := a.pal
 	card := ui.ButtonBase().Style(style.Direction(style.Vertical), style.Gap(10), style.Align(style.Stretch)).FocusRing(false).Label(ar.Name)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hovered := card.Hovered()
+	hovered := hoveredBy(card)
 	card.Children(func() {
 		photo := ar.Avatar
 		if photo == "" {
 			photo = ar.PicURL
 		}
-		art := ui.Box().Style(style.AspectRatio(1), style.Radius(999))
-		if hovered {
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			art.Shadow(0, 12, 28, -6, p.cardShade)
-		} else {
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-			art.Shadow(0, 2, 8, -2, p.cardShade)
-		}
+		art := ui.Box().Style(style.AspectRatio(1), style.Radius(999), style.Shadow(func() style.BoxShadow {
+			if hovered.Get() {
+				return style.BoxShadow{X: 0, Y: 12, Blur: 28, Spread: -6, Color: p.cardShade}
+			}
+			return style.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: -2, Color: p.cardShade}
+		}), ui.Animate(&ui.Transition{Shadow: true, Animation: ui.Snappy}))
 		art.Children(func() { a.coverFill(photo, 400, 999) })
 		ui.Text(ar.Name).Style(style.FontSize(13), style.FontWeight(500), style.SingleLine(true), style.AlignSelf(style.Center))
 	})
@@ -596,9 +593,7 @@ func (a *app) foundPlaylistCard(pl *netease.Playlist) {
 		sub += " · " + pl.Creator.Nickname
 	}
 	open := func() { a.open(route{page: pagePlaylist, id: pl.ID}) }
-	if a.coverCard(pl.Name, pl.Cover(), pl.PlayCount, sub, func() { a.loadPlaylist(pl.ID, true) }, open, nil) {
-		open()
-	}
+	a.coverCard(pl.Name, pl.Cover(), pl.PlayCount, sub, func() { a.loadPlaylist(pl.ID, true) }, open, nil, open)
 }
 
 // discoverPage is the phone's 发现 tab when nothing has been searched: a
@@ -694,13 +689,11 @@ func (a *app) tipsList(q string) {
 		a.suggest(q)
 	}
 	word := func(key, label, shown string) {
-		b := ui.ButtonBase().Key(key).Style(style.Height(46), style.Width(style.Fill), style.Padding(0, 14, 0, 14), style.Gap(10), style.Align(style.Center), style.Justify(style.Start)).FocusRing(false).Label(shown)
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		if b.Hovered() || b.Pressed() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Style(style.Background(p.press))
-		}
+		b := ui.ButtonBase().Key(key).Style(
+			style.Height(46), style.Width(style.Fill), style.Padding(0, 14, 0, 14), style.Gap(10),
+			style.Align(style.Center), style.Justify(style.Start),
+			style.Hover(style.Background(p.press)), style.Pressed(style.Background(p.press)),
+		).FocusRing(false).Label(shown)
 		b.Children(func() {
 			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(iconSearch).Style(style.Width(15), style.Height(15)).Style(style.TextColor(p.muted))

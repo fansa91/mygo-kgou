@@ -196,30 +196,35 @@ func (a *app) likeButton(tr *netease.Track, size float32, color s.Color) ui.Elem
 	wrap := ui.Box().Style(s.Align(s.Center), s.Justify(s.Center))
 	var b ui.Element
 	wrap.Children(func() { b = iconButton(icon, size, color, label) })
-	scale := b.AnimateTo("pop", 1, ui.Animation{Spring: ui.SpringOptions{Duration: 550 * time.Millisecond, Bounce: 0.55}})
-	b.Scale(scale, scale)
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	burst := ui.Local(wrap, "burst", func() time.Time { return time.Time{} })
-	if b.Clicked() {
+	popAnim := ui.Animation{Spring: ui.SpringOptions{Duration: 550 * time.Millisecond, Bounce: 0.55}}
+	pop := ui.NewAnimated(1, popAnim)
+	b.Style(s.Scale(pop.Get))
+	// The burst is a moment the heart remembers, drawn over it as the
+	// confetti flies: zero while none flies.
+	burst := ui.NewSignal(time.Time{})
+	b.OnClick(func() {
 		switch {
 		case a.profile == nil:
 		case liked:
-			b.Jump("pop", 0.8)
+			pop.Jump(0.8)
+			pop.Animate(1, popAnim)
 		default:
-			b.Jump("pop", 0.2)
-			*burst = c.Now()
+			pop.Jump(0.2)
+			pop.Animate(1, popAnim)
+			burst.Set(c.Now())
+			wrap.Repaint()
 		}
 		a.toggleLike(tr)
-	}
-	// TODO(mygo 1.0): .IsZero is not in 1.0: see docs/ui/migration.md
-	if !burst.IsZero() {
-		start, accent := *burst, a.pal.accent
-		wrap.DrawOver(func(p *ui.Painter, r ui.Rect) {
-			if drawBurst(p, r, size, p.Now().Sub(start), accent) {
-				p.AnimationFrame()
-			}
-		})
-	}
+	})
+	wrap.DrawOver(func(p *ui.Painter, r ui.Rect) {
+		start := burst.Peek()
+		if start.IsZero() {
+			return
+		}
+		if drawBurst(p, r, size, p.Now().Sub(start), a.pal.accent) {
+			p.AnimationFrame()
+		}
+	})
 	return wrap
 }
 

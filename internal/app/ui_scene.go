@@ -75,14 +75,11 @@ func (a *app) sceneCards() {
 func (a *app) sceneCard(s *netease.Scene) {
 	on := a.pl.Radio() == sceneRadio(s.ID)
 	starting := a.radioStarting == sceneRadio(s.ID)
-	card := ui.ButtonBase().Style(style.Height(124), style.Radius(14)).FocusRing(false).Label(s.Title)
-	pose := style.Transform{}
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if card.Hovered() {
-		pose = style.Transform{Scale: 1.015}
-	}
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	card.AnimatePose(pose, ui.Snappy)
+	card := ui.ButtonBase().Style(
+		style.Height(124), style.Radius(14),
+		style.Hover(style.Scale(1.015)),
+		ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy}),
+	).FocusRing(false).Label(s.Title)
 	card.Children(func() {
 		// TODO(mygo 1.0): .Background(a.pal.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(14), style.Background(a.pal.hover)).Children(func() {

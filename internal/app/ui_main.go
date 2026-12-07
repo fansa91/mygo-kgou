@@ -264,7 +264,7 @@ func (a *app) sidebar() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(top, 14, 14, 14), s.Gap(4)).DragWindow().Children(func() {
 		a.searchField()
 
-		ui.ScrollView().Key("nav").TrackScroll(&a.navScroll).Style(s.Grow(1), s.Margin(0, -6), s.Padding(0, 6), s.Gap(4)).Children(func() {
+		ui.ScrollView().Key("nav").TrackScroll(a.navScroll).Style(s.Grow(1), s.Margin(0, -6), s.Padding(0, 6), s.Gap(4)).Children(func() {
 			a.navItem(iconHome, "为你推荐", route{page: pageHome})
 			a.navItem(iconDaily, "每日推荐", route{page: pageDaily})
 			a.navItem(iconRadio, "私人 FM", route{page: pageFM})
@@ -292,18 +292,17 @@ func (a *app) sidebar() {
 func (a *app) navItem(icon *ui.SVG, label string, r route) {
 	p := a.pal
 	selected := a.route.page == r.page && a.route.id == r.id && !a.nowPlaying
-	b := ui.ButtonBase().Key(label).Style(s.Height(34), s.Padding(0, 10, 0, 10), s.Gap(10), s.Radius(8), s.Align(s.Center), s.Justify(s.Start)).FocusRing(false)
-	bg := s.Transparent
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case selected:
-		bg = p.press
-	case b.Hovered():
-		bg = p.hover
-	}
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Style(s.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond})))
+	b := ui.ButtonBase().Key(label).Style(
+		s.Height(34), s.Padding(0, 10, 0, 10), s.Gap(10), s.Radius(8), s.Align(s.Center), s.Justify(s.Start),
+		s.Background(func() s.Color {
+			if selected {
+				return p.press
+			}
+			return s.Transparent
+		}),
+		s.Hover(s.Background(p.hover)),
+		ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}}),
+	).FocusRing(false)
 	color := p.text
 	if selected {
 		color = p.accent
@@ -322,14 +321,11 @@ func (a *app) navItem(icon *ui.SVG, label string, r route) {
 func (a *app) sidebarNowPlaying(tr *netease.Track) {
 	p := a.pal
 	card := ui.ButtonBase().Key("np-card").Style(s.Gap(10), s.Padding(8), s.Radius(12), s.Align(s.Center)).FocusRing(false).Label("正在播放")
-	bg := p.hover
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if card.Hovered() {
-		bg = p.press
-	}
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	card.Style(s.Background(card.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond})))
+	card.Style(
+		s.Background(p.hover),
+		s.Hover(s.Background(p.press)),
+		ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}}),
+	)
 	card.Children(func() {
 		// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		a.cover(tr.Album.PicURL, 96, 40, 6).Style(s.Shadow(s.BoxShadow{X: 0, Y: 2, Blur: 6, Spread: 0, Color: p.cardShade}))
@@ -417,12 +413,9 @@ func (a *app) endMark() {
 
 // edgeShown returns how much of a scroll edge shows over el: fully while
 // content is under its bar, and none at rest, as AppKit shows its edges.
-func edgeShown(el ui.Element, under bool) float32 {
-	target := float32(0)
-	if under {
-		target = 1
-	}
-	return el.AnimateTo("shown", target, ui.Animation{Duration: 180 * time.Millisecond})
+func edgeShown(under bool) *ui.Animated {
+	target := b2f(under)
+	return ui.AnimateTo(func() float32 { return target }, ui.Animation{Duration: 180 * time.Millisecond})
 }
 
 // pageTop is the strip over the top of a page, frosting what scrolls under
@@ -434,7 +427,7 @@ func (a *app) pageTop() {
 	edge := ui.Box().Key("top-edge").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(top)).DragWindow().
 		Material(glass.ScrollEdge{Hard: true, Background: a.pal.bg})
 	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-	edge.Style(ui.LiveOpacity(edgeShown(edge, a.underTop)))
+	edge.Style(ui.LiveOpacity(edgeShown(a.underTop)))
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(a.history) > 0 || len(a.forward) > 0 {
 		// TODO(mygo 1.0): .Height(topBar()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -448,10 +441,10 @@ func (a *app) pageTop() {
 			back.OnClick(func() {
 				a.back()
 			})
-			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if len(a.forward) > 0 && iconButton(iconForward, 18, a.pal.muted, "前进").Clicked() {
-				a.goForward()
+			if len(a.forward) > 0 {
+				iconButton(iconForward, 18, a.pal.muted, "前进").OnClick(func() {
+					a.goForward()
+				})
 			}
 		})
 	}
@@ -534,10 +527,8 @@ func (a *app) centered(err string, retry func()) {
 	ui.Column().Style(s.Grow(1), s.Padding(top, 0, bottom, 0), s.Align(s.Center), s.Justify(s.Center), s.Gap(12)).Children(func() {
 		// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(err).Style(s.TextColor(a.pal.muted), s.FontSize(13))
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if retry != nil && ui.Button("重试").Clicked() {
-			retry()
+		if retry != nil {
+			ui.Button("重试").OnClick(retry)
 		}
 	})
 }
