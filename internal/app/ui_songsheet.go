@@ -3,6 +3,7 @@ package app
 import (
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/mobile"
 
@@ -12,7 +13,7 @@ import (
 // songSheetView shows the song the listener long-pressed, in the phone's
 // bottom sheet rather than the desktop's big system menu. A second sheet
 // asks which playlist to add it to, since a sheet has no submenus.
-func (a *app) songSheetView(c *ui.Context) {
+func (a *app) songSheetView() {
 	if !a.phone {
 		return
 	}
@@ -42,7 +43,7 @@ func (a *app) songSheetView(c *ui.Context) {
 			}
 			toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: act.run})
 		}
-		a.sheetActions(c, &s.open, s.track.Name, a.nowPlaying, toSheet)
+		a.sheetActions(&s.open, s.track.Name, a.nowPlaying, toSheet)
 	}
 	if s.subOpen {
 		toSheet := make([]mobile.Action, 0, len(s.subActs))
@@ -50,7 +51,7 @@ func (a *app) songSheetView(c *ui.Context) {
 			act := s.subActs[i]
 			toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: act.run})
 		}
-		a.sheetActions(c, &s.subOpen, s.subTitle, a.nowPlaying, toSheet)
+		a.sheetActions(&s.subOpen, s.subTitle, a.nowPlaying, toSheet)
 	}
 	if s.askPlaylist {
 		tr := s.track
@@ -60,7 +61,7 @@ func (a *app) songSheetView(c *ui.Context) {
 			act := acts[i]
 			toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: act.run})
 		}
-		a.sheetActions(c, &s.askPlaylist, "添加到歌单", a.nowPlaying, toSheet)
+		a.sheetActions(&s.askPlaylist, "添加到歌单", a.nowPlaying, toSheet)
 	}
 }
 
@@ -81,13 +82,13 @@ func (a *app) songContext(row ui.Element, tr *netease.Track, pid int64) {
 
 // songMenu is the three dots of a song, on a phone opening the same sheet
 // a long press does.
-func (a *app) songMenu(c *ui.Context, tr *netease.Track, size float32, color ui.Color) ui.Element {
-	b := iconButton(c, iconMore, size, color, "更多")
+func (a *app) songMenu(tr *netease.Track, size float32, color style.Color) ui.Element {
+	b := iconButton(iconMore, size, color, "更多")
 	if a.phone {
-		if b.Clicked() {
+		b.OnClick(func() {
 			s := &a.songSheet
 			s.track, s.pid, s.open = *tr, 0, true
-		}
+		})
 	} else {
 		b.Menu(a.songItems(tr, 0))
 	}

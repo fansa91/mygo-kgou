@@ -4,6 +4,7 @@ import (
 	"math"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -181,7 +182,8 @@ func (a *app) programLikesAnswered(uid int64, asked []int64, liked map[int64]boo
 // likeButton is a heart that likes tr: filled in red once liked. Liking
 // pops it in on a spring while a ring swells around it and confetti flies
 // out; unliking lets it give a little.
-func (a *app) likeButton(c *ui.Context, tr *netease.Track, size float32, color ui.Color) ui.Element {
+func (a *app) likeButton(tr *netease.Track, size float32, color s.Color) ui.Element {
+	c := ui.Current()
 	if tr.ProgramID != 0 {
 		a.askProgramLikes([]int64{tr.ProgramID})
 	}
@@ -191,11 +193,12 @@ func (a *app) likeButton(c *ui.Context, tr *netease.Track, size float32, color u
 		icon, color, label = iconHeartFill, a.pal.accent, "取消喜欢"
 	}
 	// The burst goes on a wrapper, which the heart's pop does not scale.
-	wrap := ui.Box(c).Center()
+	wrap := ui.Box().Style(s.Align(s.Center), s.Justify(s.Center))
 	var b ui.Element
-	wrap.Children(func() { b = iconButton(c, icon, size, color, label) })
+	wrap.Children(func() { b = iconButton(icon, size, color, label) })
 	scale := b.AnimateTo("pop", 1, ui.Animation{Spring: ui.SpringOptions{Duration: 550 * time.Millisecond, Bounce: 0.55}})
 	b.Scale(scale, scale)
+	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	burst := ui.Local(wrap, "burst", func() time.Time { return time.Time{} })
 	if b.Clicked() {
 		switch {
@@ -208,6 +211,7 @@ func (a *app) likeButton(c *ui.Context, tr *netease.Track, size float32, color u
 		}
 		a.toggleLike(tr)
 	}
+	// TODO(mygo 1.0): .IsZero is not in 1.0: see docs/ui/migration.md
 	if !burst.IsZero() {
 		start, accent := *burst, a.pal.accent
 		wrap.DrawOver(func(p *ui.Painter, r ui.Rect) {
@@ -220,16 +224,16 @@ func (a *app) likeButton(c *ui.Context, tr *netease.Track, size float32, color u
 }
 
 // burstColors are the confetti's colors, around the heart's red.
-var burstColors = []ui.Color{
-	ui.Hex("#ff4d6d"), ui.Hex("#ff9f1c"), ui.Hex("#ffd166"),
-	ui.Hex("#c77dff"), ui.Hex("#4cc9f0"), ui.Hex("#ff70a6"),
+var burstColors = []s.Color{
+	s.Hex("#ff4d6d"), s.Hex("#ff9f1c"), s.Hex("#ffd166"),
+	s.Hex("#c77dff"), s.Hex("#4cc9f0"), s.Hex("#ff70a6"),
 }
 
 const burstTime = 750 * time.Millisecond
 
 // drawBurst draws the burst of a heart of size in r, at elapsed since the
 // like, and reports whether it goes on.
-func drawBurst(p *ui.Painter, r ui.Rect, size float32, elapsed time.Duration, accent ui.Color) bool {
+func drawBurst(p *ui.Painter, r ui.Rect, size float32, elapsed time.Duration, accent s.Color) bool {
 	t := float32(elapsed) / float32(burstTime)
 	if t >= 1 || t < 0 {
 		return false

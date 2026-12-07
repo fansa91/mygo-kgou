@@ -1,6 +1,7 @@
 package app
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -91,15 +92,15 @@ func (a *app) downloadSelected() {
 // selectBar is the bar over the player that shows, and takes, the select:
 // how many are marked, select all or none, and download them at once. It
 // comes with the select, which a song's menu offers, and goes with it.
-func (a *app) selectBar(c *ui.Context) {
+func (a *app) selectBar() {
 	if !a.selectPage() || !a.selecting {
 		return
 	}
 	p := a.pal
-	ui.Row(c.Key("select-bar")).Absolute().Left(0).Right(0).Bottom(playerBarHeight).
-		Height(48).PaddingX(20).Gap(14).AlignItems(ui.Center).
-		Background(p.sidebar).BorderWidth(0, 1, 0, 0).BorderColor(p.hairline).Children(func() {
-		a.selectActions(c, false)
+	// TODO(mygo 1.0): .Background(p.sidebar) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .BorderColor(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Key("select-bar").Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(playerBarHeight), s.Height(48), s.Padding(0, 20, 0, 20), s.Gap(14), s.Align(s.Center), s.Background(p.sidebar), s.BorderColor(p.hairline), s.BorderWidth(0, 1, 0, 0)).Children(func() {
+		a.selectActions(false)
 	})
 }
 
@@ -108,31 +109,34 @@ func (a *app) selectBar(c *ui.Context) {
 // desktop's player bar: a phone has no such bar, and the select had no bar
 // at all there — a page could be put into selecting with no way to mark all
 // of it, to download, or to leave.
-func (a *app) selectBarPhone(c *ui.Context) {
+func (a *app) selectBarPhone() {
 	if !a.selectPage() || !a.selecting {
 		return
 	}
 	p := a.pal
-	ui.Row(c.Key("select-bar")).FillWidth().Padding(8, 12).Gap(8).AlignItems(ui.Center).
-		Background(p.sidebar).BorderWidth(0, 1, 0, 0).BorderColor(p.hairline).Children(func() {
-		a.selectActions(c, true)
+	// TODO(mygo 1.0): .Background(p.sidebar) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .BorderColor(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Key("select-bar").Style(s.Width(s.Fill), s.Padding(8, 12), s.Gap(8), s.Align(s.Center), s.Background(p.sidebar), s.BorderColor(p.hairline), s.BorderWidth(0, 1, 0, 0)).Children(func() {
+		a.selectActions(true)
 	})
 }
 
 // selectActions is what both bars hold: what is marked, the two ways to mark
 // more or none, where the marked songs go, and the way out. compact is the
 // phone's, where three full-size pills and a count run off the screen.
-func (a *app) selectActions(c *ui.Context, compact bool) {
+func (a *app) selectActions(compact bool) {
 	p := a.pal
 	// Selecting: what is marked, how to mark it all, and where it goes.
 	n := len(a.selected)
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if n > 0 {
-		ui.Textf(c, "已选 %d 首", n).FontSize(13).FontWeight(600)
+		ui.Textf("已选 %d 首", n).Style(s.FontSize(13), s.FontWeight(600))
 	} else {
-		ui.Text(c, "点歌曲勾选，或全选").FontSize(13).TextColor(p.muted)
+		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text("点歌曲勾选，或全选").Style(s.FontSize(13), s.TextColor(p.muted))
 	}
 	if compact {
-		ui.Spacer(c)
+		ui.Spacer()
 	}
 	// All or none of the list's songs.
 	markedAll := false
@@ -149,39 +153,47 @@ func (a *app) selectActions(c *ui.Context, compact bool) {
 	if !markedAll {
 		allLabel = "全选"
 	}
-	if pillButtonSized(c.Key("select-all"), iconCheck, allLabel, p.hover.Over(p.bg), p.text, compact).Clicked() {
+	// TODO(mygo 1.0): pillButtonSized no longer takes a context: give the key to the element it makes with .Key
+	pillButtonSized(iconCheck, allLabel, p.hover.Over(p.bg), p.text, compact).OnClick(func() {
 		a.selectAll()
-	}
+	})
 	// The marked songs to the downloads. A phone has no room for the
 	// words and the count both.
 	dlLabel := "下载所选"
 	if compact {
 		dlLabel = "下载"
 	}
-	dl := pillButtonSized(c.Key("select-download"), iconDown, dlLabel, p.accent, p.onAccent, compact)
+	// TODO(mygo 1.0): pillButtonSized no longer takes a context: give the key to the element it makes with .Key
+	dl := pillButtonSized(iconDown, dlLabel, p.accent, p.onAccent, compact)
 	if n == 0 {
-		dl.Disabled(true).Opacity(0.5)
+		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		dl.Disabled(true).Style(ui.LiveOpacity(0.5))
 	}
-	if dl.Clicked() {
+	dl.OnClick(func() {
 		a.downloadSelected()
-	}
+	})
 	// Back to the list playing.
-	if pillButtonSized(c.Key("select-cancel"), iconX, "取消", p.hover.Over(p.bg), p.text, compact).Clicked() {
+	// TODO(mygo 1.0): pillButtonSized no longer takes a context: give the key to the element it makes with .Key
+	pillButtonSized(iconX, "取消", p.hover.Over(p.bg), p.text, compact).OnClick(func() {
 		a.toggleSelectMode()
-	}
+	})
 }
 
 // selectMark draws a row's check while the list selects: a filled ring when
 // the song is marked, an empty one to mark it.
-func (a *app) selectMark(c *ui.Context, tr *netease.Track) ui.Element {
+func (a *app) selectMark(tr *netease.Track) ui.Element {
 	p := a.pal
 	checked := a.selected[tr.ID] != nil
-	box := ui.Box(c).Size(20, 20).Radius(999).Center()
+	box := ui.Box().Size(20, 20).Style(s.Radius(999), s.Align(s.Center), s.Justify(s.Center))
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if checked {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		box.Background(p.accent).Children(func() {
-			ui.Icon(c, iconCheck).Size(13, 13).TextColor(p.onAccent)
+			// TODO(mygo 1.0): .TextColor(p.onAccent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(iconCheck).Size(13, 13).Style(s.TextColor(p.onAccent))
 		})
 	} else {
+		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 		box.Border(1.5, p.faint)
 	}
 	return box

@@ -36,9 +36,9 @@ const (
 )
 
 type pageState struct {
-	trackList  ui.ListState
-	pageScroll ui.ScrollState
-	navScroll  ui.ScrollState
+	trackList  *ui.ScrollState
+	pageScroll *ui.ScrollState
+	navScroll  *ui.ScrollState
 }
 
 type route struct {
@@ -108,7 +108,7 @@ type app struct {
 	// refresh is the pull-to-refresh state shared by the pages a finger
 	// pulls for fresh content (home, charts, daily, ranking). Only one page
 	// is built at a time, so one state serves them all.
-	refresh ui.RefreshState
+	refresh *ui.Signal[bool]
 
 	playlists  map[int64]*netease.Playlist
 	loadingPl  map[int64]bool
@@ -119,8 +119,8 @@ type app struct {
 	users      map[int64]*userData
 	podcasts   map[int64]*podcastData
 	podcastTab *podcastTab // the podcasts tab's lists
-	trackList  ui.ListState
-	dlList     ui.ListState // the downloads page's list
+	trackList  *ui.ScrollState
+	dlList     *ui.ScrollState // the downloads page's list
 	// The local library: the songs in the listener's folders, as last
 	// scanned, the folder they came from, and what the page filters them by.
 	localTracks     []netease.Track
@@ -241,7 +241,7 @@ type app struct {
 	mineAsking bool // a read of them is on its way
 
 	query     string
-	searchBox ui.Handle
+	searchBox ui.Element
 	// searchQuiet counts the searches a phone opened by choosing a word —
 	// a hot search, one from the history, a suggestion — rather than by
 	// typing. Each one gives the results page's field a new key, so the
@@ -257,26 +257,26 @@ type app struct {
 	searchFilterOpen bool                  // the phone's side drawer of search kinds shows
 
 	nowPlaying     bool
-	npOpen         bool             // Now Playing as it last showed: open or not
-	npRest         bool             // whether its open/close animation has come to rest
-	navHidden      bool             // whether a tab's own page hides the system title bar
-	navRoute       route            // the route that state was last set for
-	npChangedAt    time.Time        // when it last opened or closed
-	npPager        mobile.PageState // the phone's cover/lyrics pages, swiped left for lyrics
-	npGotoPane     bool             // a pane was chosen: open it on the second page next build
-	npQueueOpen    bool             // the phone's queue, as a sheet over Now Playing
-	npCommentsOpen bool             // the phone's comments, as a sheet over Now Playing
-	npPane         int              // paneLyrics, paneQueue, paneStage, paneComments, paneProgram or paneCaptions
-	npPaneTop      float32          // how far the cover beside the pane starts below its top
-	npSwipe        npSwipe          // the phone's Now Playing dragged down to close
-	npZoom         mobile.ZoomState // the phone's cover, pinched or double-tapped to enlarge
-	barStyle       mygo.BarStyle    // the phone's bars as last asked for, to ask once, not every frame
-	barHidden      bool             // whether the phone's bars were last hidden, for Now Playing's full screen
-	lyricScroll    ui.ScrollState
+	npOpen         bool                    // Now Playing as it last showed: open or not
+	npRest         bool                    // whether its open/close animation has come to rest
+	navHidden      bool                    // whether a tab's own page hides the system title bar
+	navRoute       route                   // the route that state was last set for
+	npChangedAt    time.Time               // when it last opened or closed
+	npPager        *ui.Signal[int]         // the phone's cover/lyrics pages, swiped left for lyrics
+	npGotoPane     bool                    // a pane was chosen: open it on the second page next build
+	npQueueOpen    bool                    // the phone's queue, as a sheet over Now Playing
+	npCommentsOpen bool                    // the phone's comments, as a sheet over Now Playing
+	npPane         int                     // paneLyrics, paneQueue, paneStage, paneComments, paneProgram or paneCaptions
+	npPaneTop      float32                 // how far the cover beside the pane starts below its top
+	npSwipe        npSwipe                 // the phone's Now Playing dragged down to close
+	npZoom         *ui.Signal[mobile.Zoom] // the phone's cover, pinched or double-tapped to enlarge
+	barStyle       mygo.BarStyle           // the phone's bars as last asked for, to ask once, not every frame
+	barHidden      bool                    // whether the phone's bars were last hidden, for Now Playing's full screen
+	lyricScroll    *ui.ScrollState
 	lyricGlide     lyricGlide
 	lyricAt        int
 	lyricTrack     int64
-	queueList      ui.ListState
+	queueList      *ui.ScrollState
 	queueAt        int // the row of the queue pane last scrolled to, -1 while it is hidden
 	comments       commentState
 	tabCount       rollState // the count on the comments' tab, as it rolls
@@ -347,6 +347,7 @@ func (a *app) post(fn func()) {
 
 func (a *app) redraw() {
 	if a.win != nil {
+		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		a.win.Invalidate()
 	}
 	if a.notch != nil && a.notch.win != nil {
@@ -392,6 +393,18 @@ func Run() error {
 		pageStates:  map[route]pageState{},
 		phone:       runtime.GOOS == "ios" || runtime.GOOS == "android",
 	}
+	// The 1.0 view runs once, so what it reads as it changes is held by
+	// signals and scroll states the app owns, and outlives a page: a page
+	// shown again finds the row and the scroll it left.
+	a.trackList = ui.NewScrollState()
+	a.pageScroll = ui.NewScrollState()
+	a.navScroll = ui.NewScrollState()
+	a.dlList = ui.NewScrollState()
+	a.queueList = ui.NewScrollState()
+	a.lyricScroll = ui.NewScrollState()
+	a.refresh = ui.NewSignal(false)
+	a.npPager = ui.NewSignal(0)
+	a.npZoom = ui.NewSignal(mobile.Zoom{})
 	moveOldData()
 	a.useUpdater()
 	mygo.App.WhenReady(func() {

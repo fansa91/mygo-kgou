@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/kugou"
@@ -31,6 +32,7 @@ const (
 	commentTabNew = "最新" // most recent first
 )
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // commentPage is how many comments a page loads, and where it is in them:
 // each commentPage loads its own pages and remembers its own scroll.
 type commentPage struct {
@@ -213,6 +215,7 @@ func (a *app) commentCount() int {
 	return a.tabCount.n
 }
 
+// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 // rollState is a count as it rolls from one value to another.
 type rollState struct {
 	n    int
@@ -226,7 +229,7 @@ const rollLine = 16
 // rollCount shows n as text, each character in a slot of its own, as
 // the wheels of a counter: one that changes rolls out as the next rolls
 // in, upward as n grows and downward as it shrinks, the others staying.
-func rollCount(c *ui.Context, st *rollState, n int, text string, fg ui.Color) {
+func rollCount(st *rollState, n int, text string, fg style.Color) {
 	if n != st.n {
 		st.up = n > st.n
 		dir := float32(1)
@@ -238,6 +241,7 @@ func rollCount(c *ui.Context, st *rollState, n int, text string, fg ui.Color) {
 			// knows the way.
 			st.exit.Y = -dir * rollLine
 		}
+		// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 		st.n, st.exit = n, &ui.Motion{}
 	}
 	dir := float32(1)
@@ -246,19 +250,22 @@ func rollCount(c *ui.Context, st *rollState, n int, text string, fg ui.Color) {
 	}
 	chars := []rune(text)
 	// Clipped to its line, a character leaves out of sight.
-	ui.Row(c).ClipY().Children(func() {
+	ui.Row().Style(style.Overflow(style.ClipY)).Children(func() {
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i, ch := range chars {
 			// Slots go by their place from the right, as the wheels of a
 			// counter do: the units are always the last.
 			k := len(chars) - 1 - i
 			roll := ui.Animation{Spring: ui.SpringOptions{Duration: 420 * time.Millisecond, Bounce: 0.15}, Delay: time.Duration(k) * 30 * time.Millisecond}
-			slot := ui.Box(c.Key(k)).Transition(ui.ElementTransition{
+			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+			// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+			slot := ui.Box().Key(k).Transition(ui.ElementTransition{
 				Animation: &roll, Size: true,
 				Enter: &ui.Motion{Y: dir * rollLine, Collapse: true},
 				Exit:  &ui.Motion{Collapse: true},
 			})
 			slot.Children(func() {
-				ui.Text(c.Key(ch), string(ch)).FontSize(13).FontWeight(600).FontFeatures("tnum").TextColor(fg).
+				ui.Text(string(ch)).Key(ch).Style(style.FontSize(13), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(fg)).
 					Transition(ui.ElementTransition{Animation: &roll, Colors: true, Enter: &ui.Motion{Y: dir * rollLine}, Exit: st.exit})
 			})
 		}
@@ -281,119 +288,129 @@ type commentKey struct {
 // commentsPane lists the comments of tr: a 精彩 / 最新 tab switch, the page
 // that is showing, which loads on as it scrolls into view, and below them
 // where the listener writes one.
-func (a *app) commentsPane(c *ui.Context, tr *netease.Track) {
+func (a *app) commentsPane(tr *netease.Track) {
 	cs := a.commentsFor(tr)
 	cp := cs.activePage()
-	a.commentWordChips(c, cs)
+	a.commentWordChips(cs)
 	// The two tabs: 精彩 and 最新, each keeping its own page and place.
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if cs.word == "" {
-		ui.Row(c).Padding(12, 12, 6, 12).Gap(10).Children(func() {
-			a.commentTab(c, commentTabHot, cp == &cs.hot)
-			a.commentTab(c, commentTabNew, cp == &cs.latest)
+		ui.Row().Style(style.Padding(12, 12, 6, 12), style.Gap(10)).Children(func() {
+			a.commentTab(commentTabHot, cp == &cs.hot)
+			a.commentTab(commentTabNew, cp == &cs.latest)
 		})
 	}
-	a.commentPages(c, cs, cp)
-	a.commentComposer(c)
+	a.commentPages(cs, cp)
+	a.commentComposer()
 }
 
 // commentWordChips are the words the song's comments keep using: the whole
 // page, then each word, which filters the comments by it.
-func (a *app) commentWordChips(c *ui.Context, cs *commentState) {
+func (a *app) commentWordChips(cs *commentState) {
 	if len(cs.words) == 0 {
 		return
 	}
-	ui.Row(c).Wrap().Padding(12, 12, 2, 12).Gap(6).Children(func() {
-		a.wordChip(c.Key("all"), "全部", cs.word == "", func() { a.pickWord(cs.word) })
+	ui.Row().Style(style.Wrap(true), style.Padding(12, 12, 2, 12), style.Gap(6)).Children(func() {
+		// TODO(mygo 1.0): wordChip no longer takes a context: give the key to the element it makes with .Key
+		a.wordChip("全部", cs.word == "", func() { a.pickWord(cs.word) })
 		for i, w := range cs.words {
 			if i >= 8 {
 				break
 			}
 			word := w
-			a.wordChip(c.Key(word), w, cs.word == word, func() { a.pickWord(word) })
+			// TODO(mygo 1.0): wordChip no longer takes a context: give the key to the element it makes with .Key
+			a.wordChip(w, cs.word == word, func() { a.pickWord(word) })
 		}
 	})
 }
 
 // wordChip is one word of them.
-func (a *app) wordChip(c *ui.Context, label string, chosen bool, pick func()) {
+func (a *app) wordChip(label string, chosen bool, pick func()) {
 	bg, fg := white.Alpha(0.07), white.Alpha(0.6)
 	if chosen {
 		bg, fg = a.pal.accent.Alpha(0.22), white
 	}
-	b := pillButton(c, nil, label, bg, fg)
-	if b.Clicked() {
+	b := pillButton(nil, label, bg, fg)
+	b.OnClick(func() {
 		pick()
-	}
+	})
 }
 
 // commentPages shows the page of comments the tab holds: a skeleton while
 // the first of them loads, what it says when there are none, or the comments
 // themselves, the next page loading as the foot comes into view.
-func (a *app) commentPages(c *ui.Context, cs *commentState, cp *commentPage) {
+func (a *app) commentPages(cs *commentState, cp *commentPage) {
+	c := ui.Current()
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(cp.list) == 0 {
 		if cp.loading || !cp.loaded && cp.err == "" {
-			ui.Column(c).Grow(1).Padding(4, 8, 0, 0).Gap(2).Children(func() {
-				s := npShimmer(c)
-				s.text(c, 13, 1.3).Width(56).Margin(18, 12, 6, 12)
-				commentSkeleton(c, s, 6)
+			ui.Column().Style(style.Grow(1), style.Padding(4, 8, 0, 0), style.Gap(2)).Children(func() {
+				s := npShimmer()
+				s.text(13, 1.3).Style(style.Width(56), style.Margin(18, 12, 6, 12))
+				commentSkeleton(s, 6)
 			})
 			return
 		}
-		ui.Column(c).Grow(1).Center().Gap(14).Children(func() {
+		ui.Column().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(14)).Children(func() {
 			switch {
 			case cp.err != "":
-				ui.Text(c, cp.err).FontSize(15).TextColor(white.Alpha(0.5))
-				if pillButton(c.Key("retry"), iconComment, "重试", white.Alpha(0.14), white).Clicked() {
+				ui.Text(cp.err).Style(style.FontSize(15), style.TextColor(white.Alpha(0.5)))
+				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+				pillButton(iconComment, "重试", white.Alpha(0.14), white).OnClick(func() {
 					a.loadComments()
-				}
+				})
 			case cs.word != "":
-				ui.Icon(c, iconComment).Size(40, 40).TextColor(white.Alpha(0.3))
-				ui.Text(c, "没有含「"+cs.word+"」的评论").FontSize(17).FontWeight(600).TextColor(white.Alpha(0.45))
-				if pillButton(c.Key("all"), nil, "看全部评论", white.Alpha(0.14), white).Clicked() {
+				ui.Icon(iconComment).Size(40, 40).Style(style.TextColor(white.Alpha(0.3)))
+				ui.Text("没有含「"+cs.word+"」的评论").Style(style.FontSize(17), style.FontWeight(600), style.TextColor(white.Alpha(0.45)))
+				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+				pillButton(nil, "看全部评论", white.Alpha(0.14), white).OnClick(func() {
 					a.pickWord(cs.word)
-				}
+				})
 			default:
-				ui.Icon(c, iconComment).Size(40, 40).TextColor(white.Alpha(0.3))
-				ui.Text(c, "还没有评论，快来抢沙发").FontSize(17).FontWeight(600).TextColor(white.Alpha(0.45))
+				ui.Icon(iconComment).Size(40, 40).Style(style.TextColor(white.Alpha(0.3)))
+				ui.Text("还没有评论，快来抢沙发").Style(style.FontSize(17), style.FontWeight(600), style.TextColor(white.Alpha(0.45)))
 			}
 		})
 		return
 	}
 	now := c.Now()
-	scroll := ui.Scroll(c.Key("comments")).Grow(1).TrackScroll(&cp.scroll).Padding(4, 8, 48, 0)
+	scroll := ui.ScrollView().Key("comments").Style(style.Grow(1), style.Padding(4, 8, 48, 0)).TrackScroll(&cp.scroll)
 	var end ui.Rect
 	scroll.Children(func() {
-		ui.Column(c).Gap(2).Children(func() {
+		ui.Column().Style(style.Gap(2)).Children(func() {
 			switch {
 			case cs.word != "":
-				commentHeading(c, "含「"+cs.word+"」的评论 "+count(cp.total))
+				commentHeading("含「" + cs.word + "」的评论 " + count(cp.total))
 			case cs.active == commentTabHot:
-				commentHeading(c, commentTabHot+"评论")
+				commentHeading(commentTabHot + "评论")
 			default:
-				commentHeading(c, commentTabNew+"评论 "+count(cp.total))
+				commentHeading(commentTabNew + "评论 " + count(cp.total))
 			}
 			for i := range cp.list {
-				a.commentRow(c.Key(commentKey{cs.active == commentTabHot, cp.list[i].ID}), &cp.list[i], now)
+				// TODO(mygo 1.0): commentRow no longer takes a context: give the key to the element it makes with .Key
+				a.commentRow(&cp.list[i], now)
 			}
 			if cp.loading {
-				commentSkeleton(c.Key("more"), npShimmer(c), 2)
+				// TODO(mygo 1.0): commentSkeleton no longer takes a context: give the key to the element it makes with .Key
+				commentSkeleton(npShimmer(), 2)
 			}
-			ui.Row(c.Key("foot")).Height(56).Center().Children(func() {
+			ui.Row().Key("foot").Style(style.Height(56), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+				// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				switch {
 				case cp.loading:
 				case cp.err != "":
-					retry := ui.ButtonBase(c.Key("retry")).Padding(6, 14).Radius(999).Background(white.Alpha(0.1)).Label("重试")
+					retry := ui.ButtonBase().Key("retry").Style(style.Padding(6, 14), style.Radius(999), style.Background(white.Alpha(0.1))).Label("重试")
 					retry.Children(func() {
-						ui.Text(c, "加载失败，点按重试").FontSize(12.5).TextColor(white.Alpha(0.7))
+						ui.Text("加载失败，点按重试").Style(style.FontSize(12.5), style.TextColor(white.Alpha(0.7)))
 					})
-					if retry.Clicked() {
+					retry.OnClick(func() {
 						a.loadComments()
-					}
+					})
 				case !cp.more:
-					ui.Text(c, "没有更多评论了").FontSize(12).TextColor(white.Alpha(0.35))
+					ui.Text("没有更多评论了").Style(style.FontSize(12), style.TextColor(white.Alpha(0.35)))
 				}
 			})
-			end = ui.Box(c.Key("end")).Height(0).Bounds()
+			end = ui.Box().Key("end").Style(style.Height(0)).Bounds()
 		})
 	})
 	// The next page, once the foot is within a screen of coming into view.
@@ -403,53 +420,56 @@ func (a *app) commentPages(c *ui.Context, cs *commentState, cp *commentPage) {
 }
 
 // commentTab is one of the two comments pages: 精彩 or 最新.
-func (a *app) commentTab(c *ui.Context, name string, chosen bool) {
+func (a *app) commentTab(name string, chosen bool) {
 	bg, fg := white.Alpha(0.06), white.Alpha(0.6)
 	if chosen {
 		bg, fg = white.Alpha(0.16), white
 	}
-	b := pillButton(c.Key(name), nil, name, bg, fg)
-	if b.Clicked() {
+	// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+	b := pillButton(nil, name, bg, fg)
+	b.OnClick(func() {
 		cs := &a.comments
 		if cs.active != name {
 			cs.active = name
 			a.loadComments()
 		}
-	}
+	})
 }
 
-func commentHeading(c *ui.Context, title string) {
-	ui.Text(c, title).FontSize(13).FontWeight(700).TextColor(white.Alpha(0.55)).LetterSpacing(0.2).Padding(18, 12, 6, 12)
+func commentHeading(title string) {
+	ui.Text(title).Style(style.FontSize(13), style.FontWeight(700), style.TextColor(white.Alpha(0.55)), style.LetterSpacing(0.2), style.Padding(18, 12, 6, 12))
 }
 
 // commentRow is a comment: who wrote it, what, and what it replies to,
 // when, from where, and how many liked it, with a thumb to like it too.
-func (a *app) commentRow(c *ui.Context, cm *netease.Comment, now time.Time) {
-	ui.Row(c).Padding(12).Gap(12).Radius(12).AlignItems(ui.Start).Children(func() {
-		a.avatar(c, cm.User.AvatarURL, 34, white.Alpha(0.1))
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(6).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, cm.User.Nickname).FontSize(13).FontWeight(600).TextColor(white.Alpha(0.6)).SingleLine().Shrink(1).MinWidth(0)
-				ui.Spacer(c)
-				a.commentLike(c.Key("like"), cm)
+func (a *app) commentRow(cm *netease.Comment, now time.Time) {
+	ui.Row().Style(style.Padding(12), style.Gap(12), style.Radius(12), style.Align(style.Start)).Children(func() {
+		a.avatar(cm.User.AvatarURL, 34, white.Alpha(0.1))
+		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(6)).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Text(cm.User.Nickname).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(white.Alpha(0.6)), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+				ui.Spacer()
+				// TODO(mygo 1.0): commentLike no longer takes a context: give the key to the element it makes with .Key
+				a.commentLike(cm)
 			})
-			ui.Text(c, cm.Content).FontSize(15).LineHeight(1.55).TextColor(white.Alpha(0.92))
+			ui.Text(cm.Content).Style(style.FontSize(15), style.LineHeight(1.55), style.TextColor(white.Alpha(0.92)))
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(cm.BeReplied) > 0 {
 				r := cm.BeReplied[0]
-				ui.Box(c).Padding(8, 12).Radius(10).Background(white.Alpha(0.07)).Children(func() {
-					ui.RichText(c,
-						ui.Span{Text: "@" + r.User.Nickname + "：", Color: white.Alpha(0.75), Weight: 600},
-						ui.Span{Text: r.Content, Color: white.Alpha(0.6)},
-					).FontSize(13).LineHeight(1.5).MaxLines(3)
+				ui.Box().Style(style.Padding(8, 12), style.Radius(10), style.Background(white.Alpha(0.07))).Children(func() {
+					ui.RichText(func() {
+						ui.Text("@"+r.User.Nickname+"：").Style(style.TextColor(white.Alpha(0.75)), style.FontWeight(600))
+						ui.Text(r.Content).Style(style.TextColor(white.Alpha(0.6)))
+					}).Style(style.FontSize(13), style.LineHeight(1.5), style.MaxLines(3))
 				})
 			}
 			meta := commentTime(time.UnixMilli(cm.Time), now)
 			if loc := cm.IPLocation.Location; loc != "" {
 				meta += " · " + loc
 			}
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, meta).FontSize(11.5).TextColor(white.Alpha(0.38)).Shrink(1).MinWidth(0)
-				a.commentReply(c, cm)
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Text(meta).Style(style.FontSize(11.5), style.TextColor(white.Alpha(0.38)), style.Shrink(1), style.MinWidth(0))
+				a.commentReply(cm)
 			})
 		})
 	})
@@ -457,56 +477,63 @@ func (a *app) commentRow(c *ui.Context, cm *netease.Comment, now time.Time) {
 
 // commentReply is the 回复 under a comment, which takes the composer to
 // answering that comment.
-func (a *app) commentReply(c *ui.Context, cm *netease.Comment) {
+func (a *app) commentReply(cm *netease.Comment) {
 	fg := white.Alpha(0.4)
-	b := ui.ButtonBase(c.Key("reply")).Padding(1, 4).Radius(6)
+	b := ui.ButtonBase().Key("reply").Style(style.Padding(1, 4), style.Radius(6))
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
 		fg = white.Alpha(0.85)
 	}
-	b.Children(func() { ui.Text(c, "回复").FontSize(11.5).TextColor(fg) })
-	if b.Clicked() {
+	b.Children(func() { ui.Text("回复").Style(style.FontSize(11.5), style.TextColor(fg)) })
+	b.OnClick(func() {
 		cs := &a.comments
 		cs.answer, cs.answering = *cm, true
-	}
+	})
 }
 
 // commentComposer is where the listener writes a comment, or answers one:
 // who it answers when it does, the field, and the button that posts it.
 // Signed out, it asks to sign in instead.
-func (a *app) commentComposer(c *ui.Context) {
+func (a *app) commentComposer() {
 	cs := &a.comments
-	ui.Column(c).Padding(6, 12, 10, 12).Gap(6).Children(func() {
+	ui.Column().Style(style.Padding(6, 12, 10, 12), style.Gap(6)).Children(func() {
 		if a.profile == nil {
-			if b := pillButton(c.Key("signin"), iconComment, "登录后可以评论", white.Alpha(0.1), white.Alpha(0.75)); b.Clicked() {
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			if b := pillButton(iconComment, "登录后可以评论", white.Alpha(0.1), white.Alpha(0.75)); b.Clicked() {
 				a.openLogin()
 			}
 			return
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if cs.answering {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "回复 @"+cs.answer.User.Nickname).FontSize(12).TextColor(white.Alpha(0.5)).SingleLine().Shrink(1).MinWidth(0)
-				ui.Spacer(c)
-				b := ui.ButtonBase(c.Key("cancel-reply")).Padding(2, 6).Radius(6)
-				b.Children(func() { ui.Text(c, "取消").FontSize(12).TextColor(white.Alpha(0.5)) })
-				if b.Clicked() {
+			ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+				ui.Text("回复 @"+cs.answer.User.Nickname).Style(style.FontSize(12), style.TextColor(white.Alpha(0.5)), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+				ui.Spacer()
+				b := ui.ButtonBase().Key("cancel-reply").Style(style.Padding(2, 6), style.Radius(6))
+				b.Children(func() { ui.Text("取消").Style(style.FontSize(12), style.TextColor(white.Alpha(0.5))) })
+				// TODO(mygo 1.0): this handler changes cs.answering, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				b.OnClick(func() {
 					cs.answering = false
-				}
+				})
 			})
 		}
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			in := ui.TextInput(c.Key("draft"), &cs.draft).Placeholder("说点什么…").Label("评论").
-				FontSize(13).Height(36).PaddingX(14).Radius(999).
-				Background(white.Alpha(0.08)).TextColor(white).Grow(1).MinWidth(0)
-			if in.Submitted() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep cs.draft in a *ui.Signal and pass it
+			in := ui.TextInput(&cs.draft).Placeholder("说点什么…").Key("draft").Label("评论").
+				Style(style.FontSize(13), style.Height(36), style.Padding(0, 14, 0, 14), style.Radius(999), style.Background(white.Alpha(0.08)), style.TextColor(white), style.Grow(1), style.MinWidth(0))
+			in.OnSubmit(func() {
 				a.submitComment()
-			}
-			send := pillButton(c.Key("send"), nil, "发送", a.pal.accent, a.pal.onAccent)
+			})
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			send := pillButton(nil, "发送", a.pal.accent, a.pal.onAccent)
 			if strings.TrimSpace(cs.draft) == "" || cs.sending {
-				send.Disabled(true).Opacity(0.4)
+				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+				send.Disabled(true).Style(ui.LiveOpacity(0.4))
 			}
-			if send.Clicked() {
+			send.OnClick(func() {
 				a.submitComment()
-			}
+			})
 		})
 	})
 }
@@ -566,12 +593,13 @@ func (a *app) refreshComments() {
 // commentLike is a comment's thumb, with how many liked it, which likes it
 // or unlikes it: in red once liked. Where the service the app reads takes
 // no like, the thumb stays a count.
-func (a *app) commentLike(c *ui.Context, cm *netease.Comment) {
+func (a *app) commentLike(cm *netease.Comment) {
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !commentsLikeable() {
 		if cm.LikedCount > 0 {
-			ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, iconThumb).Size(13, 13).TextColor(white.Alpha(0.26))
-				ui.Text(c, count(cm.LikedCount)).FontSize(12).FontFeatures("tnum").TextColor(white.Alpha(0.3))
+			ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
+				ui.Icon(iconThumb).Size(13, 13).Style(style.TextColor(white.Alpha(0.26)))
+				ui.Text(count(cm.LikedCount)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.3)))
 			})
 		}
 		return
@@ -580,24 +608,28 @@ func (a *app) commentLike(c *ui.Context, cm *netease.Comment) {
 	if cm.Liked {
 		label, fg = "取消赞", a.pal.accent
 	}
-	b := ui.ButtonBase(c).Gap(4).Padding(3, 6).Margin(-3, -6).Radius(999).AlignItems(ui.Center).FocusRing(false).Label(label)
+	b := ui.ButtonBase().Style(style.Gap(4), style.Padding(3, 6), style.Margin(-3, -6), style.Radius(999), style.Align(style.Center)).FocusRing(false).Label(label)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() && !cm.Liked {
 		fg = white.Alpha(0.75)
 	}
+	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 	b.TextColor(b.AnimateColor("fg", fg, ui.Animation{Duration: 120 * time.Millisecond}))
 	b.Children(func() {
 		icon := iconThumb
 		if cm.Liked {
 			icon = iconThumbFill
 		}
-		ui.Icon(c, icon).Size(13, 13)
+		ui.Icon(icon).Size(13, 13)
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if cm.LikedCount > 0 {
-			ui.Text(c, count(cm.LikedCount)).FontSize(12).FontFeatures("tnum")
+			ui.Text(count(cm.LikedCount)).Style(style.FontSize(12), style.FontFeatures("tnum"))
 		}
 	})
-	if b.Clicked() {
+	b.OnClick(func() {
 		a.toggleCommentLike(cm.ID)
-	}
+	})
 }
 
 // toggleCommentLike likes a comment, or unlikes it, at once in the app and
@@ -655,14 +687,15 @@ func (cs *commentState) setLiked(id int64, like bool) {
 }
 
 // avatar shows a listener's picture, round, over empty while it loads.
-func (a *app) avatar(c *ui.Context, url string, size float32, empty ui.Color) {
+func (a *app) avatar(url string, size float32, empty style.Color) {
 	bmp := bitmap(a.art.get(netease.Sized(url, int(size*3)), false))
-	box := ui.Box(c).Size(size, size).Radius(size / 2).Shrink(0)
+	box := ui.Box().Size(size, size).Style(style.Radius(size/2), style.NoShrink(true))
 	in := artIn(box, bmp)
 	if in < 1 {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		box.Background(empty)
 	}
-	box.Children(func() { artImage(c, bmp, size/2, in) })
+	box.Children(func() { artImage(bmp, size/2, in) })
 }
 
 // commentTime says when a comment was written, as NetEase does: in

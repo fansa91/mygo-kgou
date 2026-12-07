@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -36,65 +37,75 @@ func (a *app) loadScenes() {
 
 // sceneCards draws the scenes as cards of their own pictures, the one play
 // saying so.
-func (a *app) sceneCards(c *ui.Context) {
+func (a *app) sceneCards() {
 	p := a.pal
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(a.scenes) == 0 {
 		switch {
 		case a.scenesErr != "":
-			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, a.scenesErr).FontSize(13).TextColor(p.muted)
-				if pillButton(c.Key("scenes-retry"), iconReload, "重试", p.hover.Over(p.bg), p.text).Clicked() {
+			ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(a.scenesErr).Style(style.FontSize(13), style.TextColor(p.muted))
+				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+				pillButton(iconReload, "重试", p.hover.Over(p.bg), p.text).OnClick(func() {
 					a.loadScenes()
-				}
+				})
 			})
 		case a.scenesLoading:
-			ui.Grid(c).Columns(min(4, max(2, a.columns(c, 190)))).Gap(16).Children(func() {
+			// TODO(mygo 1.0): .Columns(min(4, max(2, a.columns(190)))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Columns(style.Repeat(min(4, max(2, a.columns(190))), style.Fr(1))), style.Gap(16)).Children(func() {
 				for i := 0; i < 4; i++ {
-					ui.Box(c.Key(i)).Height(124).Radius(14).Background(p.hover)
+					// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Key(i).Style(style.Height(124), style.Radius(14), style.Background(p.hover))
 				}
 			})
 		}
 		return
 	}
-	ui.Grid(c).Columns(min(4, max(2, a.columns(c, 190)))).Gap(16).Children(func() {
+	// TODO(mygo 1.0): .Columns(min(4, max(2, a.columns(190)))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Style(style.Columns(style.Repeat(min(4, max(2, a.columns(190))), style.Fr(1))), style.Gap(16)).Children(func() {
 		for i := range a.scenes {
-			a.sceneCard(c.Key(a.scenes[i].ID), &a.scenes[i])
+			// TODO(mygo 1.0): sceneCard no longer takes a context: give the key to the element it makes with .Key
+			a.sceneCard(&a.scenes[i])
 		}
 	})
 }
 
 // sceneCard is one scene: its picture, its name and what it holds.
-func (a *app) sceneCard(c *ui.Context, s *netease.Scene) {
+func (a *app) sceneCard(s *netease.Scene) {
 	on := a.pl.Radio() == sceneRadio(s.ID)
 	starting := a.radioStarting == sceneRadio(s.ID)
-	card := ui.ButtonBase(c).Height(124).Radius(14).FocusRing(false).Label(s.Title)
-	pose := ui.Pose{}
+	card := ui.ButtonBase().Style(style.Height(124), style.Radius(14)).FocusRing(false).Label(s.Title)
+	pose := style.Transform{}
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if card.Hovered() {
-		pose = ui.Pose{Scale: 1.015}
+		pose = style.Transform{Scale: 1.015}
 	}
+	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 	card.AnimatePose(pose, ui.Snappy)
 	card.Children(func() {
-		ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(14).Background(a.pal.hover).Children(func() {
-			a.coverFill(c, s.BG, 400, 14)
+		// TODO(mygo 1.0): .Background(a.pal.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(14), style.Background(a.pal.hover)).Children(func() {
+			a.coverFill(s.BG, 400, 14)
 		})
 		// Dark enough at the foot for the words over it, whatever the
 		// picture is.
-		ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(14).
-			LinearGradient(ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{
-				{Color: ui.RGBA(0, 0, 0, 0.05), At: 0},
-				{Color: ui.RGBA(0, 0, 0, 0.55), At: 1},
-			}})
-		ui.Column(c).Absolute().Left(14).Right(14).Bottom(12).Gap(3).Children(func() {
-			ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, s.Title).FontSize(15).FontWeight(700).TextColor(white).SingleLine().Shrink(1).MinWidth(0)
+		ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(14), ui.GradientFill(ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{
+			{Color: style.RGBA(0, 0, 0, 0.05), At: 0},
+			{Color: style.RGBA(0, 0, 0, 0.55), At: 1},
+		}}))
+		ui.Column().Style(style.Position(style.Absolute), style.Left(14), style.Right(14), style.Bottom(12), style.Gap(3)).Children(func() {
+			ui.Row().Style(style.Gap(7), style.Align(style.Center)).Children(func() {
+				ui.Text(s.Title).Style(style.FontSize(15), style.FontWeight(700), style.TextColor(white), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+				// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				switch {
 				case on:
-					ui.Box(c).Padding(1, 6).Radius(999).Background(white.Alpha(0.22)).Children(func() {
-						ui.Text(c, "正在播放").FontSize(10).FontWeight(600).TextColor(white)
+					ui.Box().Style(style.Padding(1, 6), style.Radius(999), style.Background(white.Alpha(0.22))).Children(func() {
+						ui.Text("正在播放").Style(style.FontSize(10), style.FontWeight(600), style.TextColor(white))
 					})
 				case starting:
-					ui.Box(c).Padding(1, 6).Radius(999).Background(white.Alpha(0.16)).Children(func() {
-						ui.Text(c, "正在准备").FontSize(10).FontWeight(600).TextColor(white)
+					ui.Box().Style(style.Padding(1, 6), style.Radius(999), style.Background(white.Alpha(0.16))).Children(func() {
+						ui.Text("正在准备").Style(style.FontSize(10), style.FontWeight(600), style.TextColor(white))
 					})
 				}
 			})
@@ -105,10 +116,10 @@ func (a *app) sceneCard(c *ui.Context, s *netease.Scene) {
 			if s.Songs > 0 {
 				line = fmt.Sprintf("%s · %s 首", line, count(int(s.Songs)))
 			}
-			ui.Text(c, line).FontSize(11.5).TextColor(white.Alpha(0.75)).SingleLine()
+			ui.Text(line).Style(style.FontSize(11.5), style.TextColor(white.Alpha(0.75)), style.SingleLine(true))
 		})
 	})
-	if card.Clicked() {
+	card.OnClick(func() {
 		a.playScene(*s)
-	}
+	})
 }

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/mobile"
 )
@@ -131,7 +132,7 @@ func (a *app) phoneSelectTab(i int) {
 
 // phoneView builds the shell around the pages, above which Now Playing
 // rises. It is built instead of the sidebar-and-window layout on phones.
-func (a *app) phoneView(c *ui.Context, npOpen, npSettled bool) {
+func (a *app) phoneView(npOpen, npSettled bool) {
 	// A view dragged down shows the page under it, so it is built while the
 	// finger holds it clear of the top; otherwise, settled over the pages,
 	// it leaves them unbuilt: they keep their scroll and cost nothing per
@@ -147,19 +148,19 @@ func (a *app) phoneView(c *ui.Context, npOpen, npSettled bool) {
 	// listener straight back to where they were.
 	selected := a.phoneTabOf(a.route)
 	startedOn := selected
-	ui.Column(c).Fill().Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		// A tab's own page needs no title bar over it: the bar at the foot
 		// already says which tab shows, and the page starts with its own
 		// heading (the day's greeting, 发现音乐, the songs, the account).
 		// Only a page opened from one keeps the bar, for its way back.
 		if !a.isPhoneTabRoot(a.route) {
-			a.phoneTop(c)
+			a.phoneTop()
 		}
-		a.phonePages(c)
-		a.selectBarPhone(c)
-		a.phonePlayer(c)
-		mobile.BottomBar(c, &selected, phoneBarButtons...)
-		a.phoneBackToTop(c)
+		a.phonePages()
+		a.selectBarPhone()
+		a.phonePlayer()
+		mobile.BottomBar(&selected, phoneBarButtons...)
+		a.phoneBackToTop()
 	})
 	if selected != startedOn {
 		a.phoneSelectTab(selected)
@@ -171,11 +172,13 @@ func (a *app) phoneView(c *ui.Context, npOpen, npSettled bool) {
 // pages that keep their place in a.pageScroll, which is what it scrolls
 // back. Pages listing songs in a ListState keep their offset there, so they
 // are left alone rather than given a button that would not move them.
-func (a *app) phoneBackToTop(c *ui.Context) {
+func (a *app) phoneBackToTop() {
+	c := ui.Current()
 	if !a.phone || a.nowPlaying || !phoneUsesPageScroll(a.route.page) || a.pageScroll.Y < 320 {
 		return
 	}
-	b := mobile.FloatingButton(c.Key("back-to-top"), "回到顶部", func(p *ui.Painter, r ui.Rect, color ui.Color) {
+	// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
+	b := mobile.FloatingButton(c.Key("back-to-top"), "回到顶部", func(p *ui.Painter, r ui.Rect, color s.Color) {
 		p.Icon(iconUp, r, color)
 	})
 	b.Absolute().Right(16).Bottom(playerBarHeight + 76)
@@ -217,12 +220,14 @@ const npPageShift = 56
 // slides it in as it changes: forward from the right, back from the left,
 // with the page before going the other way. A tab switch is no step from
 // the page it leaves, so the two cross-fade where they are.
-func (a *app) phonePages(c *ui.Context) {
+func (a *app) phonePages() {
 	// One parent for every page, so that a page leaving is still there for
 	// the copy that fades or slides away; the page itself is keyed by what
 	// it shows, so that its state comes back to it.
-	box := ui.Box(c.Key("phone-pages")).Grow(1).Basis(0).FillWidth().Clip()
+	box := ui.Box().Key("phone-pages").Style(s.Grow(1), s.Basis(0), s.Width(s.Fill), s.Overflow(s.Clip))
 	dir := float32(a.navDir) * npPageShift
+	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+	// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 	turn := ui.ElementTransition{
 		Duration: npPageTurn,
 		Enter:    &ui.Motion{X: dir},
@@ -235,42 +240,43 @@ func (a *app) phonePages(c *ui.Context) {
 	// The page going leaves the way the coming one does not: the parent
 	// says so, in the frame it goes.
 	box.ChildExit(ui.Motion{X: -dir}).Children(func() {
-		ui.Column(c.Key(a.route)).Absolute().Fill().Transition(turn).Children(func() { a.content(c) })
+		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+		ui.Column().Key(a.route).Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill)).Transition(turn).Children(func() { a.content() })
 	})
 }
 
 // phoneStackPage is the full-window page of a system-stack screen. The
 // router is outside it (see view); only the system bar is omitted, while the
 // app's player and tabs remain inside every screen.
-func (a *app) phoneStackPage(c *ui.Context, npOpen, npSettled bool) {
+func (a *app) phoneStackPage(npOpen, npSettled bool) {
 	if npOpen && npSettled && a.npSwipe.offset.Y <= 0 {
 		return
 	}
 	selected := a.phoneTabOf(a.route)
 	startedOn := selected
-	ui.Column(c).Fill().Children(func() {
-		if !a.stack.InSystemStack(c) && !a.isPhoneTabRoot(a.route) {
-			a.phoneTop(c)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		if !a.stack.InSystemStack() && !a.isPhoneTabRoot(a.route) {
+			a.phoneTop()
 		}
-		ui.Box(c).Grow(1).Basis(0).FillWidth().Clip().Children(func() { a.content(c) })
-		a.selectBarPhone(c)
-		a.phonePlayer(c)
-		mobile.BottomBar(c, &selected, phoneBarButtons...)
-		a.phoneBackToTop(c)
+		ui.Box().Style(s.Grow(1), s.Basis(0), s.Width(s.Fill), s.Overflow(s.Clip)).Children(func() { a.content() })
+		a.selectBarPhone()
+		a.phonePlayer()
+		mobile.BottomBar(&selected, phoneBarButtons...)
+		a.phoneBackToTop()
 	})
 	if selected != startedOn {
 		a.phoneSelectTab(selected)
 	}
 }
 
-func (a *app) phoneTop(c *ui.Context) {
-	mobile.TopBar(c, mobile.TopBarOptions{
+func (a *app) phoneTop() {
+	mobile.TopBar(mobile.TopBarOptions{
 		Title: a.phoneTitle(),
 		Leading: func() {
 			// Where the system shows a stack it draws its own back button,
 			// and handles the edge swipe; drawing ours as well would put
 			// two back arrows on the screen.
-			if a.systemStackActive() && a.stack.InSystemStack(c) {
+			if a.systemStackActive() && a.stack.InSystemStack() {
 				return
 			}
 			// The root page of a tab has no back button, even when earlier
@@ -278,9 +284,9 @@ func (a *app) phoneTop(c *ui.Context) {
 			if len(a.history) == 0 || a.isPhoneTabRoot(a.route) {
 				return
 			}
-			b := ui.ButtonBase(c.Key("phone-back")).Size(40, 40).Center().
-				Radius(20).FocusRing(false).Label("返回")
-			b.Children(func() { ui.Icon(c, iconBack).Size(20, 20) })
+			b := ui.ButtonBase().Key("phone-back").Size(40, 40).Style(s.Align(s.Center), s.Justify(s.Center), s.Radius(20)).FocusRing(false).Label("返回")
+			b.Children(func() { ui.Icon(iconBack).Size(20, 20) })
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
 			if b.Clicked() {
 				// Searching is not a step away from another page: a search
 				// the field made replaces the discover page rather than
@@ -302,68 +308,77 @@ func (a *app) phoneTop(c *ui.Context) {
 			if a.route.page == pageSearch || a.isPhoneTabRoot(a.route) {
 				return
 			}
-			b := ui.ButtonBase(c.Key("phone-search")).Size(40, 40).Center().
-				Radius(20).FocusRing(false).Label("搜索")
-			b.Children(func() { ui.Icon(c, iconSearch).Size(19, 19) })
-			if b.Clicked() {
+			b := ui.ButtonBase().Key("phone-search").Size(40, 40).Style(s.Align(s.Center), s.Justify(s.Center), s.Radius(20)).FocusRing(false).Label("搜索")
+			b.Children(func() { ui.Icon(iconSearch).Size(19, 19) })
+			b.OnClick(func() {
 				a.phoneSelectTab(1)
-			}
+			})
 		},
 	})
 }
 
 // phonePlayer is the small strip above the tab bar: what plays, and the
 // two controls a finger reaches for most. Its whole row opens Now Playing.
-func (a *app) phonePlayer(c *ui.Context) {
+func (a *app) phonePlayer() {
 	p := a.pal
 	tr := a.pl.Current()
-	row := ui.ButtonBase(c.Key("phone-player")).FillWidth().Height(58).
-		Padding(0, 12).Gap(10).AlignItems(ui.Center).FocusRing(false).
-		Background(p.sidebar).Label("打开正在播放")
+	// TODO(mygo 1.0): .Background(p.sidebar) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	row := ui.ButtonBase().Key("phone-player").Style(s.Width(s.Fill), s.Height(58), s.Padding(0, 12), s.Gap(10), s.Align(s.Center), s.Background(p.sidebar)).FocusRing(false).
+		Label("打开正在播放")
 	row.Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if tr == nil {
-			ui.Box(c).Size(38, 38).Radius(6).Background(p.hover).Center().Children(func() {
-				ui.Icon(c, iconNote).Size(17, 17).TextColor(p.faint)
+			// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Size(38, 38).Style(s.Radius(6), s.Background(p.hover), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Icon(iconNote).Size(17, 17).Style(s.TextColor(p.faint))
 			})
-			ui.Text(c, "未在播放").FontSize(13).TextColor(p.muted)
+			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("未在播放").Style(s.FontSize(13), s.TextColor(p.muted))
 			return
 		}
-		ui.Box(c).Size(38, 38).Shrink(0).Children(func() {
-			a.cover(c, tr.Album.PicURL, 80, 38, 6)
+		ui.Box().Size(38, 38).Style(s.NoShrink(true)).Children(func() {
+			a.cover(tr.Album.PicURL, 80, 38, 6)
 		})
 		names := make([]string, len(tr.Artists))
 		for i, ar := range tr.Artists {
 			names[i] = ar.Name
 		}
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, tr.Name).FontSize(13).FontWeight(600).SingleLine()
-			ui.Text(c, strings.Join(names, " / ")).FontSize(11).TextColor(p.muted).SingleLine()
+		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			ui.Text(tr.Name).Style(s.FontSize(13), s.FontWeight(600), s.SingleLine(true))
+			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(strings.Join(names, " / ")).Style(s.FontSize(11), s.TextColor(p.muted), s.SingleLine(true))
 		})
 		// playButton turns its icon with the playing state, and its click
 		// comes before the row's: a tap on play plays, a tap elsewhere in
 		// the strip opens Now Playing.
-		if playButton(c.Key("phone-play"), a.pl.Playing(), 18, p.text).Clicked() {
+		// TODO(mygo 1.0): playButton no longer takes a context: give the key to the element it makes with .Key
+		playButton(a.pl.Playing(), 18, p.text).OnClick(func() {
 			a.pl.TogglePlay()
-		}
-		if iconButton(c.Key("phone-next"), iconNext, 18, p.muted, "下一首").Clicked() {
+		})
+		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+		iconButton(iconNext, 18, p.muted, "下一首").OnClick(func() {
 			a.pl.Next()
-		}
+		})
 		// The list is a step away: the queue opens over the player it
 		// belongs to, rather than a tap through the full view first.
-		if iconButton(c.Key("phone-queue"), iconQueue, 18, p.muted, "歌曲列表").Clicked() {
+		// TODO(mygo 1.0): this handler changes a.npPane, a.npQueueOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+		iconButton(iconQueue, 18, p.muted, "歌曲列表").OnClick(func() {
 			a.npPane = paneQueue
 			a.npQueueOpen = true
 			a.nowPlaying = true
-		}
+		})
 	})
-	if row.Clicked() {
+	// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	row.OnClick(func() {
 		a.nowPlaying = true
-	}
+	})
 }
 
 // stroke draws a tab icon in the color the bar gives it.
-func phoneStroke(paths ...func(p *ui.Path, r ui.Rect)) func(*ui.Painter, ui.Rect, ui.Color) {
-	return func(pn *ui.Painter, r ui.Rect, color ui.Color) {
+func phoneStroke(paths ...func(p *ui.Path, r ui.Rect)) func(*ui.Painter, ui.Rect, s.Color) {
+	return func(pn *ui.Painter, r ui.Rect, color s.Color) {
 		var path ui.Path
 		for _, draw := range paths {
 			draw(&path, r)

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/lyrics"
@@ -31,7 +32,7 @@ func playingApp() (*app, *ui.Tester, *int) {
 	a.pl.SetLyrics(lines)
 	a.pl.Hold(0)
 	builds := 0
-	tt := ui.NewTester(func(c *ui.Context) { builds++; a.view(c) }, 1200, 800)
+	tt := ui.NewTester(func() { builds++; a.view() }, 1200, 800)
 	return a, tt, &builds
 }
 
@@ -86,8 +87,8 @@ func TestNowPlayingFrameBudget(t *testing.T) {
 // go, so that the backdrop stops asking for frames.
 func TestBackdropFadeEnds(t *testing.T) {
 	a, tt, _ := coverApp(t)
-	a.art.art[netease.Sized("a", 600)+"#backdrop"] = &artwork{tint: ui.RGB(200, 40, 40)}
-	a.art.art[netease.Sized("b", 600)+"#backdrop"] = &artwork{tint: ui.RGB(40, 40, 200)}
+	a.art.art[netease.Sized("a", 600)+"#backdrop"] = &artwork{tint: style.RGB(200, 40, 40)}
+	a.art.art[netease.Sized("b", 600)+"#backdrop"] = &artwork{tint: style.RGB(40, 40, 200)}
 	q := a.pl.Queue()
 	q[1].Album.PicURL, q[2].Album.PicURL = "a", "b"
 	tt.Frame()

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -129,17 +130,26 @@ func suggestionList(res netease.Suggestions) []suggestion {
 // searchField is the search field atop the sidebar, which suggests what
 // its query may be after as it is typed, and, empty, lists the searches
 // before.
-func (a *app) searchField(c *ui.Context) {
+func (a *app) searchField() {
+	c := ui.Current()
 	p := a.pal
-	field := ui.Row(c).Height(32).PaddingX(10).Gap(7).Radius(9).AlignItems(ui.Center).Margin(0, 0, 14, 0)
+	field := ui.Row().Style(style.Height(32), style.Padding(0, 10, 0, 10), style.Gap(7), style.Radius(9), style.Align(style.Center), style.Margin(0, 0, 14, 0))
+	// TODO(mygo 1.0): c.Focused(h) is gone: el.Focused() in a binding, or .OnFocus(fn), on the ui.Element itself
 	if c.Focused(a.searchBox) {
+		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		field.Background(p.bg).Shadow(0, 0, 0, 3, p.accent.Alpha(0.25)).Border(1, p.accent.Alpha(0.6))
 	} else {
+		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		field.Background(p.hover).Border(1, p.hairline)
 	}
 	field.Children(func() {
-		ui.Icon(c, iconSearch).Size(14, 14).TextColor(p.muted)
-		cb := ui.ComboboxBase(c.Key("search"), &a.query)
+		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(iconSearch).Size(14, 14).Style(style.TextColor(p.muted))
+		// TODO(mygo 1.0): ui.ComboboxBase takes a signal in 1.0, not a pointer: keep a.query in a *ui.Signal and pass it
+		cb := ui.ComboboxBase(&a.query).Key("search")
 		in := cb.Input.Bind(&a.searchBox).Grow(1).MinWidth(0).
 			Placeholder("搜索歌曲、歌手、听书").FontSize(13).Label("搜索")
 		q := strings.TrimSpace(a.query)
@@ -161,25 +171,32 @@ func (a *app) searchField(c *ui.Context) {
 			cb.SetOpen(false)
 		}
 		cb.Popup(func(panel ui.Element) {
-			panel.AttachTo(field, ui.AnchorBottomStart, ui.AnchorTopStart).
+			panel.AttachTo(field, style.AnchorBottomStart, style.AnchorTopStart).
 				Width(360).Padding(6).Margin(8, 0, 0, 0).Radius(12).
 				Background(p.bg).Border(1, p.hairline).
-				Shadow(0, 8, 24, -4, ui.RGBA(0, 0, 0, 0.2))
+				Shadow(0, 8, 24, -4, style.RGBA(0, 0, 0, 0.2))
 			option := func(key, label string) ui.Element {
-				row := cb.Item(key).MinHeight(36).Padding(6, 10).Gap(10).Radius(7).AlignItems(ui.Center).Label(label)
+				// TODO(mygo 1.0): .AlignItems is an attribute now: put s.AlignItems(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
+				row := cb.Item(key).MinHeight(36).Padding(6, 10).Gap(10).Radius(7).AlignItems(style.Center).Label(label)
 				if row.Highlighted() {
 					row.Background(p.hover)
 				}
 				return row
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if q == "" {
 				if len(a.hot) > 0 {
-					ui.Row(c).Padding(2, 4, 2, 8).Children(func() {
-						ui.Text(c, "热搜").FontSize(12).TextColor(p.muted)
+					ui.Row().Style(style.Padding(2, 4, 2, 8)).Children(func() {
+						// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text("热搜").Style(style.FontSize(12), style.TextColor(p.muted))
 					})
 					// Two to a row, ranked down each column, as many as
 					// the field's popup has room for over the history.
-					ui.Grid(c).Columns(2).GapX(6).GapY(2).Padding(0, 2, 0, 10).Children(func() {
+					ui.Box().Style(style.Columns(style.Repeat(2, style.Fr(1))), style.GapX(6), style.GapY(2), style.Padding(0, 2, 0, 10)).Children(func() {
 						for i, w := range a.hot[:min(len(a.hot), hotListed)] {
 							rank := p.faint
 							if i < 3 {
@@ -187,14 +204,20 @@ func (a *app) searchField(c *ui.Context) {
 							}
 							// An option of the field's own, so the arrows
 							// reach it and a click searches for it.
+							// TODO(mygo 1.0): .AlignItems is an attribute now: put s.AlignItems(…) in the element's Style, given a signal or a function of the state
+							// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+							// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+							// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+							// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
 							chip := cb.Item("hot:"+w).MinHeight(28).Padding(3, 7).Gap(6).
-								Radius(7).AlignItems(ui.Center)
+								Radius(7).AlignItems(style.Center)
 							if chip.Highlighted() {
 								chip.Background(p.hover)
 							}
 							chip.Children(func() {
-								ui.Text(c, fmt.Sprint(i+1)).FontSize(10.5).FontWeight(800).TextColor(rank)
-								ui.Text(c, w).FontSize(12.5).SingleLine().Shrink(1).MinWidth(0)
+								// TODO(mygo 1.0): .TextColor(rank) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+								ui.Text(fmt.Sprint(i+1)).Style(style.FontSize(10.5), style.FontWeight(800), style.TextColor(rank))
+								ui.Text(w).Style(style.FontSize(12.5), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 							})
 						}
 					})
@@ -203,32 +226,36 @@ func (a *app) searchField(c *ui.Context) {
 				// none of either has nothing to be shown.
 				if len(a.settings.SearchHistory) > 0 {
 					panel.Label("搜索历史")
-					ui.Row(c).Padding(2, 4, 2, 10).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, "搜索历史").FontSize(12).TextColor(p.muted).Grow(1)
-						iconButton(c.Key("clear"), iconTrash, 14, p.muted, "清空搜索历史").KeepFocus().OnClick(a.clearSearchHistory)
+					ui.Row().Style(style.Padding(2, 4, 2, 10), style.Align(style.Center)).Children(func() {
+						// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text("搜索历史").Style(style.FontSize(12), style.TextColor(p.muted), style.Grow(1))
+						// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+						iconButton(iconTrash, 14, p.muted, "清空搜索历史").KeepFocus().OnClick(a.clearSearchHistory)
 					})
 					rows := func() {
 						for _, h := range a.settings.SearchHistory {
 							word := h
 							option("history:"+word, word).Children(func() {
-								ui.Icon(c, iconSearch).Size(13, 13).TextColor(p.muted)
-								ui.Text(c, word).FontSize(13).SingleLine().Shrink(1).MinWidth(0).Grow(1)
+								// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+								ui.Icon(iconSearch).Size(13, 13).Style(style.TextColor(p.muted))
+								ui.Text(word).Style(style.FontSize(13), style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.Grow(1))
 								// Each row takes itself out: the cross is its
 								// own button, so it neither searches nor
 								// closes the popup.
-								if iconButton(c.Key("forget:"+word), iconX, 11, p.muted, "删除“"+word+"”").
-									KeepFocus().Clicked() {
+								// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+								iconButton(iconX, 11, p.muted, "删除“"+word+"”").
+									KeepFocus().OnClick(func() {
 									a.forgetSearch(word)
-								}
+								})
 							})
 						}
 					}
 					// A history of twenty would put the popup's foot past
 					// the window's: the oldest of them scroll inside it.
 					if room := historyRoom; float32(len(a.settings.SearchHistory))*36 > room {
-						ui.Scroll(c.Key("history-rows")).Height(room).Children(rows)
+						ui.ScrollView().Key("history-rows").Style(style.Height(room)).Children(rows)
 					} else {
-						ui.Column(c).Children(rows)
+						ui.Column().Children(rows)
 					}
 				}
 				return
@@ -236,32 +263,38 @@ func (a *app) searchField(c *ui.Context) {
 			panel.Label("搜索建议")
 			// The query first, which Enter searches as typed.
 			option("query", "搜索“"+q+"”").Children(func() {
-				ui.Icon(c, iconSearch).Size(13, 13).TextColor(p.muted)
-				ui.Text(c, "搜索“"+q+"”").FontSize(13).FontWeight(500).SingleLine().Shrink(1).MinWidth(0)
+				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Icon(iconSearch).Size(13, 13).Style(style.TextColor(p.muted))
+				ui.Text("搜索“"+q+"”").Style(style.FontSize(13), style.FontWeight(500), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			})
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if s.query == q {
 				// What KuGou's own box offers for the half-typed query:
 				// searches, not pages, each one a click from its results.
 				for _, w := range s.words {
 					word := w
 					option("word:"+word, word).Children(func() {
-						ui.Icon(c, iconSearch).Size(13, 13).TextColor(p.muted)
-						ui.Text(c, word).FontSize(13).SingleLine().Shrink(1).MinWidth(0)
+						// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Icon(iconSearch).Size(13, 13).Style(style.TextColor(p.muted))
+						ui.Text(word).Style(style.FontSize(13), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 					})
 				}
 				for _, sg := range s.items {
 					option(sg.key, sg.kind+"："+sg.name).Children(func() {
-						ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
-							ui.Text(c, sg.name).FontSize(13).SingleLine()
+						ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+							ui.Text(sg.name).Style(style.FontSize(13), style.SingleLine(true))
 							if sg.detail != "" {
-								ui.Text(c, sg.detail).FontSize(11.5).TextColor(p.muted).SingleLine()
+								// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+								ui.Text(sg.detail).Style(style.FontSize(11.5), style.TextColor(p.muted), style.SingleLine(true))
 							}
 						})
-						ui.Text(c, sg.kind).FontSize(11.5).TextColor(p.faint)
+						// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text(sg.kind).Style(style.FontSize(11.5), style.TextColor(p.faint))
 					})
 				}
 			}
 		})
+		// TODO(mygo 1.0): .Chosen is not in 1.0: see docs/ui/migration.md
 		if key, ok := cb.Chosen(); ok {
 			cb.SetOpen(false)
 			a.choose(key, q)

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/plugins/glass"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/lyrics"
@@ -95,12 +96,12 @@ func (l wallLayout) shows(i int, off ui.Point, w, h, top, foot float32) bool {
 
 // wallPane fills Now Playing with the wall, the song playing over it and
 // the controls along its foot.
-func (a *app) wallPane(c *ui.Context, tr *netease.Track, art *artwork, accent ui.Color, w, h float32, pointerIn bool) {
+func (a *app) wallPane(tr *netease.Track, art *artwork, accent s.Color, w, h float32, pointerIn bool) {
 	// The song starts under the tabs, which are over its left. A phone's
 	// row of icons is taller, and in the flow above what it chooses.
-	top := topBar(c) + npTabsHeight
+	top := topBar() + npTabsHeight
 	if a.phone {
-		top = topBar(c) + npTabsHeight + 20
+		top = topBar() + npTabsHeight + 20
 	}
 	songH := min(max(h*0.36, 200), 320)
 	// The wall goes on under the foot of the song, into the frost; at
@@ -108,12 +109,13 @@ func (a *app) wallPane(c *ui.Context, tr *netease.Track, art *artwork, accent ui
 	// controls' blur, which only covers going by pass under.
 	const frost, foot = 72, 112
 	wallY := top + songH - frost/2
-	a.wall(c, wallY, w, h-wallY, frost, foot, frost)
+	a.wall(wallY, w, h-wallY, frost, foot, frost)
 	// Up into the frost, covers blur more and more and fade into the
 	// backdrop, painted again over them, opaque by the frost's top: there
 	// it shows what shows above it, so that no edge does.
-	ui.Box(c.Key("wall-frost")).Absolute().Top(wallY).Left(0).Right(0).Height(frost).PassThrough().
-		Material(glass.Blur{Radius: 16, Mask: &ui.LinearGradient{From: ui.RGB(0, 0, 0), To: ui.Transparent, Angle: 180}}).
+	// TODO(mygo 1.0): .Top(wallY) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Key("wall-frost").Style(s.Position(s.Absolute), s.Top(wallY), s.Left(0), s.Right(0), s.Height(frost)).PassThrough(true).
+		Material(glass.Blur{Radius: 16, Mask: &ui.LinearGradient{From: s.RGB(0, 0, 0), To: s.Transparent, Angle: 180}}).
 		Draw(func(p *ui.Painter, r ui.Rect) {
 			a.backdropOver(p, ui.Rect{W: w, H: h}, r, func(t float32) float32 {
 				return 1 - smoothstep(0.1, 0.85, t)
@@ -121,51 +123,55 @@ func (a *app) wallPane(c *ui.Context, tr *netease.Track, art *artwork, accent ui
 		})
 	// Down under the controls, they blur and fade most of the way, for
 	// the controls to read over them.
-	ui.Box(c.Key("wall-foot")).Absolute().Left(0).Right(0).Bottom(0).Height(foot).PassThrough().
-		Material(glass.Blur{Radius: 14, Mask: &ui.LinearGradient{From: ui.RGB(0, 0, 0), To: ui.Transparent, Angle: 0}}).
+	ui.Box().Key("wall-foot").Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Height(foot)).PassThrough(true).
+		Material(glass.Blur{Radius: 14, Mask: &ui.LinearGradient{From: s.RGB(0, 0, 0), To: s.Transparent, Angle: 0}}).
 		Draw(func(p *ui.Painter, r ui.Rect) {
 			a.backdropOver(p, ui.Rect{W: w, H: h}, r, func(t float32) float32 { return 0.7 * smoothstep(0, 0.9, t) })
 		})
-	a.wallSong(c, tr, art, top, songH)
-	a.wallBar(c, accent)
+	a.wallSong(tr, art, top, songH)
+	a.wallBar(accent)
 	if a.phone {
-		a.npPhoneTabs(c)
+		a.npPhoneTabs()
 	} else {
-		reveal(a.npTabsRow(c, w), pointerIn).Children(func() { a.paneTabs(c) })
+		reveal(a.npTabsRow(w), pointerIn).Children(func() { a.paneTabs() })
 	}
 }
 
 // wallSong is the song playing, over the wall: its cover, which breathes
 // as Now Playing's does, its name, and the line of its lyrics sung, with
 // the next.
-func (a *app) wallSong(c *ui.Context, tr *netease.Track, art *artwork, top, h float32) {
+func (a *app) wallSong(tr *netease.Track, art *artwork, top, h float32) {
+	c := ui.Current()
 	pl := a.pl
-	ui.Row(c.Key("wall-song")).Absolute().Top(top).Left(0).Right(0).Height(h).Padding(0, 72).Gap(36).
-		Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+	ui.Row().Key("wall-song").Style(s.Position(s.Absolute), s.Top(top), s.Left(0), s.Right(0), s.Height(h), s.Padding(0, 72), s.Gap(36), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
 		// Not Now Playing's cover, which the pointer tilts and flings: here
 		// the wall is what the pointer moves.
 		size := h - 48
-		cov := ui.Box(c.Key(coverKey{tr.ID, 0})).Size(size, size).Radius(16).Shadow(0, 24, 50, -12, ui.RGBA(0, 0, 0, 0.55))
+		cov := ui.Box().Key(coverKey{tr.ID, 0}).Size(size, size).Style(s.Radius(16), s.Shadow(s.BoxShadow{X: 0, Y: 24, Blur: 50, Spread: -12, Color: s.RGBA(0, 0, 0, 0.55)}))
 		scale := float32(1)
 		if !pl.Playing() {
 			scale = 0.92
 		}
-		cov.AnimatePose(ui.Pose{Scale: scale}, ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.25}})
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+		cov.AnimatePose(s.Transform{Scale: scale}, ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.25}})
 		in := artIn(cov, bitmap(art))
 		if in < 1 {
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			cov.Background(white.Alpha(0.08))
 		}
-		cov.Children(func() { artImage(c, bitmap(art), 16, in) })
-		ui.Column(c).Width(440).Shrink(1).MinWidth(0).Gap(4).Children(func() {
+		cov.Children(func() { artImage(bitmap(art), 16, in) })
+		ui.Column().Style(s.Width(440), s.Shrink(1), s.MinWidth(0), s.Gap(4)).Children(func() {
 			if r := pl.Radio(); r != "" {
-				a.radioChip(c, r)
+				a.radioChip(r)
 			}
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, tr.Name).FontSize(26).FontWeight(800).LetterSpacing(-0.4).SingleLine().Shrink(1).MinWidth(0)
-				a.likeButton(c.Key("like"), tr, 20, white.Alpha(0.7))
-				a.songMenu(c.Key("more"), tr, 20, white.Alpha(0.7)).Margin(0, -8, 0, 0)
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Text(tr.Name).Style(s.FontSize(26), s.FontWeight(800), s.LetterSpacing(-0.4), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+				// TODO(mygo 1.0): likeButton no longer takes a context: give the key to the element it makes with .Key
+				a.likeButton(tr, 20, white.Alpha(0.7))
+				// TODO(mygo 1.0): songMenu no longer takes a context: give the key to the element it makes with .Key
+				a.songMenu(tr, 20, white.Alpha(0.7)).Style(s.Margin(0, -8, 0, 0))
 			})
-			a.artistLinks(c, tr, white.Alpha(0.6), white, true).FontSize(14).SingleLine()
+			a.artistLinks(tr, white.Alpha(0.6), white, true).Style(s.FontSize(14), s.SingleLine(true))
 			lines, _ := pl.Lyrics()
 			if len(lines) == 0 {
 				return
@@ -174,15 +180,17 @@ func (a *app) wallSong(c *ui.Context, tr *netease.Track, art *artwork, top, h fl
 			cur := lyrics.Index(lines, pos)
 			// Redraw as the next line begins.
 			if pl.Playing() && cur+1 < len(lines) {
+				// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 				c.After(lines[cur+1].At - pos + 20*time.Millisecond)
 			}
 			sung := ""
 			if cur >= 0 {
 				sung = lines[cur].Text
 			}
-			ui.Text(c, sung).FontSize(17).FontWeight(700).TextColor(white.Alpha(0.85)).MaxLines(2).Margin(14, 0, 0, 0)
+			ui.Text(sung).Style(s.FontSize(17), s.FontWeight(700), s.TextColor(white.Alpha(0.85)), s.MaxLines(2), s.Margin(14, 0, 0, 0))
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if cur+1 < len(lines) {
-				ui.Text(c, lines[cur+1].Text).FontSize(14).FontWeight(600).TextColor(white.Alpha(0.38)).SingleLine()
+				ui.Text(lines[cur+1].Text).Style(s.FontSize(14), s.FontWeight(600), s.TextColor(white.Alpha(0.38)), s.SingleLine(true))
 			}
 		})
 	})
@@ -191,7 +199,8 @@ func (a *app) wallSong(c *ui.Context, tr *netease.Track, art *artwork, top, h fl
 // wall lays the queue's covers out in an area from y down to the
 // window's foot, w×h, its first row top down from the area's top and its
 // last foot above its foot, frost the height of the frost over its top.
-func (a *app) wall(c *ui.Context, y, w, h, top, foot, frost float32) {
+func (a *app) wall(y, w, h, top, foot, frost float32) {
+	c := ui.Current()
 	pl, ws := a.pl, &a.wallState
 	queue := pl.Queue()
 	l := layWall(len(queue), w, h, top, foot)
@@ -212,10 +221,12 @@ func (a *app) wall(c *ui.Context, y, w, h, top, foot, frost float32) {
 
 	// Covers go only into the frost, never past it over the song: the area
 	// clips them, standing still as they move in it.
-	area := ui.Box(c.Key("wall")).Absolute().Top(y).Left(0).Right(0).Bottom(0).Clip()
+	area := ui.Box().Key("wall").Style(s.Position(s.Absolute), s.Top(y), s.Left(0), s.Right(0), s.Bottom(0), s.Overflow(s.Clip))
 	// The trackpad and the wheel move it at once: the fingers carry it,
 	// and their momentum, as far as it goes.
+	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 	area.HandleInput(func(ev ui.InputEvent) bool {
+		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 		if ev.Kind != ui.InputScroll {
 			return false
 		}
@@ -228,10 +239,13 @@ func (a *app) wall(c *ui.Context, y, w, h, top, foot, frost float32) {
 		bounds := l.bounds
 		bounds.X -= ws.pan.X
 		bounds.Y -= ws.pan.Y
-		plane := ui.Box(c.Key("wall-plane")).Absolute().Top(0).Left(0).
+		// TODO(mygo 1.0): .Draggable takes a *ui.Signal[ui.Point] in 1.0, not a pointer: keep ws.off in a signal and pass it
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+		plane := ui.Box().Key("wall-plane").Style(s.Position(s.Absolute), s.Top(0), s.Left(0)).
 			Size(float32(l.cols)*wallPitch, float32(l.rows)*wallPitch).
 			Translate(ws.pan.X, ws.pan.Y).
 			Draggable(&ws.off, ui.DraggableOptions{Bounds: &bounds, Snap: func(p ui.Point) ui.Point { return p }, Animation: wallGlide})
+		// TODO(mygo 1.0): DragOffset is gone: .Draggable(offset, options) writes the offset, a *ui.Signal[ui.Point]
 		ws.shown = plane.DragOffset()
 		at := addPoint(ws.shown, ws.pan)
 		// The rows sway while the song plays, and settle while it is paused.
@@ -239,6 +253,7 @@ func (a *app) wall(c *ui.Context, y, w, h, top, foot, frost float32) {
 		now := c.Now()
 		if swaying {
 			_, turn := rowSwayTarget(0, now)
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(turn)
 		}
 		// The covers take no press of their own, which would keep it from
@@ -247,12 +262,16 @@ func (a *app) wall(c *ui.Context, y, w, h, top, foot, frost float32) {
 		// under the controls, nor deep in the frost, nor one a control over
 		// it takes the pointer from.
 		pointRow, pointX := -1, float32(0)
+		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+		// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
 		if px, py, over := plane.PointerPosition(); over && plane.Hovered() && !plane.Dragging() && px >= 0 && py >= 0 &&
 			at.Y+py > frost/2 && at.Y+py < h-foot && py-float32(int(py/wallPitch))*wallPitch < wallTile {
 			pointRow, pointX = int(py/wallPitch), px
 		}
 		planeX := plane.Bounds().X
 		hover := -1
+		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		pressed := plane.Pressed()
 		// Only the covers in view, or nearly, as far as the rows sway.
 		c0 := max(0, int(math.Floor(float64((-at.X-wallSway)/wallPitch))))
@@ -260,19 +279,21 @@ func (a *app) wall(c *ui.Context, y, w, h, top, foot, frost float32) {
 		r0 := max(0, int(math.Floor(float64(-at.Y/wallPitch))))
 		r1 := min(l.rows-1, int(math.Floor(float64((h-at.Y)/wallPitch))))
 		plane.Children(func() {
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for r := r0; r <= r1; r++ {
 				// Under the frost's opaque top, a row is not built.
 				if at.Y+float32(r)*wallPitch+wallTile < frost*0.1 {
 					continue
 				}
 				// A row sways as a pose, in frames that only paint.
-				row := ui.Box(c.Key(wallRow(r))).Absolute().Top(float32(r)*wallPitch).Left(0).
+				// TODO(mygo 1.0): .Top(float32(r) * wallPitch) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				row := ui.Box().Key(wallRow(r)).Style(s.Position(s.Absolute), s.Top(float32(r)*wallPitch), s.Left(0)).
 					Size(float32(l.cols)*wallPitch, wallTile)
 				if swaying {
 					to, _ := rowSwayTarget(r, now)
-					row.AnimatePose(ui.Pose{X: to}, ui.Animation{Duration: wallSwayHalf, Ease: ui.EaseInOut})
+					row.AnimatePose(s.Transform{X: to}, ui.Animation{Duration: wallSwayHalf, Ease: ui.EaseInOut})
 				} else {
-					row.AnimatePose(ui.Pose{}, ui.Animation{Spring: ui.SpringOptions{Duration: 1200 * time.Millisecond}})
+					row.AnimatePose(s.Transform{}, ui.Animation{Spring: ui.SpringOptions{Duration: 1200 * time.Millisecond}})
 				}
 				if r == pointRow {
 					x := pointX
@@ -282,7 +303,8 @@ func (a *app) wall(c *ui.Context, y, w, h, top, foot, frost float32) {
 					col := int(math.Floor(float64(x / wallPitch)))
 					if i := r*l.cols + col; x >= 0 && col < l.cols && i < len(queue) && x-float32(col)*wallPitch < wallTile {
 						hover = i
-						plane.Cursor(ui.CursorPointer)
+						// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+						plane.Cursor(s.CursorPointer)
 					}
 				}
 				row.Children(func() {
@@ -300,11 +322,12 @@ func (a *app) wall(c *ui.Context, y, w, h, top, foot, frost float32) {
 						case i == hover:
 							lift = 1.04
 						}
-						a.wallTile(c, &queue[i], i, float32(col)*wallPitch, i == playing, i == hover, lift)
+						a.wallTile(&queue[i], i, float32(col)*wallPitch, i == playing, i == hover, lift)
 					}
 				})
 			}
 		})
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if plane.Clicked() && hover >= 0 && hover != playing && queue[hover].Playable() {
 			pl.Jump(hover)
 		}
@@ -336,57 +359,60 @@ func rowSwayTarget(r int, now time.Time) (float32, time.Duration) {
 // wallTile is the cover of the i-th song of the queue, tr, x along its
 // row, scaled to lift: the song playing stands out,
 // ringed, and the one under the pointer says what it is.
-func (a *app) wallTile(c *ui.Context, tr *netease.Track, i int, x float32, playing, hovered bool, lift float32) {
-	tile := ui.Box(c.Key(i)).Absolute().Left(x).Top(0).Size(wallTile, wallTile).Radius(12).Label(tr.Name)
+func (a *app) wallTile(tr *netease.Track, i int, x float32, playing, hovered bool, lift float32) {
+	tile := ui.Box().Key(i).Style(s.Position(s.Absolute), s.Left(x), s.Top(0), s.Radius(12)).Size(wallTile, wallTile).Label(tr.Name)
 	a.songContext(tile, tr, 0)
-	tile.AnimatePose(ui.Pose{Scale: lift}, ui.Animation{Spring: ui.SpringOptions{Duration: 400 * time.Millisecond, Bounce: 0.2}})
+	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+	tile.AnimatePose(s.Transform{Scale: lift}, ui.Animation{Spring: ui.SpringOptions{Duration: 400 * time.Millisecond, Bounce: 0.2}})
 	if !tr.Playable() {
-		tile.Opacity(0.4)
+		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		tile.Style(ui.LiveOpacity(0.4))
 	}
 	if playing {
-		tile.Shadow(0, 14, 30, -8, ui.RGBA(0, 0, 0, 0.6))
+		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
+		tile.Shadow(0, 14, 30, -8, s.RGBA(0, 0, 0, 0.6))
 	}
 	tile.Children(func() {
-		a.cover(c, tr.Album.PicURL, 240, wallTile, 12)
+		a.cover(tr.Album.PicURL, 240, wallTile, 12)
 		if hovered {
 			// Its name and artists over a shade along its foot, on the
 			// cover, so that they move with it.
-			ui.Column(c.Key("caption")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(12).Padding(8).Gap(1).
-				Justify(ui.End).PassThrough().TextColor(white).
-				Gradient(ui.RGBA(0, 0, 0, 0.78), ui.Transparent, 0).
+			ui.Column().Key("caption").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(12), s.Padding(8), s.Gap(1), s.Justify(s.End), s.TextColor(white), ui.GradientFill(ui.LinearGradient{From: s.RGBA(0, 0, 0, 0.78), To: s.Transparent, Angle: 0})).PassThrough(true).
 				Children(func() {
-					ui.Text(c, tr.Name).FontSize(12).FontWeight(700).SingleLine()
+					ui.Text(tr.Name).Style(s.FontSize(12), s.FontWeight(700), s.SingleLine(true))
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if names := tr.ArtistNames(); names != "" {
-						ui.Text(c, names).FontSize(10.5).TextColor(white.Alpha(0.7)).SingleLine()
+						ui.Text(names).Style(s.FontSize(10.5), s.TextColor(white.Alpha(0.7)), s.SingleLine(true))
 					}
 				})
 		}
 		if playing {
-			ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(12).Border(2, white.Alpha(0.9)).PassThrough()
+			ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(12), s.BorderWidth(2), s.BorderColor(white.Alpha(0.9))).PassThrough(true)
 		}
 	})
 }
 
 // wallBar is the controls along the foot of the wall: where the song is,
 // and the transport between how far it has gone and how far it has left.
-func (a *app) wallBar(c *ui.Context, accent ui.Color) {
+func (a *app) wallBar(accent s.Color) {
 	pl := a.pl
 	// A phone's foot holds the home indicator, and its sides are narrower
 	// than the desktop's margins.
 	x, bottom := float32(48), float32(24)
 	if a.phone {
-		_, _, safeBottom, _ := safeArea(c)
+		_, _, safeBottom, _ := safeArea()
 		x, bottom = 20, 16+safeBottom
 	}
-	ui.Column(c.Key("wall-bar")).Absolute().Left(0).Right(0).Bottom(0).Padding(0, x, bottom, x).Gap(10).Children(func() {
-		a.scrubber(c.Key("wall-scrub"), &a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 14, accent.Mix(white, 0.35))
-		ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
-			ui.Row(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
-				ui.Text(c, clock(pl.Position())).FontSize(11.5).FontFeatures("tnum").TextColor(white.Alpha(0.5))
+	ui.Column().Key("wall-bar").Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Padding(0, x, bottom, x), s.Gap(10)).Children(func() {
+		// TODO(mygo 1.0): scrubber no longer takes a context: give the key to the element it makes with .Key
+		a.scrubber(&a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 14, accent.Mix(white, 0.35))
+		ui.Row().Style(s.Gap(14), s.Align(s.Center)).Children(func() {
+			ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() {
+				ui.Text(clock(pl.Position())).Style(s.FontSize(11.5), s.FontFeatures("tnum"), s.TextColor(white.Alpha(0.5)))
 			})
-			a.transport(c, white, white.Alpha(0.45), white, 22)
-			ui.Row(c).Grow(1).Basis(0).MinWidth(0).Justify(ui.End).Children(func() {
-				ui.Text(c, "-"+clock(pl.Duration()-pl.Position())).FontSize(11.5).FontFeatures("tnum").TextColor(white.Alpha(0.5))
+			a.transport(white, white.Alpha(0.45), white, 22)
+			ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Justify(s.End)).Children(func() {
+				ui.Text("-"+clock(pl.Duration()-pl.Position())).Style(s.FontSize(11.5), s.FontFeatures("tnum"), s.TextColor(white.Alpha(0.5)))
 			})
 		})
 	})
@@ -397,22 +423,23 @@ func (a *app) wallBar(c *ui.Context, accent ui.Color) {
 // and a tap plays. The desktop's wall is dragged both ways and played with
 // a click that a pointer hovers over first — a finger has no hover to
 // choose with, and its covers of 112 do not go three across a phone.
-func (a *app) npPhoneWall(c *ui.Context, tr *netease.Track, art *artwork, accent ui.Color, w, h float32) {
+func (a *app) npPhoneWall(tr *netease.Track, art *artwork, accent s.Color, w, h float32) {
 	pl := a.pl
-	_, _, safeBottom, _ := safeArea(c)
+	_, _, safeBottom, _ := safeArea()
 	padX := a.npSideX(w)
-	a.npPhoneTabs(c)
+	a.npPhoneTabs()
 	// A phone held sideways is short: the line would leave the grid less
 	// than a row of covers and their names, so it goes and the song it names
 	// is a tap on the cover page away.
 	if h >= npWallSongMin {
-		a.npPhoneWallSong(c, tr, art)
+		a.npPhoneWallSong(tr, art)
 	}
-	ui.Scroll(c.Key("np-wall")).Grow(1).Basis(0).Clip().
-		Padding(8, padX, 8, padX).Children(func() {
+	// TODO(mygo 1.0): .Padding(padX) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.ScrollView().Key("np-wall").Style(s.Grow(1), s.Basis(0), s.Overflow(s.Clip), s.Padding(8, padX, 8, padX)).Children(func() {
 		queue := pl.Queue()
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(queue) == 0 {
-			ui.Text(c, "队列是空的").FontSize(13).TextColor(white.Alpha(0.5)).Padding(40, 0).AlignSelf(ui.Center)
+			ui.Text("队列是空的").Style(s.FontSize(13), s.TextColor(white.Alpha(0.5)), s.Padding(40, 0), s.AlignSelf(s.Center))
 			return
 		}
 		playing := -1
@@ -421,10 +448,11 @@ func (a *app) npPhoneWall(c *ui.Context, tr *netease.Track, art *artwork, accent
 		}
 		const gap = 12
 		cols, size := phoneWallTile(w, padX, gap)
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for start := 0; start < len(queue); start += cols {
-			ui.Row(c).Gap(gap).AlignItems(ui.Start).Children(func() {
+			ui.Row().Style(s.Gap(gap), s.Align(s.Start)).Children(func() {
 				for i := start; i < start+cols && i < len(queue); i++ {
-					a.npPhoneWallTile(c, &queue[i], i, size, gap, i == playing)
+					a.npPhoneWallTile(&queue[i], i, size, gap, i == playing)
 				}
 			})
 		}
@@ -432,22 +460,23 @@ func (a *app) npPhoneWall(c *ui.Context, tr *netease.Track, art *artwork, accent
 	// The transport is over the page, not in the flow: the grid ends above
 	// it, rather than scrolling on under it, where its covers would show
 	// through between the buttons.
-	ui.Box(c).Height(npWallBarHeight + safeBottom)
-	a.wallBar(c, accent)
+	// TODO(mygo 1.0): .Height(npWallBarHeight + safeBottom) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Style(s.Height(npWallBarHeight + safeBottom))
+	a.wallBar(accent)
 }
 
 // npPhoneWallSong is the song playing over the phone's wall, in a line:
 // its cover small, its name and artists beside it, and how many songs are
 // in the queue. A phone has no room for the desktop's cover beside the
 // lyrics, which pushed the name off the right of the screen.
-func (a *app) npPhoneWallSong(c *ui.Context, tr *netease.Track, art *artwork) {
-	ui.Row(c.Key("np-wall-song")).Padding(4, 16, 10, 16).Gap(12).AlignItems(ui.Center).Children(func() {
-		a.cover(c, tr.Album.PicURL, 132, 46, 10)
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, tr.Name).FontSize(15).FontWeight(700).SingleLine()
-			a.artistLinks(c, tr, white.Alpha(0.6), white, true).FontSize(12).SingleLine()
+func (a *app) npPhoneWallSong(tr *netease.Track, art *artwork) {
+	ui.Row().Key("np-wall-song").Style(s.Padding(4, 16, 10, 16), s.Gap(12), s.Align(s.Center)).Children(func() {
+		a.cover(tr.Album.PicURL, 132, 46, 10)
+		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+			ui.Text(tr.Name).Style(s.FontSize(15), s.FontWeight(700), s.SingleLine(true))
+			a.artistLinks(tr, white.Alpha(0.6), white, true).Style(s.FontSize(12), s.SingleLine(true))
 		})
-		ui.Textf(c, "%d 首", len(a.pl.Queue())).FontSize(12).TextColor(white.Alpha(0.5))
+		ui.Textf("%d 首", len(a.pl.Queue())).Style(s.FontSize(12), s.TextColor(white.Alpha(0.5)))
 	})
 }
 
@@ -455,28 +484,29 @@ func (a *app) npPhoneWallSong(c *ui.Context, tr *netease.Track, art *artwork) {
 // while it plays, and its name under it — a cover alone says nothing to
 // the finger that does not know the artwork, and a phone has no hover to
 // ask. A tap plays it; a long press is the song's sheet, as everywhere else.
-func (a *app) npPhoneWallTile(c *ui.Context, tr *netease.Track, i int, size, gap float32, playing bool) {
-	cell := ui.ButtonBase(c.Key(i)).Column().Width(size).Gap(5).Padding(0, 0, 0, 0).
+func (a *app) npPhoneWallTile(tr *netease.Track, i int, size, gap float32, playing bool) {
+	cell := ui.ButtonBase().Key(i).Style(s.Direction(s.Vertical), s.Width(size), s.Gap(5), s.Padding(0, 0, 0, 0)).
 		FocusRing(false).Label(tr.Name)
 	if !tr.Playable() {
-		cell.Opacity(0.4)
+		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		cell.Style(ui.LiveOpacity(0.4))
 	}
 	a.songContext(cell, tr, 0)
 	cell.Children(func() {
-		box := ui.Box(c).Size(size, size).Radius(12)
+		box := ui.Box().Size(size, size).Style(s.Radius(12))
 		box.Children(func() {
-			a.cover(c, tr.Album.PicURL, 320, size, 12)
+			a.cover(tr.Album.PicURL, 320, size, 12)
 			if playing {
-				ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(12).
-					Border(2, white.Alpha(0.9)).PassThrough()
+				ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(12), s.BorderWidth(2), s.BorderColor(white.Alpha(0.9))).PassThrough(true)
 			}
 		})
 		name := white.Alpha(0.55)
 		if playing {
 			name = white
 		}
-		ui.Text(c, tr.Name).FontSize(11.5).SingleLine().TextColor(name)
+		ui.Text(tr.Name).Style(s.FontSize(11.5), s.SingleLine(true), s.TextColor(name))
 	})
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	if cell.Clicked() && !playing && tr.Playable() {
 		a.pl.Jump(i)
 	}

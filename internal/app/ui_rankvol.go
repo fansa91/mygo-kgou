@@ -174,10 +174,10 @@ func (a *app) openRankVolSheet(pl netease.Playlist) {
 }
 
 // rankVolSheetView shows them, in the phone's sheet.
-func (a *app) rankVolSheetView(c *ui.Context) {
+func (a *app) rankVolSheetView() {
 	s := &a.rankVolSheet
 	if !a.phone || !s.open {
 		return
 	}
-	a.sheetActions(c, &s.open, s.pl.Name+" · 往期", false, a.rankVolActions(&s.pl))
+	a.sheetActions(&s.open, s.pl.Name+" · 往期", false, a.rankVolActions(&s.pl))
 }

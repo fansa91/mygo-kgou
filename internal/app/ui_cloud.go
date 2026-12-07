@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/local"
@@ -112,13 +113,13 @@ func (a *app) cloudShown() []netease.Track {
 	return out
 }
 
-func (a *app) cloudPage(c *ui.Context) {
-	a.trackRows(c, a.cloudShown(), true, a.cloudHeader)
+func (a *app) cloudPage() {
+	a.trackRows(a.cloudShown(), true, a.cloudHeader)
 }
 
 // cloudHeader names the page, how much is in the cloud and how big it is,
 // with what can be done with it all and a field to find one.
-func (a *app) cloudHeader(c *ui.Context) {
+func (a *app) cloudHeader() {
 	p := a.pal
 	sub := "还没有读取"
 	switch {
@@ -135,72 +136,93 @@ func (a *app) cloudHeader(c *ui.Context) {
 			sub = fmt.Sprintf("已读 %d/%d 首 · %s", len(a.cloudTracks), a.cloudTotal, cloudSizeText(cloudSize(a.cloudTracks)))
 		}
 	}
-	a.pageHeading(c, "音乐云盘", sub)
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Margin(0, 0, 10, 0).Children(func() {
+	a.pageHeading("音乐云盘", sub)
+	ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Margin(0, 0, 10, 0)).Children(func() {
 		if a.profile != nil {
-			if pillButton(c.Key("cloud-upload"), iconPlus, "上传", p.accent, p.onAccent).Clicked() {
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			pillButton(iconPlus, "上传", p.accent, p.onAccent).OnClick(func() {
 				a.uploadCloud()
-			}
+			})
 		}
 		if len(a.cloudTracks) > 0 {
-			if pillButton(c.Key("cloud-play"), iconPlay, "播放全部", p.hover.Over(p.bg), p.text).Clicked() {
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			pillButton(iconPlay, "播放全部", p.hover.Over(p.bg), p.text).OnClick(func() {
 				a.pl.PlayQueue(a.cloudShown(), 0)
-			}
+			})
 		}
 		if a.profile != nil && !a.cloudLoading {
-			if pillButton(c.Key("cloud-refresh"), iconReload, "刷新", p.hover.Over(p.bg), p.text).Clicked() {
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			pillButton(iconReload, "刷新", p.hover.Over(p.bg), p.text).OnClick(func() {
 				a.refreshCloud()
-			}
+			})
 		}
-		ui.Box(c).Grow(1)
+		ui.Box().Style(s.Grow(1))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.cloudBusy != "" {
-			ui.Text(c, a.cloudBusy).FontSize(12).TextColor(p.muted)
+			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(a.cloudBusy).Style(s.FontSize(12), s.TextColor(p.muted))
 		}
 	})
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(a.cloudTracks) > 0 {
-		ui.TextInput(c.Key("cloud-filter"), &a.cloudFilter).
-			Placeholder("筛选歌名、歌手或文件名").FontSize(13).Width(280).Margin(0, 0, 8, 0)
+		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.cloudFilter in a *ui.Signal and pass it
+		ui.TextInput(&a.cloudFilter).
+			Placeholder("筛选歌名、歌手或文件名").Key("cloud-filter").
+			Style(s.FontSize(13), s.Width(280), s.Margin(0, 0, 8, 0))
 	}
 	if len(a.cloudShown()) == 0 {
-		a.cloudEmpty(c, len(a.cloudTracks) > 0)
+		a.cloudEmpty(len(a.cloudTracks) > 0)
 	}
 }
 
 // cloudEmpty says what the page is for before it has songs, or why the
 // filter keeps them all.
-func (a *app) cloudEmpty(c *ui.Context, filtered bool) {
+func (a *app) cloudEmpty(filtered bool) {
 	p := a.pal
-	ui.Column(c).Padding(0, 0, 60, 0).MinHeight(220).Center().Gap(10).Children(func() {
+	ui.Column().Style(s.Padding(0, 0, 60, 0), s.MinHeight(220), s.Align(s.Center), s.Justify(s.Center), s.Gap(10)).Children(func() {
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case a.profile == nil:
-			ui.Icon(c, iconCloud).Size(34, 34).TextColor(p.faint)
-			ui.Text(c, "登录后可以听云盘里的歌").FontSize(14.5).FontWeight(600)
-			ui.Text(c, "手机上「我的 - 云盘」里的音乐，这里都能看到").FontSize(12.5).TextColor(p.muted)
-			if pillButton(c.Key("cloud-login"), iconUser, "登录酷狗", p.accent, p.onAccent).Clicked() {
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(iconCloud).Size(34, 34).Style(s.TextColor(p.faint))
+			ui.Text("登录后可以听云盘里的歌").Style(s.FontSize(14.5), s.FontWeight(600))
+			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("手机上「我的 - 云盘」里的音乐，这里都能看到").Style(s.FontSize(12.5), s.TextColor(p.muted))
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			pillButton(iconUser, "登录酷狗", p.accent, p.onAccent).OnClick(func() {
 				a.openLogin()
-			}
+			})
 		case a.cloudLoading:
-			ui.Icon(c, iconReload).Size(32, 32).TextColor(p.faint)
-			ui.Text(c, "正在读取音乐云盘…").FontSize(14.5).FontWeight(600)
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(iconReload).Size(32, 32).Style(s.TextColor(p.faint))
+			ui.Text("正在读取音乐云盘…").Style(s.FontSize(14.5), s.FontWeight(600))
 		case a.cloudErr != "":
-			ui.Icon(c, iconCloud).Size(32, 32).TextColor(p.faint)
-			ui.Text(c, a.cloudErr).FontSize(14.5).FontWeight(600)
-			if pillButton(c.Key("cloud-retry"), iconReload, "重试", p.hover.Over(p.bg), p.text).Clicked() {
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(iconCloud).Size(32, 32).Style(s.TextColor(p.faint))
+			ui.Text(a.cloudErr).Style(s.FontSize(14.5), s.FontWeight(600))
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			pillButton(iconReload, "重试", p.hover.Over(p.bg), p.text).OnClick(func() {
 				a.refreshCloud()
-			}
+			})
 		case filtered:
-			ui.Icon(c, iconSearch).Size(32, 32).TextColor(p.faint)
-			ui.Text(c, "没有符合的歌").FontSize(14.5).FontWeight(600)
-			if pillButton(c.Key("cloud-clear"), iconX, "清除筛选", p.hover.Over(p.bg), p.text).Clicked() {
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(iconSearch).Size(32, 32).Style(s.TextColor(p.faint))
+			ui.Text("没有符合的歌").Style(s.FontSize(14.5), s.FontWeight(600))
+			// TODO(mygo 1.0): this handler changes a.cloudFilter, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			pillButton(iconX, "清除筛选", p.hover.Over(p.bg), p.text).OnClick(func() {
 				a.cloudFilter = ""
-			}
+			})
 		default:
-			ui.Icon(c, iconCloud).Size(34, 34).TextColor(p.faint)
-			ui.Text(c, "云盘还是空的").FontSize(14.5).FontWeight(600)
-			ui.Text(c, "把自己的音乐传上去，或者下载到本地后再听").FontSize(12.5).TextColor(p.muted)
-			if pillButton(c.Key("cloud-first"), iconPlus, "上传歌曲", p.hover.Over(p.bg), p.text).Clicked() {
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(iconCloud).Size(34, 34).Style(s.TextColor(p.faint))
+			ui.Text("云盘还是空的").Style(s.FontSize(14.5), s.FontWeight(600))
+			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("把自己的音乐传上去，或者下载到本地后再听").Style(s.FontSize(12.5), s.TextColor(p.muted))
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			pillButton(iconPlus, "上传歌曲", p.hover.Over(p.bg), p.text).OnClick(func() {
 				a.uploadCloud()
-			}
+			})
 		}
 	})
 }

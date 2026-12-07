@@ -1,7 +1,6 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/mobile"
 
 	"netease-music-mygo/internal/netease"
@@ -47,10 +46,10 @@ func (a *app) playlistSheetActions(pl netease.Playlist) []mobile.Action {
 
 // playlistSheetView shows the actions of the playlist the listener asked
 // about, in the phone's sheet.
-func (a *app) playlistSheetView(c *ui.Context) {
+func (a *app) playlistSheetView() {
 	s := &a.plSheet
 	if !a.phone || !s.open {
 		return
 	}
-	a.sheetActions(c, &s.open, s.pl.Name, false, a.playlistSheetActions(s.pl))
+	a.sheetActions(&s.open, s.pl.Name, false, a.playlistSheetActions(s.pl))
 }

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/mobile"
 
@@ -370,71 +371,78 @@ func (a *app) dropKeep() {
 	}
 }
 
-func (a *app) searchPage(c *ui.Context) {
+func (a *app) searchPage() {
 	r := a.route
 	if a.phone && r.query == "" {
-		a.discoverPage(c)
+		a.discoverPage()
 		return
 	}
 	d := a.searches[r]
-	header := func(c *ui.Context) { a.searchHeader(c, d) }
+	header := func() { a.searchHeader(d) }
 	more := func() { a.moreResults(r, d) }
 	if r.kind == netease.SearchSongs {
 		if !d.page.loaded && d.page.loading {
-			a.trackSkeleton(c, a.pageShimmer(c), true, header)
+			a.trackSkeleton(a.pageShimmer(), true, header)
 			return
 		}
-		a.trackRows(c, d.res.Songs, true, header, func(c *ui.Context) {
-			a.pageFoot(c, &d.page, more)
-			a.searchEmpty(c, d)
+		a.trackRows(d.res.Songs, true, header, func() {
+			a.pageFoot(&d.page, more)
+			a.searchEmpty(d)
 		})
 		return
 	}
-	a.scrollPage(c, func() {
-		header(c)
+	a.scrollPage(func() {
+		header()
 		res := &d.res
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch r.kind {
 		case netease.SearchArtists:
-			ui.Grid(c).Columns(a.columns(c, 132)).GapX(20).GapY(28).Children(func() {
+			// TODO(mygo 1.0): .Columns(a.columns(132)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Columns(style.Repeat(a.columns(132), style.Fr(1))), style.GapX(20), style.GapY(28)).Children(func() {
 				for i := range res.Artists {
-					a.artistCard(c.Key(res.Artists[i].ID), &res.Artists[i])
+					// TODO(mygo 1.0): artistCard no longer takes a context: give the key to the element it makes with .Key
+					a.artistCard(&res.Artists[i])
 				}
 			})
 		case netease.SearchAlbums:
-			a.albumGrid(c, res.Albums)
+			a.albumGrid(res.Albums)
 		case netease.SearchPlaylists:
-			ui.Grid(c).Columns(a.columns(c, 156)).GapX(20).GapY(28).Children(func() {
+			// TODO(mygo 1.0): .Columns(a.columns(156)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Columns(style.Repeat(a.columns(156), style.Fr(1))), style.GapX(20), style.GapY(28)).Children(func() {
 				for i := range res.Playlists {
-					a.foundPlaylistCard(c.Key(res.Playlists[i].ID), &res.Playlists[i])
+					// TODO(mygo 1.0): foundPlaylistCard no longer takes a context: give the key to the element it makes with .Key
+					a.foundPlaylistCard(&res.Playlists[i])
 				}
 			})
 		case netease.SearchUsers:
 			for i := range res.Users {
-				a.userRow(c.Key(res.Users[i].UserID), &res.Users[i])
+				// TODO(mygo 1.0): userRow no longer takes a context: give the key to the element it makes with .Key
+				a.userRow(&res.Users[i])
 			}
 		case netease.SearchPodcasts:
 			for i := range res.Podcasts {
-				a.podcastRow(c.Key(res.Podcasts[i].ID), &res.Podcasts[i])
+				// TODO(mygo 1.0): podcastRow no longer takes a context: give the key to the element it makes with .Key
+				a.podcastRow(&res.Podcasts[i])
 			}
 		}
 		if !d.page.loaded && d.page.loading {
-			a.playlistCardsSkeleton(c, a.pageShimmer(c), a.columns(c, 156), 156, false)
+			a.playlistCardsSkeleton(a.pageShimmer(), a.columns(156), 156, false)
 			return
 		}
-		a.pageFoot(c, &d.page, more)
-		a.searchEmpty(c, d)
+		a.pageFoot(&d.page, more)
+		a.searchEmpty(d)
 	})
 }
 
-func (a *app) searchEmpty(c *ui.Context, d *searchData) {
+func (a *app) searchEmpty(d *searchData) {
 	if d.page.loaded && !d.page.loading && d.res.Len() == 0 {
-		a.empty(c, "没有找到相关结果")
+		a.empty("没有找到相关结果")
 	}
 }
 
 // searchHeader is what was searched for, how many it found, and the tabs
 // of what it may look for instead.
-func (a *app) searchHeader(c *ui.Context, d *searchData) {
+func (a *app) searchHeader(d *searchData) {
 	r := a.route
 	sub := "搜索"
 	at := 0
@@ -451,40 +459,47 @@ func (a *app) searchHeader(c *ui.Context, d *searchData) {
 			}
 		}
 	}
-	a.heading(c, "“"+r.query+"”", sub)
+	a.heading("“"+r.query+"”", sub)
 	// The page searches on its own as the field is typed, so refining a
 	// query does not mean going back to the sidebar's field.
-	in := a.searchLiveField(c, 36, true)
+	in := a.searchLiveField(36, true)
+	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	in.Margin(0, 0, 14, 0)
 	// A fixed field runs off a phone's screen; on a desktop it keeps the
 	// width the sidebar was laid out for.
 	if a.phone {
+		// TODO(mygo 1.0): .FillWidth is an attribute now: put s.FillWidth(…) in the element's Style, given a signal or a function of the state
 		in.FillWidth()
 	} else {
+		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 		in.Width(400)
 	}
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Margin(0, 0, 18, 0).Children(func() {
+	ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Margin(0, 0, 18, 0)).Children(func() {
 		labels := make([]string, len(searchKinds))
 		for i, k := range searchKinds {
 			labels[i] = k.label
 		}
 		changed := false
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.phone {
 			// Six kinds wrap to two lines on a narrow screen: the pill
 			// row keeps the common switch, and the filter button opens a
 			// side drawer listing every kind for a finger to choose.
-			ui.Box(c).Grow(1).Basis(0).Children(func() {
-				changed = a.segmentedPhone(c.Key("kind"), &at, labels...)
+			ui.Box().Style(style.Grow(1), style.Basis(0)).Children(func() {
+				// TODO(mygo 1.0): segmentedPhone no longer takes a context: give the key to the element it makes with .Key
+				changed = a.segmentedPhone(&at, labels...)
 			})
-			fb := ui.ButtonBase(c.Key("search-filter")).Size(40, 40).Center().Radius(20).
+			fb := ui.ButtonBase().Key("search-filter").Size(40, 40).Style(style.Align(style.Center), style.Justify(style.Center), style.Radius(20)).
 				FocusRing(false).Label("筛选搜索类型")
-			fb.Children(func() { ui.Icon(c, iconFilter).Size(19, 19) })
-			if fb.Clicked() {
+			fb.Children(func() { ui.Icon(iconFilter).Size(19, 19) })
+			// TODO(mygo 1.0): this handler changes a.searchFilterOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			fb.OnClick(func() {
 				hapticSelection()
 				a.searchFilterOpen = true
-			}
+			})
 		} else {
-			changed = segmented(c.Key("kind"), &at, labels...)
+			// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
+			changed = segmented(&at, labels...)
 		}
 		if changed {
 			r.kind = searchKinds[at].kind
@@ -510,9 +525,11 @@ func (a *app) searchLiveKey(results bool) string {
 
 // search moves from one to the other is the same element, and the focus
 // given back to it when the page under it changed.
-func (a *app) searchLiveField(c *ui.Context, height float32, results bool) ui.Element {
-	in := ui.TextInput(c.Key(a.searchLiveKey(results)), &a.live.draft).
-		Placeholder("搜索歌曲、歌手、听书").Label("搜索").FontSize(14).Height(height)
+func (a *app) searchLiveField(height float32, results bool) ui.Element {
+	// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.live.draft in a *ui.Signal and pass it
+	in := ui.TextInput(&a.live.draft).
+		Placeholder("搜索歌曲、歌手、听书").Key(a.searchLiveKey(results)).
+		Label("搜索").Style(style.FontSize(14), style.Height(height))
 	if a.live.refocus {
 		// The page was replaced by this search: the field it is typed in
 		// is new, and a phone would have put its keyboard away with the
@@ -520,6 +537,7 @@ func (a *app) searchLiveField(c *ui.Context, height float32, results bool) ui.El
 		in.AutoFocus()
 		a.live.refocus = false
 	}
+	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 	if in.Changed() {
 		if a.phone && !results {
 			// The discover page offers the searches before it makes one:
@@ -536,46 +554,49 @@ func (a *app) searchLiveField(c *ui.Context, height float32, results bool) ui.El
 			a.liveTyped()
 		}
 	}
-	if in.Submitted() {
+	in.OnSubmit(func() {
 		a.liveSubmit()
-	}
+	})
 	return in
 }
 
 // artistCard is an artist's round photo over their name, opening their page.
-func (a *app) artistCard(c *ui.Context, ar *netease.ArtistProfile) {
+func (a *app) artistCard(ar *netease.ArtistProfile) {
 	p := a.pal
-	card := ui.ButtonBase(c).Column().Gap(10).AlignItems(ui.Stretch).FocusRing(false).Label(ar.Name)
+	card := ui.ButtonBase().Style(style.Direction(style.Vertical), style.Gap(10), style.Align(style.Stretch)).FocusRing(false).Label(ar.Name)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hovered := card.Hovered()
 	card.Children(func() {
 		photo := ar.Avatar
 		if photo == "" {
 			photo = ar.PicURL
 		}
-		art := ui.Box(c).AspectRatio(1).Radius(999)
+		art := ui.Box().Style(style.AspectRatio(1), style.Radius(999))
 		if hovered {
+			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 			art.Shadow(0, 12, 28, -6, p.cardShade)
 		} else {
+			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 			art.Shadow(0, 2, 8, -2, p.cardShade)
 		}
-		art.Children(func() { a.coverFill(c, photo, 400, 999) })
-		ui.Text(c, ar.Name).FontSize(13).FontWeight(500).SingleLine().AlignSelf(ui.Center)
+		art.Children(func() { a.coverFill(photo, 400, 999) })
+		ui.Text(ar.Name).Style(style.FontSize(13), style.FontWeight(500), style.SingleLine(true), style.AlignSelf(style.Center))
 	})
-	if card.Clicked() {
+	card.OnClick(func() {
 		a.open(route{page: pageArtist, id: ar.ID})
-	}
+	})
 }
 
 // foundPlaylistCard is a playlist a search found: its card, with how many
 // songs it has and who made it under its name, as strangers' playlists
 // are told apart by their makers.
-func (a *app) foundPlaylistCard(c *ui.Context, pl *netease.Playlist) {
+func (a *app) foundPlaylistCard(pl *netease.Playlist) {
 	sub := fmt.Sprintf("%d 首", pl.TrackCount)
 	if pl.Creator.Nickname != "" {
 		sub += " · " + pl.Creator.Nickname
 	}
 	open := func() { a.open(route{page: pagePlaylist, id: pl.ID}) }
-	if a.coverCard(c, pl.Name, pl.Cover(), pl.PlayCount, sub, func() { a.loadPlaylist(pl.ID, true) }, open, nil) {
+	if a.coverCard(pl.Name, pl.Cover(), pl.PlayCount, sub, func() { a.loadPlaylist(pl.ID, true) }, open, nil) {
 		open()
 	}
 }
@@ -584,36 +605,36 @@ func (a *app) foundPlaylistCard(c *ui.Context, pl *netease.Playlist) {
 // field to start from, the day's hot searches, and playlists to browse.
 // Without it the tab opens to an empty result list, which reads as broken.
 // A field being typed in shows the searches it may be after instead.
-func (a *app) discoverPage(c *ui.Context) {
+func (a *app) discoverPage() {
 	a.loadHotWords()
 	p := a.pal
-	a.scrollPage(c, func() {
-		ui.Text(c, "发现音乐").FontSize(26).FontWeight(800).LetterSpacing(-0.6).Margin(0, 0, 16, 0)
-		a.searchLiveField(c, 40, false).Margin(0, 0, 24, 0).FillWidth()
+	a.scrollPage(func() {
+		ui.Text("发现音乐").Style(style.FontSize(26), style.FontWeight(800), style.LetterSpacing(-0.6), style.Margin(0, 0, 16, 0))
+		a.searchLiveField(40, false).Style(style.Margin(0, 0, 24, 0), style.Width(style.Fill))
 		if q := strings.TrimSpace(a.live.draft); q != "" {
-			a.tipsList(c, q)
+			a.tipsList(q)
 			return
 		}
 
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(a.hot) > 0 {
-			a.section(c, "热搜榜")
-			ui.Grid(c).Columns(2).GapX(14).GapY(2).Children(func() {
+			a.section("热搜榜")
+			ui.Box().Style(style.Columns(style.Repeat(2, style.Fr(1))), style.GapX(14), style.GapY(2)).Children(func() {
 				for i, w := range a.hot[:min(len(a.hot), hotListed)] {
 					word := w
 					rankColor := p.faint
 					if i < 3 {
 						rankColor = p.accent
 					}
-					row := ui.ButtonBase(c.Key("discover-hot-" + word)).Row().Gap(12).
-						AlignItems(ui.Center).MinHeight(34).FocusRing(false).Label(word)
+					row := ui.ButtonBase().Key("discover-hot-"+word).Style(style.Direction(style.Horizontal), style.Gap(12), style.Align(style.Center), style.MinHeight(34)).FocusRing(false).Label(word)
 					row.Children(func() {
-						ui.Textf(c, "%d", i+1).FontSize(14).FontWeight(700).Width(16).
-							FontFeatures("tnum").TextColor(rankColor)
-						ui.Text(c, word).FontSize(13.5).Shrink(1).MinWidth(0).SingleLine()
+						// TODO(mygo 1.0): .TextColor(rankColor) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Textf("%d", i+1).Style(style.FontSize(14), style.FontWeight(700), style.Width(16), style.FontFeatures("tnum"), style.TextColor(rankColor))
+						ui.Text(word).Style(style.FontSize(13.5), style.Shrink(1), style.MinWidth(0), style.SingleLine(true))
 					})
-					if row.Clicked() {
+					row.OnClick(func() {
 						a.searchChosen(word)
-					}
+					})
 				}
 			})
 		}
@@ -621,38 +642,43 @@ func (a *app) discoverPage(c *ui.Context) {
 		// On the phone the discover tab ends with what the listener has
 		// searched before, not the featured lists: those already have a
 		// place on the home page.
-		ui.Row(c).AlignItems(ui.Center).Margin(34, 0, 14, 0).Children(func() {
-			ui.Text(c, "搜索历史").FontSize(19).FontWeight(700).LetterSpacing(-0.3).Grow(1)
+		ui.Row().Style(style.Align(style.Center), style.Margin(34, 0, 14, 0)).Children(func() {
+			ui.Text("搜索历史").Style(style.FontSize(19), style.FontWeight(700), style.LetterSpacing(-0.3), style.Grow(1))
 			if len(a.settings.SearchHistory) > 0 {
-				if iconButton(c.Key("discover-history-clear"), iconTrash, 15, p.muted, "清空搜索历史").Clicked() {
+				// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+				iconButton(iconTrash, 15, p.muted, "清空搜索历史").OnClick(func() {
 					a.clearSearchHistory()
-				}
+				})
 			}
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(a.settings.SearchHistory) > 0 {
-			ui.Row(c).Wrap().Gap(10).Children(func() {
+			ui.Row().Style(style.Wrap(true), style.Gap(10)).Children(func() {
 				for _, h := range a.settings.SearchHistory {
 					word := h
 					label := word
 					if r := []rune(label); len(r) > 14 {
 						label = string(r[:14]) + "…"
 					}
-					pill := pillButton(c.Key("discover-history-"+word), iconSearch, label, p.hover, p.text)
+					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+					pill := pillButton(iconSearch, label, p.hover, p.text)
 					// A chip is a tap to search again and a long press to ask
 					// to be rid of it: there is no room on a phone for a
 					// cross of its own inside the pill.
+					// TODO(mygo 1.0): LongPressed() is gone: use .OnLongPress(func() { … })
 					if pill.LongPressed() {
 						a.histSheet.open, a.histSheet.word = true, word
 						hapticImpact()
 						continue
 					}
-					if pill.Clicked() {
+					pill.OnClick(func() {
 						a.searchChosen(word)
-					}
+					})
 				}
 			})
 		} else {
-			ui.Text(c, "还没有搜索记录").FontSize(13).TextColor(p.faint)
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("还没有搜索记录").Style(style.FontSize(13), style.TextColor(p.faint))
 		}
 	})
 }
@@ -661,27 +687,31 @@ func (a *app) discoverPage(c *ui.Context) {
 // searches KuGou's own box would list under the letters so far, each a tap
 // away from its results. The day's searches and the history wait until the
 // field is empty again, which is when they are what a listener starts from.
-func (a *app) tipsList(c *ui.Context, q string) {
+func (a *app) tipsList(q string) {
 	p := a.pal
 	s := &a.suggestions
 	if s.query != q {
 		a.suggest(q)
 	}
 	word := func(key, label, shown string) {
-		b := ui.ButtonBase(c.Key(key)).Height(46).FillWidth().PaddingX(14).Gap(10).
-			AlignItems(ui.Center).Justify(ui.Start).FocusRing(false).Label(shown)
+		b := ui.ButtonBase().Key(key).Style(style.Height(46), style.Width(style.Fill), style.Padding(0, 14, 0, 14), style.Gap(10), style.Align(style.Center), style.Justify(style.Start)).FocusRing(false).Label(shown)
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		if b.Hovered() || b.Pressed() {
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			b.Background(p.press)
 		}
 		b.Children(func() {
-			ui.Icon(c, iconSearch).Size(15, 15).TextColor(p.muted)
-			ui.Text(c, shown).FontSize(14).SingleLine().Shrink(1).MinWidth(0)
+			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(iconSearch).Size(15, 15).Style(style.TextColor(p.muted))
+			ui.Text(shown).Style(style.FontSize(14), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 		})
-		if b.Clicked() {
+		b.OnClick(func() {
 			a.searchChosen(label)
-		}
+		})
 	}
-	ui.Column(c).Clip().Radius(14).Background(p.hover).Children(func() {
+	// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(style.Overflow(style.Clip), style.Radius(14), style.Background(p.hover)).Children(func() {
 		word("tip-query", q, "搜索“"+q+"”")
 		if s.query == q {
 			for _, w := range s.words {
@@ -690,21 +720,23 @@ func (a *app) tipsList(c *ui.Context, q string) {
 				}
 			}
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if s.query == q && !s.loading && len(s.words) == 0 {
-			ui.Text(c, "没有找到相关搜索").FontSize(12.5).TextColor(p.faint).Padding(10, 14)
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("没有找到相关搜索").Style(style.FontSize(12.5), style.TextColor(p.faint), style.Padding(10, 14))
 		}
 	})
 }
 
 // historySheetView is what a phone shows when a search in the history is
 // held: the one thing a chip there can be asked to do.
-func (a *app) historySheetView(c *ui.Context) {
+func (a *app) historySheetView() {
 	s := &a.histSheet
 	if !s.open {
 		return
 	}
 	word := s.word
-	a.sheetActions(c, &s.open, "搜索历史", a.nowPlaying, []mobile.Action{{
+	a.sheetActions(&s.open, "搜索历史", a.nowPlaying, []mobile.Action{{
 		Label:       "删除“" + word + "”",
 		Destructive: true,
 		OnTap:       func() { a.forgetSearch(word) },

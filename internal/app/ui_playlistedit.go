@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -428,13 +429,16 @@ func (a *app) playlistItems(m *ui.Menu, tr *netease.Track, pid int64) {
 
 // playlistNameDialog asks for the name of a playlist to make, or a new
 // name for one.
-func (a *app) playlistNameDialog(c *ui.Context) {
+func (a *app) playlistNameDialog() {
 	p := a.pal
 	d := &a.naming
-	ui.DialogBase(c.Key("playlist-name"), &d.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.35))
-		panel.Width(dialogWidth(c, 360)).Padding(24).Radius(18).Gap(16).
-			Background(p.bg).Border(1, p.hairline).Shadow(0, 24, 60, -12, ui.RGBA(0, 0, 0, 0.4)).
+	// TODO(mygo 1.0): ui.DialogBase takes a signal in 1.0, not a pointer: keep d.open in a *ui.Signal and pass it
+	ui.DialogBase(&d.open, func(backdrop, panel ui.Element) {
+		backdrop.Background(style.RGBA(0, 0, 0, 0.35))
+		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+		// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+		panel.Width(dialogWidth(360)).Padding(24).Radius(18).Gap(16).
+			Background(p.bg).Border(1, p.hairline).Shadow(0, 24, 60, -12, style.RGBA(0, 0, 0, 0.4)).
 			Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{Scale: 0.94}, Exit: &ui.Motion{Scale: 0.96}})
 		title, action := "新建歌单", "创建"
 		if d.rename != 0 {
@@ -443,45 +447,59 @@ func (a *app) playlistNameDialog(c *ui.Context) {
 		if d.busy {
 			action = "正在创建…"
 		}
-		ui.Text(c, title).FontSize(17).FontWeight(700)
-		in := ui.TextInput(c.Key("name"), &d.name).Placeholder("歌单名称").Label("歌单名称").FontSize(14).AutoFocus()
-		if in.Submitted() {
+		ui.Text(title).Style(style.FontSize(17), style.FontWeight(700))
+		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.name in a *ui.Signal and pass it
+		in := ui.TextInput(&d.name).Placeholder("歌单名称").Key("name").Label("歌单名称").Style(style.FontSize(14)).AutoFocus()
+		in.OnSubmit(func() {
 			a.submitName()
-		}
-		ui.Row(c).Gap(10).Justify(ui.End).Children(func() {
-			if pillButton(c.Key("cancel"), nil, "取消", p.hover.Over(p.bg), p.text).Clicked() {
-				d.open = false
-			}
-			ok := pillButton(c.Key("ok"), nil, action, p.accent, p.onAccent)
-			if strings.TrimSpace(d.name) == "" {
-				ok.Disabled(true).Opacity(0.5)
-			}
-			if ok.Clicked() {
-				a.submitName()
-			}
 		})
-	})
+		ui.Row().Style(style.Gap(10), style.Justify(style.End)).Children(func() {
+			// TODO(mygo 1.0): this handler changes d.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			pillButton(nil, "取消", p.hover.Over(p.bg), p.text).OnClick(func() {
+				d.open = false
+			})
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			ok := pillButton(nil, action, p.accent, p.onAccent)
+			if strings.TrimSpace(d.name) == "" {
+				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+				ok.Disabled(true).Style(ui.LiveOpacity(0.5))
+			}
+			ok.OnClick(func() {
+				a.submitName()
+			})
+		})
+	}).Key("playlist-name")
+
 }
 
 // deletePlaylistDialog asks whether to delete a playlist, which can't be
 // undone.
-func (a *app) deletePlaylistDialog(c *ui.Context) {
+func (a *app) deletePlaylistDialog() {
 	p := a.pal
 	d := &a.deleting
-	ui.DialogBase(c.Key("playlist-delete"), &d.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.35))
-		panel.Width(dialogWidth(c, 360)).Padding(24).Radius(18).Gap(8).
-			Background(p.bg).Border(1, p.hairline).Shadow(0, 24, 60, -12, ui.RGBA(0, 0, 0, 0.4)).
+	// TODO(mygo 1.0): ui.DialogBase takes a signal in 1.0, not a pointer: keep d.open in a *ui.Signal and pass it
+	ui.DialogBase(&d.open, func(backdrop, panel ui.Element) {
+		backdrop.Background(style.RGBA(0, 0, 0, 0.35))
+		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+		// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+		panel.Width(dialogWidth(360)).Padding(24).Radius(18).Gap(8).
+			Background(p.bg).Border(1, p.hairline).Shadow(0, 24, 60, -12, style.RGBA(0, 0, 0, 0.4)).
 			Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{Scale: 0.94}, Exit: &ui.Motion{Scale: 0.96}})
-		ui.Text(c, "删除歌单").FontSize(17).FontWeight(700)
-		ui.Text(c, "确定删除歌单“"+d.name+"”吗？删除后无法恢复。").FontSize(13).TextColor(p.muted).LineHeight(1.45)
-		ui.Row(c).Gap(10).Justify(ui.End).Margin(8, 0, 0, 0).Children(func() {
-			if pillButton(c.Key("cancel"), nil, "取消", p.hover.Over(p.bg), p.text).Clicked() {
+		ui.Text("删除歌单").Style(style.FontSize(17), style.FontWeight(700))
+		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text("确定删除歌单“"+d.name+"”吗？删除后无法恢复。").Style(style.FontSize(13), style.TextColor(p.muted), style.LineHeight(1.45))
+		ui.Row().Style(style.Gap(10), style.Justify(style.End), style.Margin(8, 0, 0, 0)).Children(func() {
+			// TODO(mygo 1.0): this handler changes d.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			pillButton(nil, "取消", p.hover.Over(p.bg), p.text).OnClick(func() {
 				d.open = false
-			}
-			if pillButton(c.Key("ok"), nil, "删除", p.accent, p.onAccent).Clicked() {
+			})
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			pillButton(nil, "删除", p.accent, p.onAccent).OnClick(func() {
 				a.deleteChosen()
-			}
+			})
 		})
-	})
+	}).Key("playlist-delete")
+
 }

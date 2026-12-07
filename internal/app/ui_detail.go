@@ -1,6 +1,7 @@
 package app
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -53,43 +54,47 @@ func (a *app) detailNameSize() float32 {
 // page on a phone: a smaller cover beside the name, and the description
 // behind a tap, as there is no room for it under the name. An artist's
 // cover is round, the others' are square.
-func (a *app) phoneDetailHead(c *ui.Context, cover, kind, name, meta, desc string, round bool) {
+func (a *app) phoneDetailHead(cover, kind, name, meta, desc string, round bool) {
 	p := a.pal
 	size := a.detailCoverSize()
 	radius := float32(12)
 	if round {
 		radius = size / 2
 	}
-	ui.Row(c).Gap(a.detailGap()).AlignItems(ui.End).Padding(0, 0, 12, 0).Children(func() {
-		ui.Box(c).Size(size, size).Radius(radius).
-			Shadow(0, 12, 30, -10, p.cardShade).Children(func() {
-			a.coverFill(c, cover, 600, radius)
+	// TODO(mygo 1.0): .Gap(a.detailGap()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Style(s.Gap(a.detailGap()), s.Align(s.End), s.Padding(0, 0, 12, 0)).Children(func() {
+		// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Size(size, size).Style(s.Radius(radius), s.Shadow(s.BoxShadow{X: 0, Y: 12, Blur: 30, Spread: -10, Color: p.cardShade})).Children(func() {
+			a.coverFill(cover, 600, radius)
 		})
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, kind).FontSize(11.5).FontWeight(600).TextColor(p.accent)
-			ui.Text(c, name).FontSize(a.detailNameSize()).FontWeight(800).
-				LetterSpacing(-0.4).MaxLines(2).LineHeight(1.25)
+		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(5)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(kind).Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(p.accent))
+			// TODO(mygo 1.0): .FontSize(a.detailNameSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(name).Style(s.FontSize(a.detailNameSize()), s.FontWeight(800), s.LetterSpacing(-0.4), s.MaxLines(2), s.LineHeight(1.25))
 			if meta != "" {
-				ui.Text(c, meta).FontSize(12).TextColor(p.muted)
+				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(meta).Style(s.FontSize(12), s.TextColor(p.muted))
 			}
 		})
 	})
-	a.phoneDetailDesc(c, name, desc)
+	a.phoneDetailDesc(name, desc)
 }
 
 // phoneDetailDesc is a description on a phone: a few lines of it, and a
 // tap on them opens all of it, as the few lines under the name are cut
 // off where they end.
-func (a *app) phoneDetailDesc(c *ui.Context, title, desc string) {
+func (a *app) phoneDetailDesc(title, desc string) {
 	if desc == "" {
 		return
 	}
 	p := a.pal
-	b := ui.ButtonBase(c.Key("desc")).Column().AlignItems(ui.Start).FocusRing(false).Label("简介")
+	b := ui.ButtonBase().Key("desc").Style(s.Direction(s.Vertical), s.Align(s.Start)).FocusRing(false).Label("简介")
 	b.Children(func() {
-		ui.Text(c, desc).FontSize(12).TextColor(p.muted).MaxLines(2).LineHeight(1.45)
+		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(desc).Style(s.FontSize(12), s.TextColor(p.muted), s.MaxLines(2), s.LineHeight(1.45))
 	})
-	if b.Clicked() {
+	b.OnClick(func() {
 		a.showDesc(title, desc)
-	}
+	})
 }

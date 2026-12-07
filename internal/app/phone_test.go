@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -102,7 +103,7 @@ func TestPhoneBackPopsThePage(t *testing.T) {
 // it left rather than starting the list again.
 func TestPhoneKeepsPageStatePerRoute(t *testing.T) {
 	a := phoneApp(t)
-	a.trackList.ScrollTo(3, ui.Start)
+	a.trackList.ScrollTo(3, s.Start)
 	a.pageStates[a.route] = pageState{a.trackList, a.pageScroll, a.navScroll}
 	before := a.pageStates[a.route]
 	a.open(route{page: pageCharts})

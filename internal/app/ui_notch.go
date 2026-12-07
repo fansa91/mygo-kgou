@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -117,6 +118,7 @@ func (n *notch) measure() {
 		n.h0 = float32(h)
 	}
 	if n.win != nil {
+		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		n.win.Invalidate()
 	}
 }
@@ -136,6 +138,7 @@ func (n *notch) setEnabled(on bool) {
 		return // as in tests
 	}
 	if on == n.win.IsVisible() {
+		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		n.win.Invalidate()
 		n.watch()
 		return
@@ -192,6 +195,7 @@ func (n *notch) byeSoon(d time.Duration) {
 // turned off, hides there.
 func (n *notch) bye() {
 	n.hello = false
+	// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 	n.win.Invalidate()
 	if n.a.settings.Notch {
 		return
@@ -288,6 +292,7 @@ func (n *notch) poll() {
 		n.win.SetIgnoreMouseEvents(pass)
 	}
 	if changed {
+		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		n.win.Invalidate()
 	}
 	n.pollAgain(inside)
@@ -335,19 +340,21 @@ func shape(cx, w, h, flare, foot float32) *ui.Path {
 	return p
 }
 
-func (n *notch) view(c *ui.Context) {
+func (n *notch) view() {
+	c := ui.Current()
 	a := n.a
 	pl := a.pl
 	tr := pl.Current()
-	c.Root().Background(ui.Transparent)
+	c.Root().Style(style.Background(style.Transparent))
 
 	tw, th := n.target()
 	spring := ui.Animation{Spring: ui.SpringOptions{Duration: 520 * time.Millisecond, Bounce: 0.28}}
 	if !n.open {
 		spring.Spring.Bounce = 0.12
 	}
-	stage := ui.Box(c).Fill()
+	stage := ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill))
 	// A spring overshoots: never below nothing.
+	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	w := max(0, stage.AnimateTo("w", tw, spring))
 	h := max(0, stage.AnimateTo("h", th, spring))
 	opened := float32(0)
@@ -366,23 +373,25 @@ func (n *notch) view(c *ui.Context) {
 		}
 		path := shape(r.X+cx, w, h, flare, foot)
 		if open > 0.05 {
-			p.Shadow(ui.Rect{X: r.X + cx - w/2, Y: r.Y + h - 40, W: w, H: 40}, foot, 0, 14, 30, -6, ui.RGBA(0, 0, 0, 0.45*open))
+			p.Shadow(ui.Rect{X: r.X + cx - w/2, Y: r.Y + h - 40, W: w, H: 40}, foot, 0, 14, 30, -6, style.RGBA(0, 0, 0, 0.45*open))
 		}
-		p.FillPath(path, ui.RGB(0, 0, 0))
+		p.FillPath(path, style.RGB(0, 0, 0))
 	})
 	stage.Children(func() {
-		body := ui.Box(c).Absolute().Top(0).Left(cx-w/2).Size(w, h).Radius(0, 0, foot, foot).Clip().TextColor(white)
+		// TODO(mygo 1.0): .Left(cx - w/2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Radius(foot) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		body := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(cx-w/2), style.Overflow(style.Clip), style.TextColor(white), style.Radius(0, 0, foot, foot)).Size(w, h)
 		body.Children(func() {
 			if tr == nil {
-				n.idle(c, open, (w-notchIdleW)/2)
+				n.idle(open, (w-notchIdleW)/2)
 				return
 			}
 			if a.settings.NotchActivity || !a.settings.Notch {
-				n.compact(c, tr, 1-open)
+				n.compact(tr, 1-open)
 			}
-			n.helloRow(c, hello*(1-open), (w-notchHelloW)/2)
+			n.helloRow(hello*(1-open), (w-notchHelloW)/2)
 			if open > 0.02 {
-				n.expanded(c, tr, open, (w-notchOpenW)/2)
+				n.expanded(tr, open, (w-notchOpenW)/2)
 			}
 		})
 	})
@@ -390,32 +399,35 @@ func (n *notch) view(c *ui.Context) {
 }
 
 // compact shows the cover on the housing's left and the levels on its right.
-func (n *notch) compact(c *ui.Context, tr *netease.Track, shown float32) {
+func (n *notch) compact(tr *netease.Track, shown float32) {
 	if shown < 0.02 {
 		return
 	}
 	art := n.a.art.get(netease.Sized(tr.Album.PicURL, 96), false)
 	s := n.h0 - 12
-	ui.Row(c).Absolute().Top(0).Left(0).Right(0).Height(n.h0).PaddingX(7).AlignItems(ui.Center).Opacity(shown).Children(func() {
-		cov := ui.Box(c).Size(s, s).Radius(s * 0.28)
+	// TODO(mygo 1.0): .Height(n.h0) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(n.h0), style.Padding(0, 7, 0, 7), style.Align(style.Center), style.Opacity(shown)).Children(func() {
+		// TODO(mygo 1.0): .Radius(s * 0.28) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		cov := ui.Box().Size(s, s).Style(style.Radius(s * 0.28))
 		in := artIn(cov, bitmap(art))
 		if in < 1 {
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			cov.Background(white.Alpha(0.12))
 		}
-		cov.Children(func() { artImage(c, bitmap(art), s*0.28, in) })
-		ui.Spacer(c)
-		n.levels(c, tr, 16, s*0.7, 4)
+		cov.Children(func() { artImage(bitmap(art), s*0.28, in) })
+		ui.Spacer()
+		n.levels(tr, 16, s*0.7, 4)
 	})
 }
 
 // levels draws the music's levels in the cover's color.
-func (n *notch) levels(c *ui.Context, tr *netease.Track, w, h float32, count int) {
+func (n *notch) levels(tr *netease.Track, w, h float32, count int) {
 	a := n.a
-	color := ui.RGB(255, 255, 255)
+	color := style.RGB(255, 255, 255)
 	if art := a.art.get(netease.Sized(tr.Album.PicURL, 96), false); art != nil && !art.failed {
 		color = art.tint.Mix(white, 0.35)
 	}
-	ui.Box(c).Size(w, h).Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Box().Size(w, h).Draw(func(p *ui.Painter, r ui.Rect) {
 		lv, live := a.pl.Levels()
 		n.bars.step(p.Now(), lv, live)
 		drawBars(p, r, &n.bars, count, color, 2.5)
@@ -425,99 +437,111 @@ func (n *notch) levels(c *ui.Context, tr *netease.Track, w, h float32, count int
 	})
 }
 
-func (n *notch) expanded(c *ui.Context, tr *netease.Track, open, left float32) {
+func (n *notch) expanded(tr *netease.Track, open, left float32) {
 	a := n.a
 	pl := a.pl
 	art := a.art.get(netease.Sized(tr.Album.PicURL, 200), false)
-	a.tickTimes(c)
-	col := ui.Column(c).Absolute().Top(n.h0+6).Left(left).Width(notchOpenW).Padding(8, 22, 16, 22).Gap(12).Opacity(max(0, open*1.4-0.4))
+	a.tickTimes()
+	// TODO(mygo 1.0): .Top(n.h0 + 6) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	col := ui.Column().Style(style.Position(style.Absolute), style.Top(n.h0+6), style.Left(left), style.Width(notchOpenW), style.Padding(8, 22, 16, 22), style.Gap(12), style.Opacity(max(0, open*1.4-0.4)))
+	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 	col.Translate(0, (1-open)*-10)
 	col.Children(func() {
-		ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
-			cov := ui.ButtonBase(c.Key("cover")).Size(60, 60).Radius(12).FocusRing(false).Label("打开正在播放")
-			lift := ui.Pose{}
+		ui.Row().Style(style.Gap(14), style.Align(style.Center)).Children(func() {
+			cov := ui.ButtonBase().Key("cover").Size(60, 60).Style(style.Radius(12)).FocusRing(false).Label("打开正在播放")
+			lift := style.Transform{}
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if cov.Hovered() {
 				lift.Scale = 1.05
 			}
 			cov.AnimatePose(lift, ui.Snappy)
 			in := artIn(cov, bitmap(art))
 			if in < 1 {
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				cov.Background(white.Alpha(0.12))
 			}
-			cov.Children(func() { artImage(c, bitmap(art), 12, in) })
-			if cov.Clicked() {
+			cov.Children(func() { artImage(bitmap(art), 12, in) })
+			// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			cov.OnClick(func() {
 				a.nowPlaying = true
 				a.showMain()
+				// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 				a.win.Invalidate()
-			}
-			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-				ui.Text(c, tr.Name).FontSize(15).FontWeight(700).SingleLine()
+			})
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(func() {
+				ui.Text(tr.Name).Style(style.FontSize(15), style.FontWeight(700), style.SingleLine(true))
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if pl.Loading() {
-					ui.Text(c, "正在缓冲…").FontSize(12.5).TextColor(white.Alpha(0.55)).SingleLine()
+					ui.Text("正在缓冲…").Style(style.FontSize(12.5), style.TextColor(white.Alpha(0.55)), style.SingleLine(true))
 				} else {
-					a.artistLinks(c, tr, white.Alpha(0.55), white).FontSize(12.5).SingleLine()
+					a.artistLinks(tr, white.Alpha(0.55), white).Style(style.FontSize(12.5), style.SingleLine(true))
 				}
 			})
-			a.likeButton(c.Key("like"), tr, 17, white.Alpha(0.6))
-			n.levels(c, tr, 26, 22, 5)
+			// TODO(mygo 1.0): likeButton no longer takes a context: give the key to the element it makes with .Key
+			a.likeButton(tr, 17, white.Alpha(0.6))
+			n.levels(tr, 26, 22, 5)
 		})
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, clock(pl.Position())).FontSize(10.5).FontFeatures("tnum").TextColor(white.Alpha(0.5)).Width(30)
-			a.scrubber(c.Key("notch-scrub"), &n.scrub, white.Alpha(0.18), white.Alpha(0.9), 14, ui.Color{}).Grow(1)
-			ui.Text(c, "-"+clock(pl.Duration()-pl.Position())).FontSize(10.5).FontFeatures("tnum").TextColor(white.Alpha(0.5)).Width(34).TextAlign(ui.End)
+		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+			ui.Text(clock(pl.Position())).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)), style.Width(30))
+			// TODO(mygo 1.0): scrubber no longer takes a context: give the key to the element it makes with .Key
+			a.scrubber(&n.scrub, white.Alpha(0.18), white.Alpha(0.9), 14, style.Color{}).Style(style.Grow(1))
+			ui.Text("-"+clock(pl.Duration()-pl.Position())).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)), style.Width(34), style.TextAlign(style.End))
 		})
-		ui.Box(c).Margin(-6, 0, 0, 0).Children(func() {
-			a.transport(c, white, white.Alpha(0.4), white, 20)
+		ui.Box().Style(style.Margin(-6, 0, 0, 0)).Children(func() {
+			a.transport(white, white.Alpha(0.4), white, 20)
 		})
 	})
 }
 
 // helloRow says, under the housing, what the notch is, while it greets.
-func (n *notch) helloRow(c *ui.Context, shown, left float32) {
+func (n *notch) helloRow(shown, left float32) {
 	if shown < 0.02 {
 		return
 	}
 	a := n.a
-	row := ui.Row(c).Absolute().Top(n.h0+2).Left(left).Width(notchHelloW).Padding(6, 14, 14, 20).Gap(12).AlignItems(ui.Center).
-		Opacity(max(0, shown*1.4-0.4))
+	// TODO(mygo 1.0): .Top(n.h0 + 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	row := ui.Row().Style(style.Position(style.Absolute), style.Top(n.h0+2), style.Left(left), style.Width(notchHelloW), style.Padding(6, 14, 14, 20), style.Gap(12), style.Align(style.Center), style.Opacity(max(0, shown*1.4-0.4)))
+	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 	row.Translate(0, (1-shown)*-8)
 	row.Children(func() {
 		title, hint := "刘海里也能控制播放", "指针停在这里，即可暂停、切歌"
 		if !n.real {
 			title, hint = "屏幕顶部也能控制播放", "指针移到顶部中央，即可暂停、切歌"
 		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, title).FontSize(13.5).FontWeight(700).SingleLine()
-			ui.Text(c, hint).FontSize(11.5).TextColor(white.Alpha(0.55)).SingleLine()
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			ui.Text(title).Style(style.FontSize(13.5), style.FontWeight(700), style.SingleLine(true))
+			ui.Text(hint).Style(style.FontSize(11.5), style.TextColor(white.Alpha(0.55)), style.SingleLine(true))
 		})
-		b := ui.ButtonBase(c.Key("keep")).Padding(6, 14).Radius(999).Background(a.pal.accent).FocusRing(false).Label("开启刘海播放器")
-		b.Children(func() { ui.Text(c, "开启").FontSize(12.5).FontWeight(600) })
-		if b.Clicked() {
+		// TODO(mygo 1.0): .Background(a.pal.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		b := ui.ButtonBase().Key("keep").Style(style.Padding(6, 14), style.Radius(999), style.Background(a.pal.accent)).FocusRing(false).Label("开启刘海播放器")
+		b.Children(func() { ui.Text("开启").Style(style.FontSize(12.5), style.FontWeight(600)) })
+		b.OnClick(func() {
 			n.keep()
-		}
+		})
 	})
 }
 
 // idle is the notch with nothing to play: it opens on a way to the app.
-func (n *notch) idle(c *ui.Context, open, left float32) {
+func (n *notch) idle(open, left float32) {
 	if open < 0.02 {
 		return
 	}
 	a := n.a
-	ui.Row(c).Absolute().Top(n.h0+4).Left(left).Width(notchIdleW).Padding(10, 20, 14, 20).Gap(12).AlignItems(ui.Center).
-		Opacity(max(0, open*1.4-0.4)).Children(func() {
-		ui.Box(c).Size(36, 36).Radius(10).Background(a.pal.accent).Center().Children(func() {
-			ui.Icon(c, iconNote).Size(18, 18).TextColor(white)
+	// TODO(mygo 1.0): .Top(n.h0 + 4) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Style(style.Position(style.Absolute), style.Top(n.h0+4), style.Left(left), style.Width(notchIdleW), style.Padding(10, 20, 14, 20), style.Gap(12), style.Align(style.Center), style.Opacity(max(0, open*1.4-0.4))).Children(func() {
+		// TODO(mygo 1.0): .Background(a.pal.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Size(36, 36).Style(style.Radius(10), style.Background(a.pal.accent), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			ui.Icon(iconNote).Size(18, 18).Style(style.TextColor(white))
 		})
-		ui.Column(c).Grow(1).Gap(2).Children(func() {
-			ui.Text(c, mygo.App.Name()).FontSize(14).FontWeight(700)
-			ui.Text(c, "未在播放").FontSize(12).TextColor(white.Alpha(0.5))
+		ui.Column().Style(style.Grow(1), style.Gap(2)).Children(func() {
+			ui.Text(mygo.App.Name()).Style(style.FontSize(14), style.FontWeight(700))
+			ui.Text("未在播放").Style(style.FontSize(12), style.TextColor(white.Alpha(0.5)))
 		})
-		b := ui.ButtonBase(c.Key("open")).Padding(6, 14).Radius(999).Background(white.Alpha(0.14)).FocusRing(false)
-		b.Children(func() { ui.Text(c, "打开").FontSize(12.5).FontWeight(600) })
-		if b.Clicked() {
+		b := ui.ButtonBase().Key("open").Style(style.Padding(6, 14), style.Radius(999), style.Background(white.Alpha(0.14))).FocusRing(false)
+		b.Children(func() { ui.Text("打开").Style(style.FontSize(12.5), style.FontWeight(600)) })
+		b.OnClick(func() {
 			a.showMain()
-		}
+		})
 	})
 }
 

@@ -84,7 +84,9 @@ func (a *app) inLayout(ms ...layoutMode) bool {
 // layoutFromContext refreshes a.curLayout from the viewport. view() calls
 // it once a frame, before any page builds, so every page reads the same
 // decision.
-func (a *app) layoutFromContext(c *ui.Context) {
+func (a *app) layoutFromContext() {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, _ := c.Size()
 	a.curLayout = pickLayout(a.phone, w)
 }

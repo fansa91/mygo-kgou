@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/netease"
@@ -158,7 +159,7 @@ func TestWallFrames(t *testing.T) {
 	}
 	for _, n := range []int{300, 7} {
 		a, tt := wallApp(t, n, min(n-1, 40))
-		colors := []ui.Color{ui.RGB(220, 120, 160), ui.RGB(90, 140, 220), ui.RGB(240, 200, 110), ui.RGB(120, 200, 170), ui.RGB(170, 120, 230)}
+		colors := []style.Color{style.RGB(220, 120, 160), style.RGB(90, 140, 220), style.RGB(240, 200, 110), style.RGB(120, 200, 170), style.RGB(170, 120, 230)}
 		for i := range a.pl.Queue() {
 			url := fmt.Sprintf("art%d", i)
 			a.pl.Queue()[i].Album.PicURL = url
@@ -180,10 +181,10 @@ func TestWallFrames(t *testing.T) {
 }
 
 // solidBitmap is a cover of col, lighter toward its foot.
-func solidBitmap(col ui.Color) *ui.Bitmap {
+func solidBitmap(col style.Color) *ui.Bitmap {
 	img := image.NewRGBA(image.Rect(0, 0, 32, 32))
 	for y := range 32 {
-		c := col.Mix(ui.RGB(255, 255, 255), float32(y)/64)
+		c := col.Mix(style.RGB(255, 255, 255), float32(y)/64)
 		for x := range 32 {
 			i := img.PixOffset(x, y)
 			img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = c.R, c.G, c.B, 255

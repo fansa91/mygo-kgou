@@ -53,7 +53,9 @@ func (a *app) shareFile(path string) {
 // safeArea reports the insets the system draws over a window, in DIPs:
 // a phone's bars, cutout and keyboard. Tests replace it. On a desktop MyGo
 // reports zeros.
-var safeArea = func(c *ui.Context) (top, right, bottom, left float32) {
+var safeArea = func() (top, right, bottom, left float32) {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.SafeArea() returns a ui.Reader[ui.Insets] in 1.0: read it with Get in a binding to follow it
 	return c.SafeArea()
 }
 

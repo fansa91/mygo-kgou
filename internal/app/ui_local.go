@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"netease-music-mygo/internal/local"
@@ -802,45 +803,45 @@ func copyLocalSong(src, dst string) error {
 	return os.Rename(tmp, dst)
 }
 
-func (a *app) localPage(c *ui.Context) {
+func (a *app) localPage() {
 	if a.localResetList {
 		// The view changed as the list built, so where it was scrolled is
 		// forgotten now, before it lists other songs.
 		a.localResetList = false
-		a.trackList, a.pageScroll = ui.ListState{}, ui.ScrollState{}
+		a.trackList, a.pageScroll = ui.NewScrollState(), ui.NewScrollState()
 	}
 	if kind, name, artist, ok := a.localPicked(); ok {
-		a.localGroupPage(c, kind, name, artist)
+		a.localGroupPage(kind, name, artist)
 		return
 	}
 	switch a.localTab {
 	case localTabArtists, localTabAlbums:
-		a.localGroupsPage(c, a.localTab)
+		a.localGroupsPage(a.localTab)
 	default:
 		songs := a.localShown()
-		a.trackRows(c, songs, true, func(c *ui.Context) {
-			a.localHeader(c)
+		a.trackRows(songs, true, func() {
+			a.localHeader()
 			if len(songs) == 0 {
-				a.localEmpty(c, len(a.localTracks) > 0)
+				a.localEmpty(len(a.localTracks) > 0)
 			}
 		})
 	}
 }
 
 // localGroupPage lists the songs of the group the page was sent to.
-func (a *app) localGroupPage(c *ui.Context, kind int, name, artist string) {
+func (a *app) localGroupPage(kind int, name, artist string) {
 	songs := a.localShown()
-	a.trackRows(c, songs, true, func(c *ui.Context) {
-		a.localGroupHeader(c, kind, name, artist, songs)
+	a.trackRows(songs, true, func() {
+		a.localGroupHeader(kind, name, artist, songs)
 		if len(songs) == 0 {
-			a.empty(c, "这里没有歌")
+			a.empty("这里没有歌")
 		}
 	})
 }
 
 // localGroupHeader names the group, with what can be done with its songs and
 // the way back to the library.
-func (a *app) localGroupHeader(c *ui.Context, kind int, name, artist string, songs []netease.Track) {
+func (a *app) localGroupHeader(kind int, name, artist string, songs []netease.Track) {
 	p := a.pal
 	sub := "歌手"
 	if kind == localPickAlbum {
@@ -867,35 +868,42 @@ func (a *app) localGroupHeader(c *ui.Context, kind int, name, artist string, son
 	if kind == localPickAlbum {
 		radius = 14
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.phone {
 		// A phone has no width for a 148-point sleeve beside 28-point type
 		// and a row of buttons: the page's head is the same as an album's,
 		// and the buttons follow under it.
-		a.phoneDetailHead(c, cover, sub, name, "", "", kind != localPickAlbum)
-		ui.Row(c).Gap(10).Wrap().Margin(0, 0, 20, 0).Children(func() {
-			if pillButton(c.Key("play"), iconPlay, "播放全部", p.accent, p.onAccent).Clicked() {
+		a.phoneDetailHead(cover, sub, name, "", "", kind != localPickAlbum)
+		ui.Row().Style(s.Gap(10), s.Wrap(true), s.Margin(0, 0, 20, 0)).Children(func() {
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			pillButton(iconPlay, "播放全部", p.accent, p.onAccent).OnClick(func() {
 				a.pl.PlayQueue(songs, firstPlayable(songs))
-			}
-			if pillButton(c.Key("back"), iconBack, "返回", p.hover.Over(p.bg), p.text).Clicked() {
+			})
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			pillButton(iconBack, "返回", p.hover.Over(p.bg), p.text).OnClick(func() {
 				a.localPick("")
-			}
+			})
 		})
 		return
 	}
-	ui.Row(c).Gap(24).AlignItems(ui.End).Padding(0, 0, 24, 0).Children(func() {
-		ui.Box(c).Size(148, 148).Radius(radius).Shadow(0, 14, 32, -10, p.cardShade).Children(func() {
-			a.coverFill(c, cover, 400, radius)
+	ui.Row().Style(s.Gap(24), s.Align(s.End), s.Padding(0, 0, 24, 0)).Children(func() {
+		// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Size(148, 148).Style(s.Radius(radius), s.Shadow(s.BoxShadow{X: 0, Y: 14, Blur: 32, Spread: -10, Color: p.cardShade})).Children(func() {
+			a.coverFill(cover, 400, radius)
 		})
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
-			ui.Text(c, sub).FontSize(12).FontWeight(600).TextColor(p.accent)
-			ui.Text(c, name).FontSize(28).FontWeight(800).LetterSpacing(-0.6).MaxLines(2).LineHeight(1.2)
-			ui.Row(c).Gap(10).Margin(4, 0, 0, 0).Children(func() {
-				if pillButton(c.Key("play"), iconPlay, "播放全部", p.accent, p.onAccent).Clicked() {
+		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(8)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(sub).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(p.accent))
+			ui.Text(name).Style(s.FontSize(28), s.FontWeight(800), s.LetterSpacing(-0.6), s.MaxLines(2), s.LineHeight(1.2))
+			ui.Row().Style(s.Gap(10), s.Margin(4, 0, 0, 0)).Children(func() {
+				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+				pillButton(iconPlay, "播放全部", p.accent, p.onAccent).OnClick(func() {
 					a.pl.PlayQueue(songs, firstPlayable(songs))
-				}
-				if pillButton(c.Key("back"), iconBack, "返回", p.hover.Over(p.bg), p.text).Clicked() {
+				})
+				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+				pillButton(iconBack, "返回", p.hover.Over(p.bg), p.text).OnClick(func() {
 					a.localPick("")
-				}
+				})
 			})
 		})
 	})
@@ -903,7 +911,8 @@ func (a *app) localGroupHeader(c *ui.Context, kind int, name, artist string, son
 
 // localHeader names the page, the folder it reads and how many songs are in
 // it, with what can be done with them all and a field to find one.
-func (a *app) localHeader(c *ui.Context) {
+func (a *app) localHeader() {
+	c := ui.Current()
 	p := a.pal
 	sub := "还没有扫描"
 	switch {
@@ -928,12 +937,12 @@ func (a *app) localHeader(c *ui.Context) {
 			sub += fmt.Sprintf(" · %d 首无法读取", a.localUnread)
 		}
 	}
-	a.pageHeading(c, "本地音乐", sub)
+	a.pageHeading("本地音乐", sub)
 	pill := pillButton
 	if a.phone {
 		// Three full-size pills do not fit a phone's content width.
-		pill = func(c *ui.Context, icon *ui.SVG, label string, bg, fg ui.Color) ui.Element {
-			return pillButtonSized(c, icon, label, bg, fg, true)
+		pill = func(icon *ui.SVG, label string, bg, fg s.Color) ui.Element {
+			return pillButtonSized(icon, label, bg, fg, true)
 		}
 	}
 	pickLabel := "选择文件夹"
@@ -949,10 +958,12 @@ func (a *app) localHeader(c *ui.Context) {
 	buttons := func() {
 		if a.localLoading {
 			// A scan of a large library takes minutes: it can be given up.
-			if iconButton(c.Key("local-stop"), iconX, 18, p.text, "停止扫描").Clicked() {
+			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+			iconButton(iconX, 18, p.text, "停止扫描").OnClick(func() {
 				a.stopLocalScan()
-			}
+			})
 		}
+		// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
 		if pill(c.Key("local-dir"), iconFolder, pickLabel, p.hover.Over(p.bg), p.text).Clicked() {
 			a.chooseLocalDir()
 		}
@@ -960,9 +971,10 @@ func (a *app) localHeader(c *ui.Context) {
 			// Reading a folder where it is does not stop adding a song from
 			// elsewhere, which the app keeps a copy of: an icon, as the row
 			// has no room for another name.
-			if iconButton(c.Key("local-add"), iconPlus, 18, p.text, "添加歌曲").Clicked() {
+			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+			iconButton(iconPlus, 18, p.text, "添加歌曲").OnClick(func() {
 				a.addLocalSongs()
-			}
+			})
 		}
 		if len(a.localTracks) > 0 {
 			if pill(c.Key("local-play"), iconPlay, "播放全部", p.accent, p.onAccent).Clicked() {
@@ -970,45 +982,54 @@ func (a *app) localHeader(c *ui.Context) {
 				a.pl.PlayQueue(songs, firstPlayable(songs))
 			}
 			if a.phone {
-				if iconButton(c.Key("local-rescan"), iconReload, 18, p.text, "重新扫描").Clicked() {
+				// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
+				iconButton(iconReload, 18, p.text, "重新扫描").OnClick(func() {
 					a.scanLocal()
-				}
+				})
 			} else if pill(c.Key("local-rescan"), iconReload, "重新扫描", p.hover.Over(p.bg), p.text).Clicked() {
 				a.scanLocal()
 			}
 		}
 	}
-	path := func(align ui.Align) {
-		ui.Text(c, a.localDir()).FontSize(12).TextColor(p.faint).SingleLine().Shrink(1).MinWidth(0).TextAlign(align)
+	path := func(align s.Alignment) {
+		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(a.localDir()).Style(s.FontSize(12), s.TextColor(p.faint), s.SingleLine(true), s.Shrink(1), s.MinWidth(0), s.TextAlign(align))
 	}
 	// A phone's buttons fill its row: the folder's path would run off the
 	// edge, and an empty library offers the same actions below, so the
 	// header would only say it twice.
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.phone {
 		if a.localLoading || len(a.localTracks) > 0 {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Margin(0, 0, 10, 0).Children(buttons)
+			ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Margin(0, 0, 10, 0)).Children(buttons)
 		}
 	} else {
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Margin(0, 0, 10, 0).Children(func() {
+		ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Margin(0, 0, 10, 0)).Children(func() {
 			buttons()
-			ui.Box(c).Grow(1)
-			path(ui.End)
+			ui.Box().Style(s.Grow(1))
+			path(s.End)
 		})
 	}
 	filter := func(w float32) {
-		in := ui.TextInput(c.Key("local-filter"), &a.localFilter).
-			Placeholder("筛选歌名、歌手或专辑").FontSize(13)
+		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.localFilter in a *ui.Signal and pass it
+		in := ui.TextInput(&a.localFilter).
+			Placeholder("筛选歌名、歌手或专辑").Key("local-filter").
+			Style(s.FontSize(13))
 		if w > 0 {
+			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 			in.Width(w)
 		} else {
+			// TODO(mygo 1.0): .FillWidth is an attribute now: put s.FillWidth(…) in the element's Style, given a signal or a function of the state
 			in.FillWidth()
 		}
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.phone {
 		// A 260px field beside the three tabs runs off a phone's screen.
 		// Let the tabs have their row, and give the field one of its own.
-		ui.Column(c).Gap(10).AlignItems(ui.Stretch).Margin(0, 0, 8, 0).Children(func() {
-			if segmented(c.Key("local-tab"), &a.localTab, "歌曲", "歌手", "专辑") {
+		ui.Column().Style(s.Gap(10), s.Align(s.Stretch), s.Margin(0, 0, 8, 0)).Children(func() {
+			// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
+			if segmented(&a.localTab, "歌曲", "歌手", "专辑") {
 				a.localResetList = true
 			}
 			if len(a.localTracks) > 0 {
@@ -1016,12 +1037,13 @@ func (a *app) localHeader(c *ui.Context) {
 			}
 		})
 	} else {
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Margin(0, 0, 8, 0).Children(func() {
-			if segmented(c.Key("local-tab"), &a.localTab, "歌曲", "歌手", "专辑") {
+		ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Margin(0, 0, 8, 0)).Children(func() {
+			// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
+			if segmented(&a.localTab, "歌曲", "歌手", "专辑") {
 				a.localResetList = true
 			}
 			if len(a.localTracks) > 0 {
-				ui.Box(c).Grow(1)
+				ui.Box().Style(s.Grow(1))
 				filter(260)
 			}
 		})
@@ -1031,26 +1053,29 @@ func (a *app) localHeader(c *ui.Context) {
 // localGroupsPage lists the artists of the library, or the albums its songs
 // are on, a row of cards at a time: a library of many builds only the rows
 // the page shows, as its songs do.
-func (a *app) localGroupsPage(c *ui.Context, kind int) {
+func (a *app) localGroupsPage(kind int) {
+	c := ui.Current()
 	groups := a.localGroupList(kind)
 	width := float32(localArtistWidth)
 	if kind == localTabAlbums {
 		width = localAlbumWidth
 	}
-	top, bottom := a.insets(c)
-	cols := a.columns(c, width)
+	top, bottom := a.insets()
+	cols := a.columns(width)
 	rows := 0
 	if len(groups) > 0 {
 		rows = (len(groups) + cols - 1) / cols
 	}
 	a.underTop, a.underBottom = true, true
-	ui.List(c.Key(a.route), &a.trackList, rows+1, func(i int) {
+	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.List(&a.trackList, rows+1, func(i int) {
 		if i == 0 {
-			ui.Column(c).Children(func() {
-				a.startMark(c)
-				a.localHeader(c)
+			ui.Column().Children(func() {
+				a.startMark()
+				a.localHeader()
 				if len(groups) == 0 {
-					a.localEmpty(c, len(a.localTracks) > 0)
+					a.localEmpty(len(a.localTracks) > 0)
 				}
 			})
 			return
@@ -1058,64 +1083,74 @@ func (a *app) localGroupsPage(c *ui.Context, kind int) {
 		if i == rows {
 			defer a.endMark(c)
 		}
-		ui.Row(c).Gap(localGap).AlignItems(ui.Start).Children(func() {
+		ui.Row().Style(s.Gap(localGap), s.Align(s.Start)).Children(func() {
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for k := 0; k < cols; k++ {
 				at := (i-1)*cols + k
 				if at >= len(groups) {
 					// A row short of cards keeps the width of the others.
-					ui.Box(c).Grow(1)
+					ui.Box().Style(s.Grow(1))
 					continue
 				}
 				g := groups[at]
 				if kind == localTabAlbums {
-					a.localAlbumCard(c.Key(g.name+"\x1f"+g.artist), g)
+					// TODO(mygo 1.0): localAlbumCard no longer takes a context: give the key to the element it makes with .Key
+					a.localAlbumCard(g)
 				} else {
-					a.localArtistCard(c.Key(g.name), g)
+					// TODO(mygo 1.0): localArtistCard no longer takes a context: give the key to the element it makes with .Key
+					a.localArtistCard(g)
 				}
 			}
 		})
-	}).Grow(1).Padding(top+pageGap, a.listPad(), bottom+32, a.listPad()).ScrollbarInsets(top, 0, bottom, 0)
+	}).Key(a.route).
+		Style(s.Grow(1), s.Padding(top+pageGap, a.listPad(), bottom+32, a.listPad())).ScrollbarInsets(s.Pad(top, 0, bottom, 0))
 }
 
 // localArtistCard is an artist's picture of one of their songs, round, over
 // their name and how many of their songs the library holds.
-func (a *app) localArtistCard(c *ui.Context, g localGroup) {
+func (a *app) localArtistCard(g localGroup) {
 	p := a.pal
 	ref := g
-	card := ui.ButtonBase(c).Column().Grow(1).Gap(10).AlignItems(ui.Stretch).FocusRing(false).Label(g.name)
+	card := ui.ButtonBase().Style(s.Direction(s.Vertical), s.Grow(1), s.Gap(10), s.Align(s.Stretch)).FocusRing(false).Label(g.name)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hovered := card.Hovered()
 	card.Children(func() {
-		art := ui.Box(c).AspectRatio(1).Radius(999)
+		art := ui.Box().Style(s.AspectRatio(1), s.Radius(999))
 		if hovered {
+			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 			art.Shadow(0, 12, 28, -6, p.cardShade)
 		} else {
+			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 			art.Shadow(0, 2, 8, -2, p.cardShade)
 		}
-		art.Children(func() { a.coverFill(c, g.cover, 400, 999) })
-		ui.Text(c, g.name).FontSize(13).FontWeight(500).SingleLine().AlignSelf(ui.Center)
-		ui.Text(c, fmt.Sprintf("%d 首", g.count)).FontSize(12).TextColor(p.muted).
-			SingleLine().AlignSelf(ui.Center).Margin(-6, 0, 0, 0)
+		art.Children(func() { a.coverFill(g.cover, 400, 999) })
+		ui.Text(g.name).Style(s.FontSize(13), s.FontWeight(500), s.SingleLine(true), s.AlignSelf(s.Center))
+		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Textf("%d 首", g.count).Style(s.FontSize(12), s.TextColor(p.muted), s.SingleLine(true), s.AlignSelf(s.Center), s.Margin(-6, 0, 0, 0))
 	})
-	if card.Clicked() {
+	card.OnClick(func() {
 		a.localPick("artist:" + ref.name)
-	}
+	})
 }
 
 // localAlbumCard is an album's cover over its name, its artist and the year
 // it came out.
-func (a *app) localAlbumCard(c *ui.Context, g localGroup) {
+func (a *app) localAlbumCard(g localGroup) {
 	p := a.pal
-	card := ui.ButtonBase(c).Column().Grow(1).Gap(10).AlignItems(ui.Stretch).FocusRing(false).Label(g.name)
+	card := ui.ButtonBase().Style(s.Direction(s.Vertical), s.Grow(1), s.Gap(10), s.Align(s.Stretch)).FocusRing(false).Label(g.name)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hovered := card.Hovered()
 	card.Children(func() {
-		art := ui.Box(c).AspectRatio(1).Radius(10)
+		art := ui.Box().Style(s.AspectRatio(1), s.Radius(10))
 		if hovered {
+			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 			art.Shadow(0, 12, 28, -6, p.cardShade)
 		} else {
+			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 			art.Shadow(0, 2, 8, -2, p.cardShade)
 		}
-		art.Children(func() { a.coverFill(c, g.cover, 400, 10) })
-		ui.Text(c, g.name).FontSize(13).FontWeight(500).MaxLines(2).LineHeight(1.35)
+		art.Children(func() { a.coverFill(g.cover, 400, 10) })
+		ui.Text(g.name).Style(s.FontSize(13), s.FontWeight(500), s.MaxLines(2), s.LineHeight(1.35))
 		meta := g.artist
 		if g.year != "" {
 			if meta != "" {
@@ -1123,42 +1158,54 @@ func (a *app) localAlbumCard(c *ui.Context, g localGroup) {
 			}
 			meta += g.year
 		}
-		ui.Text(c, meta).FontSize(12).TextColor(p.muted).SingleLine().Margin(-6, 0, 0, 0)
+		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(meta).Style(s.FontSize(12), s.TextColor(p.muted), s.SingleLine(true), s.Margin(-6, 0, 0, 0))
 	})
-	if card.Clicked() {
+	card.OnClick(func() {
 		a.localPick("album:" + g.name + "\x1f" + g.artist)
-	}
+	})
 }
 
 // localEmpty says what the page is for before it has songs, or why the
 // filter keeps them all.
-func (a *app) localEmpty(c *ui.Context, filtered bool) {
+func (a *app) localEmpty(filtered bool) {
 	p := a.pal
-	ui.Column(c).Padding(0, 0, 60, 0).MinHeight(220).Center().Gap(10).Children(func() {
+	ui.Column().Style(s.Padding(0, 0, 60, 0), s.MinHeight(220), s.Align(s.Center), s.Justify(s.Center), s.Gap(10)).Children(func() {
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case a.localLoading:
-			ui.Icon(c, iconReload).Size(32, 32).TextColor(p.faint)
-			ui.Text(c, "正在扫描文件夹…").FontSize(14.5).FontWeight(600)
-			ui.Text(c, a.localDir()).FontSize(12.5).TextColor(p.muted).SingleLine().MaxWidth(420)
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(iconReload).Size(32, 32).Style(s.TextColor(p.faint))
+			ui.Text("正在扫描文件夹…").Style(s.FontSize(14.5), s.FontWeight(600))
+			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(a.localDir()).Style(s.FontSize(12.5), s.TextColor(p.muted), s.SingleLine(true), s.MaxWidth(420))
 		case a.localLost:
-			ui.Icon(c, iconFolder).Size(32, 32).TextColor(p.faint)
-			ui.Text(c, "文件夹需要重新选择").FontSize(14.5).FontWeight(600)
-			ui.Text(c, "系统收回了这个文件夹的访问权限").FontSize(12.5).TextColor(p.muted)
-			if pillButton(c.Key("local-repick"), iconFolder, "重新选择", p.hover.Over(p.bg), p.text).Clicked() {
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(iconFolder).Size(32, 32).Style(s.TextColor(p.faint))
+			ui.Text("文件夹需要重新选择").Style(s.FontSize(14.5), s.FontWeight(600))
+			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("系统收回了这个文件夹的访问权限").Style(s.FontSize(12.5), s.TextColor(p.muted))
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			pillButton(iconFolder, "重新选择", p.hover.Over(p.bg), p.text).OnClick(func() {
 				a.chooseLocalDir()
-			}
+			})
 		case a.localErr != "":
-			ui.Icon(c, iconFolder).Size(32, 32).TextColor(p.faint)
-			ui.Text(c, a.localErr).FontSize(14.5).FontWeight(600)
-			if pillButton(c.Key("local-retry"), iconReload, "重试", p.hover.Over(p.bg), p.text).Clicked() {
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(iconFolder).Size(32, 32).Style(s.TextColor(p.faint))
+			ui.Text(a.localErr).Style(s.FontSize(14.5), s.FontWeight(600))
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			pillButton(iconReload, "重试", p.hover.Over(p.bg), p.text).OnClick(func() {
 				a.scanLocal()
-			}
+			})
 		case filtered:
-			ui.Icon(c, iconSearch).Size(32, 32).TextColor(p.faint)
-			ui.Text(c, "没有符合的歌").FontSize(14.5).FontWeight(600)
-			if pillButton(c.Key("local-clear"), iconX, "清除筛选", p.hover.Over(p.bg), p.text).Clicked() {
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(iconSearch).Size(32, 32).Style(s.TextColor(p.faint))
+			ui.Text("没有符合的歌").Style(s.FontSize(14.5), s.FontWeight(600))
+			// TODO(mygo 1.0): this handler changes a.localFilter, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+			pillButton(iconX, "清除筛选", p.hover.Over(p.bg), p.text).OnClick(func() {
 				a.localFilter = ""
-			}
+			})
 		default:
 			hint, pick := "把歌曲放进这个文件夹，或者选择一个装着音乐的文件夹", "选择文件夹"
 			switch {
@@ -1171,17 +1218,21 @@ func (a *app) localEmpty(c *ui.Context, filtered bool) {
 				// the app copies into its own folder.
 				hint, pick = "点「添加歌曲」，把手机里的歌加进来", "添加歌曲"
 			}
-			ui.Icon(c, iconNote).Size(34, 34).TextColor(p.faint)
-			ui.Text(c, "这里还没有歌").FontSize(14.5).FontWeight(600)
-			ui.Text(c, hint).FontSize(12.5).TextColor(p.muted).MaxWidth(330).TextAlign(ui.Center)
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				if pillButton(c.Key("local-pick"), iconFolder, pick, p.hover.Over(p.bg), p.text).Clicked() {
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(iconNote).Size(34, 34).Style(s.TextColor(p.faint))
+			ui.Text("这里还没有歌").Style(s.FontSize(14.5), s.FontWeight(600))
+			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(hint).Style(s.FontSize(12.5), s.TextColor(p.muted), s.MaxWidth(330), s.TextAlign(s.Center))
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+				pillButton(iconFolder, pick, p.hover.Over(p.bg), p.text).OnClick(func() {
 					a.chooseLocalDir()
-				}
+				})
 				if a.phone && folderInPlace() {
-					if pillButton(c.Key("local-pick-songs"), iconPlus, "添加歌曲", p.hover.Over(p.bg), p.text).Clicked() {
+					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+					pillButton(iconPlus, "添加歌曲", p.hover.Over(p.bg), p.text).OnClick(func() {
 						a.addLocalSongs()
-					}
+					})
 				}
 			})
 		}
