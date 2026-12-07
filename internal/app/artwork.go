@@ -30,6 +30,17 @@ type artwork struct {
 	failed   bool
 	used     time.Time // when it was last asked for
 	size     int       // the bytes it keeps: its data, and the backdrop's pixels
+	// changed ticks when the cover arrives or fails. The 1.0 view runs
+	// once, so what shows it binds to this to build again; before, every
+	// frame read bmp anew.
+	changed *ui.Signal[int]
+}
+
+// tick says the cover changed, so what shows it builds again.
+func (a *artwork) tick() {
+	if a != nil && a.changed != nil {
+		a.changed.Set(a.changed.Peek() + 1)
+	}
 }
 
 // artCache loads covers on goroutines and keeps them, up to artLimit
@@ -48,6 +59,10 @@ type artCache struct {
 	now   func() time.Time
 	size  int // the bytes the covers in art keep
 	limit int
+	// rev ticks as a cover arrives or fails. A view built once binds what
+	// shows a cover to it, and builds that again when it changes; before,
+	// every frame read the cover anew.
+	rev *ui.Signal[int]
 }
 
 // artLimit is how many bytes of covers the cache keeps. A cover keeps its
@@ -57,7 +72,7 @@ type artCache struct {
 const artLimit = 64 << 20
 
 func newArtCache(post func(func())) *artCache {
-	return &artCache{art: map[string]*artwork{}, gone: map[string]weak.Pointer[artwork]{}, busy: map[string]bool{}, sem: make(chan struct{}, 8), post: post, now: time.Now, limit: artLimit}
+	return &artCache{art: map[string]*artwork{}, gone: map[string]weak.Pointer[artwork]{}, busy: map[string]bool{}, sem: make(chan struct{}, 8), post: post, now: time.Now, limit: artLimit, rev: ui.NewSignal(0)}
 }
 
 // add keeps a cover, and drops those asked for least recently once the
@@ -128,6 +143,7 @@ func (c *artCache) get(url string, backdrop bool) *artwork {
 		}
 		c.post(func() {
 			delete(c.busy, key)
+			c.rev.Set(c.rev.Peek() + 1)
 			if err != nil {
 				c.add(key, &artwork{failed: true, used: c.now()})
 				return

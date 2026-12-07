@@ -63,7 +63,7 @@ func paletteFor(t *ui.Theme) palette {
 // marks under the pointer and which gives a little as it is pressed.
 func iconButton(icon *ui.SVG, size float32, color style.Color, label string) ui.Element {
 	b := roundButton(size, color, label)
-	b.Children(func() { ui.Icon(icon).Size(size, size) })
+	b.Children(func() { ui.Icon(icon).Style(style.Width(size), style.Height(size)) })
 	return b
 }
 
@@ -103,23 +103,17 @@ func playPause(b ui.Element, playing bool, size float32) {
 
 // roundButton is the button of iconButton, without its icon.
 func roundButton(size float32, color style.Color, label string) ui.Element {
-	b := ui.ButtonBase().Size(size+16, size+16).Style(style.Align(style.Center), style.Justify(style.Center), style.Radius(999), style.TextColor(color)).Label(label)
-	bg := style.Transparent
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		bg = style.RGBA(128, 128, 128, 0.14)
-	}
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
-	pose := style.Transform{}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if b.Pressed() {
-		pose.Scale = 0.88
-	}
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	b.AnimatePose(pose, ui.Snappy)
-	return b
+	// The hover and the press are styles of those states, so the button
+	// itself keeps nothing between frames.
+	return ui.ButtonBase().Style(
+		style.Width(size+16), style.Height(size+16),
+		style.Align(style.Center), style.Justify(style.Center),
+		style.Radius(999), style.TextColor(color),
+		style.Background(style.Transparent),
+		style.Hover(style.Background(style.RGBA(128, 128, 128, 0.14))),
+		style.Pressed(style.Scale(0.88)),
+		ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}}),
+	).Label(label)
 }
 
 // pillButton is a rounded button with an icon and a label.
@@ -142,30 +136,24 @@ func pillButtonSized(icon *ui.SVG, label string, bg, fg style.Color, compact boo
 	if compact {
 		padX, gap, font = 10, 6, 13
 	}
-	b := ui.ButtonBase().Style(style.Height(36), style.Padding(0, padX, 0, padX), style.Gap(gap), style.Radius(999), style.Align(style.Center), style.TextColor(fg))
-	fill := bg
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		fill = bg.Mix(style.RGB(255, 255, 255), 0.12)
-	}
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", fill, ui.Animation{Duration: 120 * time.Millisecond}))
-	pose := style.Transform{}
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if b.Pressed() {
-		pose.Scale = 0.96
-	}
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	b.AnimatePose(pose, ui.Snappy)
+	b := ui.ButtonBase().Style(
+		style.Height(36), style.Padding(0, padX, 0, padX), style.Gap(gap),
+		style.Radius(999), style.Align(style.Center), style.TextColor(fg),
+		style.Background(bg),
+		// Under the pointer the fill lifts a little.
+		style.Hover(style.Background(bg.Mix(style.RGB(255, 255, 255), 0.12))),
+		style.Pressed(style.Scale(0.96)),
+		ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}}),
+	)
 	b.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		// icon is a parameter, so which icons show is settled as the view
+		// is made.
 		if icon != nil {
 			size := float32(14)
 			if compact {
 				size = 13
 			}
-			ui.Icon(icon).Size(size, size)
+			ui.Icon(icon).Style(style.Width(size), style.Height(size))
 		}
 		ui.Text(label).Style(style.FontSize(font), style.FontWeight(600), style.SingleLine(true))
 	})
@@ -175,19 +163,32 @@ func pillButtonSized(icon *ui.SVG, label string, bg, fg style.Color, compact boo
 // cover shows an artwork, or a placeholder of the same size while it loads.
 func (a *app) cover(url string, px int, size, radius float32) ui.Element {
 	p := a.pal
-	box := ui.Box().Size(size, size).Style(style.Radius(radius), style.Align(style.Center), style.Justify(style.Center))
-	art := a.art.get(netease.Sized(url, px), false)
-	bmp := bitmap(art)
-	in := artIn(box, bmp)
-	if in < 1 {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Background(p.hover)
-	}
+	key := netease.Sized(url, px)
+	// Ask for it here: the load starts now, and what builds again as it
+	// lands binds to the cache's rev.
+	a.art.get(key, false)
+	box := ui.Box().Style(
+		style.Width(size), style.Height(size),
+		style.Radius(radius), style.Align(style.Center), style.Justify(style.Center),
+		// The placeholder's tint stays under a cover still on its way.
+		style.Background(func() style.Color {
+			a.art.rev.Get()
+			if art := a.art.get(key, false); art == nil || art.bmp == nil {
+				return p.hover
+			}
+			return style.Transparent
+		}),
+	)
 	box.Children(func() {
-		if coverMissing(url, art) {
-			coverNote(p.faint, 34)
-		}
-		artImage(bmp, radius, in)
+		ui.Show(func() bool {
+			a.art.rev.Get()
+			return coverMissing(url, a.art.get(key, false))
+		}, func() { coverNote(p.faint, 34) })
+		ui.Show(func() bool {
+			a.art.rev.Get()
+			art := a.art.get(key, false)
+			return art != nil && art.bmp != nil
+		}, func() { artImage(bitmap(a.art.get(key, false)), radius, 1) })
 	})
 	return box
 }
@@ -227,14 +228,14 @@ func backdrop(art *artwork) *ui.Bitmap {
 // artFade is how an artwork fades in over its placeholder.
 var artFade = ui.Animation{Duration: 320 * time.Millisecond}
 
-// artIn returns how far bmp has faded in on el, the element that shows it
-// or its placeholder: over a moment once it loads while el shows, and at
-// once if it was ready as el first showed.
+// artIn returns how far bmp has faded in: it comes in over the placeholder
+// with its own Enter, so a cover that is there shows at once, and one that
+// lands later is built then.
 func artIn(el ui.Element, bmp *ui.Bitmap) float32 {
 	if bmp == nil {
-		return el.Jump("art", 0)
+		return 0
 	}
-	return el.AnimateTo("art", 1, artFade)
+	return 1
 }
 
 // artImage fills its parent with bmp, its corners rounded by radius, as
@@ -243,11 +244,17 @@ func artImage(bmp *ui.Bitmap, radius, in float32) {
 	if bmp == nil || in <= 0 {
 		return
 	}
-	img := ui.Image(bmp).Fit(ui.Cover).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(radius))
-	if in < 1 {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		img.Style(ui.LiveOpacity(in))
+	attrs := []style.Attr{
+		style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0),
+		style.Radius(radius),
+		// It fades in over the placeholder rather than blinking into it.
+		style.Enter(style.Opacity(0)),
+		ui.Animate(&ui.Transition{Opacity: true, Animation: artFade}),
 	}
+	if in < 1 {
+		attrs = append(attrs, style.Opacity(in))
+	}
+	ui.Image(bmp).Fit(ui.Cover).Style(attrs...)
 }
 
 // clock formats a duration as minutes and seconds.
@@ -507,8 +514,7 @@ func (a *app) pageFoot(pg *paged, next func()) {
 			})
 		}
 	})
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	_, h := c.Size()
+	h := c.Size().Get().Height
 	if b := foot.Bounds(); pg.more && !pg.loading && pg.err == "" && b.W > 0 && b.Y < 2*h {
 		next()
 	}
@@ -519,7 +525,6 @@ func (a *app) pageFoot(pg *paged, next func()) {
 // all narrower than its smallest window, so this only changes a phone.
 func dialogWidth(want float32) float32 {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	w := c.Size().Get().Width
 	return min(want, w-32)
 }
