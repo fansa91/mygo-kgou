@@ -32,9 +32,14 @@ var wallGlide = ui.Animation{Spring: ui.SpringOptions{Duration: 800 * time.Milli
 
 // wallState is the wall as the pointer and the trackpad move it.
 type wallState struct {
-	off   ui.Point // where Draggable rests it
-	pan   ui.Point // where the trackpad moved it, besides
-	shown ui.Point // where Draggable showed it in the last frame
+	off   *ui.Signal[ui.Point] // where Draggable rests it
+	pan   ui.Point             // where the trackpad moved it, besides
+	shown ui.Point             // where Draggable rests it, as the rows are laid out
+	// pos is where the pointer is over the plane, and over whether it is,
+	// which say what cover it is on; drag whether a drag is on.
+	pos  *ui.Signal[ui.Point]
+	over *ui.Signal[bool]
+	drag *ui.Signal[bool]
 	// The song the wall last brought into view, 0 until it shows.
 	track int64
 }
@@ -152,8 +157,7 @@ func (a *app) wallSong(tr *netease.Track, art *artwork, top, h float32) {
 		if !pl.Playing() {
 			scale = 0.92
 		}
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		cov.AnimatePose(s.Transform{Scale: scale}, ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.25}})
+		cov.Style(s.Scale(scale), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.25}}}))
 		in := artIn(cov, bitmap(art))
 		if in < 1 {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
@@ -180,8 +184,7 @@ func (a *app) wallSong(tr *netease.Track, art *artwork, top, h float32) {
 			cur := lyrics.Index(lines, pos)
 			// Redraw as the next line begins.
 			if pl.Playing() && cur+1 < len(lines) {
-				// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-				c.After(lines[cur+1].At - pos + 20*time.Millisecond)
+				c.After(lines[cur+1].At-pos+20*time.Millisecond, func() { a.redraw() })
 			}
 			sung := ""
 			if cur >= 0 {
@@ -202,6 +205,12 @@ func (a *app) wallSong(tr *netease.Track, art *artwork, top, h float32) {
 func (a *app) wall(y, w, h, top, foot, frost float32) {
 	c := ui.Current()
 	pl, ws := a.pl, &a.wallState
+	if ws.off == nil {
+		ws.off = ui.NewSignal(ui.Point{})
+		ws.pos = ui.NewSignal(ui.Point{})
+		ws.over = ui.NewSignal(false)
+		ws.drag = ui.NewSignal(false)
+	}
 	queue := pl.Queue()
 	l := layWall(len(queue), w, h, top, foot)
 	playing := -1
@@ -212,9 +221,10 @@ func (a *app) wall(y, w, h, top, foot, frost float32) {
 	// glides to the next as little as shows it, unless held.
 	if tr := pl.Current(); tr != nil && tr.ID != ws.track && playing >= 0 {
 		if ws.track == 0 {
-			ws.pan, ws.off = ui.Point{}, l.centre(playing, w, h, top, foot)
+			ws.pan = ui.Point{}
+			ws.off.Set(l.centre(playing, w, h, top, foot))
 		} else if !l.shows(playing, addPoint(ws.shown, ws.pan), w, h, top, foot) {
-			ws.off = subPoint(l.centre(playing, w, h, top, foot), ws.pan)
+			ws.off.Set(subPoint(l.centre(playing, w, h, top, foot), ws.pan))
 		}
 		ws.track = tr.ID
 	}
@@ -225,109 +235,111 @@ func (a *app) wall(y, w, h, top, foot, frost float32) {
 	// The trackpad and the wheel move it at once: the fingers carry it,
 	// and their momentum, as far as it goes.
 	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-	area.HandleInput(func(ev ui.InputEvent) bool {
-		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-		if ev.Kind != ui.InputScroll {
-			return false
-		}
-		ws.off = ws.shown // a glide stops where it shows
+	area.OnScroll(func(ev ui.ScrollEvent) bool {
+		ws.off.Set(ws.shown) // a glide stops where it shows
 		at := addPoint(ws.shown, ws.pan)
 		ws.pan = subPoint(l.clamp(ui.Point{X: at.X - ev.DX, Y: at.Y - ev.DY}), ws.shown)
+		a.redraw()
 		return true
 	})
 	area.Children(func() {
-		bounds := l.bounds
-		bounds.X -= ws.pan.X
-		bounds.Y -= ws.pan.Y
-		// TODO(mygo 1.0): .Draggable takes a *ui.Signal[ui.Point] in 1.0, not a pointer: keep ws.off in a signal and pass it
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		plane := ui.Box().Key("wall-plane").Style(s.Position(s.Absolute), s.Top(0), s.Left(0),
-			s.Width(float32(l.cols)*wallPitch), s.Height(float32(l.rows)*wallPitch)).
-			Translate(ws.pan.X, ws.pan.Y).
-			Draggable(&ws.off, ui.DraggableOptions{Bounds: &bounds, Snap: func(p ui.Point) ui.Point { return p }, Animation: wallGlide})
-		// TODO(mygo 1.0): DragOffset is gone: .Draggable(offset, options) writes the offset, a *ui.Signal[ui.Point]
-		ws.shown = plane.DragOffset()
-		at := addPoint(ws.shown, ws.pan)
-		// The rows sway while the song plays, and settle while it is paused.
-		swaying := pl.Playing() && !c.Preferences().ReduceMotion
-		now := c.Now()
-		if swaying {
-			_, turn := rowSwayTarget(0, now)
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(turn)
-		}
-		// The covers take no press of their own, which would keep it from
-		// dragging the wall: the wall finds the one under the pointer, in
-		// the row under it, where that row showed in the last frame. Not one
-		// under the controls, nor deep in the frost, nor one a control over
-		// it takes the pointer from.
-		pointRow, pointX := -1, float32(0)
-		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
-		if px, py, over := plane.PointerPosition(); over && plane.Hovered() && !plane.Dragging() && px >= 0 && py >= 0 &&
-			at.Y+py > frost/2 && at.Y+py < h-foot && py-float32(int(py/wallPitch))*wallPitch < wallTile {
-			pointRow, pointX = int(py/wallPitch), px
-		}
-		planeX := plane.Bounds().X
-		hover := -1
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		pressed := plane.Pressed()
-		// Only the covers in view, or nearly, as far as the rows sway.
-		c0 := max(0, int(math.Floor(float64((-at.X-wallSway)/wallPitch))))
-		c1 := min(l.cols-1, int(math.Floor(float64((w-at.X+wallSway)/wallPitch))))
-		r0 := max(0, int(math.Floor(float64(-at.Y/wallPitch))))
-		r1 := min(l.rows-1, int(math.Floor(float64((h-at.Y)/wallPitch))))
-		plane.Children(func() {
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			for r := r0; r <= r1; r++ {
-				// Under the frost's opaque top, a row is not built.
-				if at.Y+float32(r)*wallPitch+wallTile < frost*0.1 {
-					continue
-				}
-				// A row sways as a pose, in frames that only paint.
-				row := ui.Box().Key(wallRow(r)).Style(s.Position(s.Absolute), s.Top(float32(r)*wallPitch), s.Left(0),
-					s.Width(float32(l.cols)*wallPitch), s.Height(wallTile))
-				if swaying {
-					to, _ := rowSwayTarget(r, now)
-					row.Style(s.Pose(s.Transform{X: to}))
-				}
-				if r == pointRow {
-					x := pointX
-					if b := row.Shown(); b.W > 0 {
-						x -= b.X - planeX // how far it had swayed
-					}
-					col := int(math.Floor(float64(x / wallPitch)))
-					if i := r*l.cols + col; x >= 0 && col < l.cols && i < len(queue) && x-float32(col)*wallPitch < wallTile {
-						hover = i
-						// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-						plane.Cursor(s.CursorPointer)
-					}
-				}
-				row.Children(func() {
-					for col := c0; col <= c1; col++ {
-						i := r*l.cols + col
-						if i >= len(queue) {
-							break
-						}
-						lift := float32(1)
-						switch {
-						case i == playing:
-							lift = 1.08
-						case i == hover && pressed:
-							lift = 0.96
-						case i == hover:
-							lift = 1.04
-						}
-						a.wallTile(&queue[i], i, float32(col)*wallPitch, i == playing, i == hover, lift)
-					}
-				})
+		// The plane and its covers are made again as the pointer moves over
+		// them, and as the rows sway: both decide what they show, down to
+		// the cover under the pointer and the ring around it.
+		ui.Dynamic(func() {
+			bounds := l.bounds
+			bounds.X -= ws.pan.X
+			bounds.Y -= ws.pan.Y
+			plane := ui.Box().Key("wall-plane").Style(s.Position(s.Absolute), s.Top(0), s.Left(0),
+				s.Width(float32(l.cols)*wallPitch), s.Height(float32(l.rows)*wallPitch),
+				s.X(ws.pan.X), s.Y(ws.pan.Y)).
+				Draggable(ws.off, ui.DraggableOptions{Bounds: &bounds, Snap: func(p ui.Point) ui.Point { return p }, Animation: wallGlide, Dragging: ws.drag})
+			// Where the pointer is over it, and the press on it, come from
+			// its own events: the covers take no press of their own.
+			plane.OnPointerMove(func(x, y float32) { ws.pos.Set(ui.Point{X: x, Y: y}) })
+			plane.OnHover(ws.over.Set)
+			held, _ := pointerHolder(plane), ws.drag
+			ws.shown = ws.off.Peek()
+			at := addPoint(ws.shown, ws.pan)
+			// The rows sway while the song plays, and settle while it is
+			// paused: each turn makes them again.
+			swaying := pl.Playing() && !c.Preferences().ReduceMotion
+			now := c.Now()
+			if swaying {
+				_, turn := rowSwayTarget(0, now)
+				c.After(turn, func() { a.redraw() })
 			}
+			// The covers take no press of their own, which would keep it from
+			// dragging the wall: the wall finds the one under the pointer, in
+			// the row under it, where that row showed in the last frame. Not
+			// one under the controls, nor deep in the frost, nor one a control
+			// over it takes the pointer from.
+			pointRow, pointX := -1, float32(0)
+			pos := ws.pos.Get()
+			if ws.over.Get() && !ws.drag.Get() && pos.X >= 0 && pos.Y >= 0 &&
+				at.Y+pos.Y > frost/2 && at.Y+pos.Y < h-foot && pos.Y-float32(int(pos.Y/wallPitch))*wallPitch < wallTile {
+				pointRow, pointX = int(pos.Y/wallPitch), pos.X
+			}
+			planeX := plane.Bounds().X
+			hover := -1
+			pressed := held.Get()
+			// Only the covers in view, or nearly, as far as the rows sway.
+			c0 := max(0, int(math.Floor(float64((-at.X-wallSway)/wallPitch))))
+			c1 := min(l.cols-1, int(math.Floor(float64((w-at.X+wallSway)/wallPitch))))
+			r0 := max(0, int(math.Floor(float64(-at.Y/wallPitch))))
+			r1 := min(l.rows-1, int(math.Floor(float64((h-at.Y)/wallPitch))))
+			plane.Children(func() {
+				for r := r0; r <= r1; r++ {
+					// Under the frost's opaque top, a row is not built.
+					if at.Y+float32(r)*wallPitch+wallTile < frost*0.1 {
+						continue
+					}
+					// A row sways as a pose, in frames that only paint.
+					row := ui.Box().Key(wallRow(r)).Style(s.Position(s.Absolute), s.Top(float32(r)*wallPitch), s.Left(0),
+						s.Width(float32(l.cols)*wallPitch), s.Height(wallTile))
+					if swaying {
+						to, _ := rowSwayTarget(r, now)
+						row.Style(s.Pose(s.Transform{X: to}))
+					}
+					if r == pointRow {
+						x := pointX
+						if b := row.Shown(); b.W > 0 {
+							x -= b.X - planeX // how far it had swayed
+						}
+						col := int(math.Floor(float64(x / wallPitch)))
+						if i := r*l.cols + col; x >= 0 && col < l.cols && i < len(queue) && x-float32(col)*wallPitch < wallTile {
+							hover = i
+						}
+					}
+					row.Children(func() {
+						for col := c0; col <= c1; col++ {
+							i := r*l.cols + col
+							if i >= len(queue) {
+								break
+							}
+							lift := float32(1)
+							switch {
+							case i == playing:
+								lift = 1.08
+							case i == hover && pressed:
+								lift = 0.96
+							case i == hover:
+								lift = 1.04
+							}
+							a.wallTile(&queue[i], i, float32(col)*wallPitch, i == playing, i == hover, lift)
+						}
+					})
+				}
+			})
+			if hover >= 0 {
+				plane.Style(s.Cursor(s.CursorPointer))
+			}
+			plane.OnClick(func() {
+				if hover >= 0 && hover != playing && queue[hover].Playable() {
+					pl.Jump(hover)
+				}
+			})
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if plane.Clicked() && hover >= 0 && hover != playing && queue[hover].Playable() {
-			pl.Jump(hover)
-		}
 	})
 }
 
@@ -359,15 +371,12 @@ func rowSwayTarget(r int, now time.Time) (float32, time.Duration) {
 func (a *app) wallTile(tr *netease.Track, i int, x float32, playing, hovered bool, lift float32) {
 	tile := ui.Box().Key(i).Style(s.Position(s.Absolute), s.Left(x), s.Top(0), s.Radius(12)).Style(s.Width(wallTile), s.Height(wallTile)).Label(tr.Name)
 	a.songContext(tile, tr, 0)
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-	tile.AnimatePose(s.Transform{Scale: lift}, ui.Animation{Spring: ui.SpringOptions{Duration: 400 * time.Millisecond, Bounce: 0.2}})
+	tile.Style(s.Scale(lift), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 400 * time.Millisecond, Bounce: 0.2}}}))
 	if !tr.Playable() {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		tile.Style(ui.LiveOpacity(0.4))
+		tile.Style(s.Opacity(0.4))
 	}
 	if playing {
-		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
-		tile.Shadow(0, 14, 30, -8, s.RGBA(0, 0, 0, 0.6))
+		tile.Style(s.Shadow(s.BoxShadow{X: 0, Y: 14, Blur: 30, Spread: -8, Color: s.RGBA(0, 0, 0, 0.6)}))
 	}
 	tile.Children(func() {
 		a.cover(tr.Album.PicURL, 240, wallTile, 12)
@@ -503,9 +512,10 @@ func (a *app) npPhoneWallTile(tr *netease.Track, i int, size, gap float32, playi
 		}
 		ui.Text(tr.Name).Style(s.FontSize(11.5), s.SingleLine(true), s.TextColor(name))
 	})
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if cell.Clicked() && !playing && tr.Playable() {
-		a.pl.Jump(i)
+	if !playing && tr.Playable() {
+		cell.OnClick(func() {
+			a.pl.Jump(i)
+		})
 	}
 }
 
