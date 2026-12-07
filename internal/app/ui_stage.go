@@ -99,7 +99,8 @@ func (a *app) stage(tr *netease.Track, accent style.Color) {
 	pl := a.pl
 	lines, loaded := pl.Lyrics()
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
+	size := c.Size().Get()
+	w, h := size.Width, size.Height
 	f := min(64, max(36, w*0.045))
 	box := ui.Box().Key("stage").Style(style.Grow(1))
 	// In a quiet part a hot comment takes the middle, the lyrics nearly
@@ -304,7 +305,7 @@ func (a *app) interlude(pos, from, to time.Duration) {
 			lit := clamp01(progress*3 - float32(i))
 			// TODO(mygo 1.0): .Background(white.Alpha(0.2 + 0.7*lit)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			ui.Box().Key(i).Size(16, 16).Style(style.Radius(8), style.Background(white.Alpha(0.2+0.7*lit))).Scale(breath, breath)
+			ui.Box().Key(i).Style(style.Width(16), style.Height(16)).Style(style.Radius(8), style.Background(white.Alpha(0.2+0.7*lit))).Scale(breath, breath)
 		}
 	})
 }

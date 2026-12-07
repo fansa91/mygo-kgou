@@ -27,15 +27,16 @@ func (a *app) descDialog() {
 	d := &a.desc
 	// TODO(mygo 1.0): ui.DialogBase takes a signal in 1.0, not a pointer: keep d.open in a *ui.Signal and pass it
 	ui.DialogBase(&d.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(s.RGBA(0, 0, 0, 0.4))
+		backdrop.Style(s.Background(s.RGBA(0, 0, 0, 0.4)))
 		// A phone's screen is narrow: the panel takes what it can, and the
 		// text inside it scrolls, so a long description is all there.
 		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-		w, h := c.Size()
+		size := c.Size().Get()
+		w, h := size.Width, size.Height
 		width := min(float32(420), w-48)
 		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
 		// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-		panel.Width(width).MaxHeight(h-120).Padding(20, 20, 16, 20).Radius(18).Gap(10).
+		panel.Style(s.Width(width)).Style(s.MaxHeight(h-120)).Style(s.Padding(20, 20, 16, 20)).Style(s.Radius(18)).Style(s.Gap(10)).
 			Background(p.bg).Border(1, p.hairline).Shadow(0, 24, 60, -12, s.RGBA(0, 0, 0, 0.45)).
 			Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{Scale: 0.94}, Exit: &ui.Motion{Scale: 0.96}})
 		ui.Text(d.title).Style(s.FontSize(17), s.FontWeight(700), s.MaxLines(2), s.LineHeight(1.3))

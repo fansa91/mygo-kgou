@@ -49,9 +49,11 @@ func (a *app) stageStyleButton() {
 		// phone has no menu to drop from a button.
 		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Center is an attribute now: put s.Center(…) in the element's Style, given a signal or a function of the state
-		b.Size(34, 34).Center().Radius(17)
+		b.Style(mygostyle.Width(34), mygostyle.Height(34)).Style(mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).Style(mygostyle.Radius(17))
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(white.Alpha(0.08)).Children(func() { ui.Icon(iconSettings).Size(17, 17).Style(mygostyle.TextColor(fg)) })
+		b.Style(mygostyle.Background(white.Alpha(0.08))).Children(func() {
+			ui.Icon(iconSettings).Style(mygostyle.Width(17), mygostyle.Height(17)).Style(mygostyle.TextColor(fg))
+		})
 		// TODO(mygo 1.0): this handler changes a.stageMenuOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		b.OnClick(func() {
 			a.stageMenuOpen = true
@@ -61,10 +63,10 @@ func (a *app) stageStyleButton() {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
+	b.Style(mygostyle.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond})))
 	b.Children(func() {
 		ui.Text(label).Style(mygostyle.FontSize(13), mygostyle.FontWeight(600), mygostyle.TextColor(fg))
-		ui.Icon(iconDown).Size(12, 12).Style(mygostyle.TextColor(fg))
+		ui.Icon(iconDown).Style(mygostyle.Width(12), mygostyle.Height(12)).Style(mygostyle.TextColor(fg))
 	})
 	b.Menu(func(m *ui.Menu) {
 		for _, s := range stageStyles {
@@ -518,10 +520,10 @@ func tiltPartView(words []lyrics.Word, part tiltPart, pos time.Duration, size fl
 					}
 					// TODO(mygo 1.0): .LineHeight is an attribute now: put s.LineHeight(…) in the element's Style, given a signal or a function of the state
 					// TODO(mygo 1.0): .Italic is an attribute now: put s.Italic(…) in the element's Style, given a signal or a function of the state
-					ch.Italic().LineHeight(1.25).Translate(0, y)
+					ch.Italic().Style(mygostyle.LineHeight(1.25)).Translate(0, y)
 				} else {
 					// TODO(mygo 1.0): .LineHeight is an attribute now: put s.LineHeight(…) in the element's Style, given a signal or a function of the state
-					ch.LineHeight(1.35)
+					ch.Style(mygostyle.LineHeight(1.35))
 				}
 				if sparks && i == 0 {
 					stageSparks(ch, t, float64(word.Start/time.Millisecond), last && wi == len(words)-1, accent)

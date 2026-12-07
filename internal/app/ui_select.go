@@ -184,13 +184,13 @@ func (a *app) selectActions(compact bool) {
 func (a *app) selectMark(tr *netease.Track) ui.Element {
 	p := a.pal
 	checked := a.selected[tr.ID] != nil
-	box := ui.Box().Size(20, 20).Style(s.Radius(999), s.Align(s.Center), s.Justify(s.Center))
+	box := ui.Box().Style(s.Width(20), s.Height(20)).Style(s.Radius(999), s.Align(s.Center), s.Justify(s.Center))
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if checked {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Background(p.accent).Children(func() {
+		box.Style(s.Background(p.accent)).Children(func() {
 			// TODO(mygo 1.0): .TextColor(p.onAccent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Icon(iconCheck).Size(13, 13).Style(s.TextColor(p.onAccent))
+			ui.Icon(iconCheck).Style(s.Width(13), s.Height(13)).Style(s.TextColor(p.onAccent))
 		})
 	} else {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state

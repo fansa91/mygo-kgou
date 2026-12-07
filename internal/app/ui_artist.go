@@ -58,7 +58,7 @@ func (a *app) link(text string, color, hover style.Color, r route) {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if link.Hovered() {
 		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-		link.TextColor(hover)
+		link.Style(style.TextColor(hover))
 	}
 	// Once built: a song's row is in a list, which a new page resets.
 	link.OnClick(func() { a.openPage(r) })
@@ -416,7 +416,7 @@ func (a *app) artistHeader(d *artistData) {
 		ui.Row().Style(style.Gap(a.profileGap()), style.Align(style.End), style.Padding(0, 0, 8, 0)).Children(func() {
 			// TODO(mygo 1.0): .Radius(size / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Size(size, size).Style(style.Radius(size/2), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
+			ui.Box().Style(style.Width(size), style.Height(size)).Style(style.Radius(size/2), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
 				a.coverFill(photo, 600, size/2)
 			})
 			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8)).Children(func() {
@@ -487,7 +487,7 @@ func (a *app) artistHeaderSkeleton(s shimmer) {
 	size := a.profilePhotoSize()
 	// TODO(mygo 1.0): .Gap(a.profileGap()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(style.Gap(a.profileGap()), style.Align(style.End), style.Padding(0, 0, 8, 0)).Children(func() {
-		s.bone(size/2).Size(size, size)
+		s.bone(size/2).Style(style.Width(size), style.Height(size))
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8)).Children(func() {
 			s.text(12, 1.3).Style(style.Width(24))
 			s.text(30, 1.2).Style(style.Width(style.Percent(32)))
@@ -497,8 +497,8 @@ func (a *app) artistHeaderSkeleton(s shimmer) {
 				s.text(12.5, 1.45).Style(style.Width(style.Percent(52)))
 			})
 			ui.Row().Style(style.Gap(10), style.Margin(10, 0, 0, 0)).Children(func() {
-				s.bone(18).Size(92, 36)
-				s.bone(18).Size(120, 36)
+				s.bone(18).Style(style.Width(92), style.Height(36))
+				s.bone(18).Style(style.Width(120), style.Height(36))
 			})
 		})
 	})

@@ -83,7 +83,7 @@ func (a *app) rankingPage() {
 		} else {
 			ui.Row().Style(style.Gap(26), style.Align(style.End), style.Padding(0, 0, 28, 0)).Children(func() {
 				// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Size(172, 172).Style(style.Radius(12), style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 36, Spread: -10, Color: p.cardShade})).Children(func() {
+				ui.Box().Style(style.Width(172), style.Height(172)).Style(style.Radius(12), style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 36, Spread: -10, Color: p.cardShade})).Children(func() {
 					a.coverFill(tr.Album.PicURL, 500, 12)
 				})
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(7)).Children(func() {
@@ -126,7 +126,7 @@ func (a *app) rankingPage() {
 		case len(a.ranking.Platforms) == 0:
 			ui.Column().Style(style.Padding(0, 0, 60, 0), style.Align(style.Center), style.Justify(style.Center), style.Gap(8)).Children(func() {
 				// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Icon(iconCharts).Size(32, 32).Style(style.TextColor(p.faint))
+				ui.Icon(iconCharts).Style(style.Width(32), style.Height(32)).Style(style.TextColor(p.faint))
 				ui.Text("这首还没有上榜记录").Style(style.FontSize(14), style.FontWeight(600))
 				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text("上榜之后，这里会列出它到过的地方").Style(style.FontSize(12.5), style.TextColor(p.muted))

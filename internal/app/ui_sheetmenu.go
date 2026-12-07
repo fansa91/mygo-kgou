@@ -23,7 +23,8 @@ import (
 func (a *app) sheetActions(open *bool, title string, dark bool, acts []mobile.Action) {
 	c := ui.Current()
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	_, winH := c.Size()
+	size := c.Size().Get()
+	_, winH := _, size.Height
 	t := c.Theme()
 	surface, text, muted, danger, accent := s.Palette.Surface, s.Palette.Text, s.Palette.TextMuted, s.Palette.Danger, s.Palette.Accent
 	hairline := s.Palette.Border
@@ -98,7 +99,7 @@ func (a *app) sheetActions(open *bool, title string, dark bool, acts []mobile.Ac
 						// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 						if row.Pressed() {
 							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-							row.Background(surface2(dark))
+							row.Style(s.Background(surface2(dark)))
 						}
 						row.Children(func() {
 							ui.Text(act.Label).Style(s.FontSize(16.5), s.TextColor(color), s.SingleLine(true))
@@ -128,7 +129,7 @@ func (a *app) sheetActions(open *bool, title string, dark bool, acts []mobile.Ac
 			// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 			if cancel.Pressed() {
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				cancel.Background(surface2(dark))
+				cancel.Style(s.Background(surface2(dark)))
 			}
 			cancel.Children(func() {
 				ui.Text("取消").Style(s.FontSize(16.5), s.FontWeight(600), s.TextColor(accent))

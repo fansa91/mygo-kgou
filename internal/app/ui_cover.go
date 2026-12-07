@@ -99,7 +99,7 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32, draggable b
 		cs.flung = dir
 		cs.off = ui.Point{X: -float32(dir) * far}
 	}
-	wrap := ui.Box().Key(coverKey{tr.ID, cs.gen}).Size(size, size).Style(s.AlignSelf(s.Start)).Label("专辑封面")
+	wrap := ui.Box().Key(coverKey{tr.ID, cs.gen}).Style(s.Width(size), s.Height(size)).Style(s.AlignSelf(s.Start)).Label("专辑封面")
 	entering := cs.enter != 0
 	if entering {
 		// A new cover's first frame: it shows where it comes in from.
@@ -252,7 +252,7 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32, draggable b
 		in := artIn(box, bitmap(art))
 		if in < 1 {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			box.Background(white.Alpha(0.08))
+			box.Style(s.Background(white.Alpha(0.08)))
 		}
 		box.Children(func() {
 			if tr.Album.PicURL == "" || (art != nil && art.failed) {

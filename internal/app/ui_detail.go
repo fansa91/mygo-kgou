@@ -64,7 +64,7 @@ func (a *app) phoneDetailHead(cover, kind, name, meta, desc string, round bool) 
 	// TODO(mygo 1.0): .Gap(a.detailGap()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(s.Gap(a.detailGap()), s.Align(s.End), s.Padding(0, 0, 12, 0)).Children(func() {
 		// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Size(size, size).Style(s.Radius(radius), s.Shadow(s.BoxShadow{X: 0, Y: 12, Blur: 30, Spread: -10, Color: p.cardShade})).Children(func() {
+		ui.Box().Style(s.Width(size), s.Height(size)).Style(s.Radius(radius), s.Shadow(s.BoxShadow{X: 0, Y: 12, Blur: 30, Spread: -10, Color: p.cardShade})).Children(func() {
 			a.coverFill(cover, 600, radius)
 		})
 		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(5)).Children(func() {

@@ -301,7 +301,7 @@ func (a *app) settingsView() {
 				})
 			} else {
 				row("命名格式", formatDesc, func() {
-					in := formatInput().Width(220)
+					in := formatInput().Style(style.Width(220))
 					in.OnChange(func() { s.save() })
 				})
 			}

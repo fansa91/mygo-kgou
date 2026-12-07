@@ -380,7 +380,7 @@ func (n *notch) view() {
 	stage.Children(func() {
 		// TODO(mygo 1.0): .Left(cx - w/2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Radius(foot) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		body := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(cx-w/2), style.Overflow(style.Clip), style.TextColor(white), style.Radius(0, 0, foot, foot)).Size(w, h)
+		body := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(cx-w/2), style.Overflow(style.Clip), style.TextColor(white), style.Radius(0, 0, foot, foot)).Style(style.Width(w), style.Height(h))
 		body.Children(func() {
 			if tr == nil {
 				n.idle(open, (w-notchIdleW)/2)
@@ -408,11 +408,11 @@ func (n *notch) compact(tr *netease.Track, shown float32) {
 	// TODO(mygo 1.0): .Height(n.h0) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(n.h0), style.Padding(0, 7, 0, 7), style.Align(style.Center), style.Opacity(shown)).Children(func() {
 		// TODO(mygo 1.0): .Radius(s * 0.28) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		cov := ui.Box().Size(s, s).Style(style.Radius(s * 0.28))
+		cov := ui.Box().Style(style.Width(s), style.Height(s)).Style(style.Radius(s * 0.28))
 		in := artIn(cov, bitmap(art))
 		if in < 1 {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			cov.Background(white.Alpha(0.12))
+			cov.Style(style.Background(white.Alpha(0.12)))
 		}
 		cov.Children(func() { artImage(bitmap(art), s*0.28, in) })
 		ui.Spacer()
@@ -427,7 +427,7 @@ func (n *notch) levels(tr *netease.Track, w, h float32, count int) {
 	if art := a.art.get(netease.Sized(tr.Album.PicURL, 96), false); art != nil && !art.failed {
 		color = art.tint.Mix(white, 0.35)
 	}
-	ui.Box().Size(w, h).Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Box().Style(style.Width(w), style.Height(h)).Draw(func(p *ui.Painter, r ui.Rect) {
 		lv, live := a.pl.Levels()
 		n.bars.step(p.Now(), lv, live)
 		drawBars(p, r, &n.bars, count, color, 2.5)
@@ -448,7 +448,7 @@ func (n *notch) expanded(tr *netease.Track, open, left float32) {
 	col.Translate(0, (1-open)*-10)
 	col.Children(func() {
 		ui.Row().Style(style.Gap(14), style.Align(style.Center)).Children(func() {
-			cov := ui.ButtonBase().Key("cover").Size(60, 60).Style(style.Radius(12)).FocusRing(false).Label("打开正在播放")
+			cov := ui.ButtonBase().Key("cover").Style(style.Width(60), style.Height(60)).Style(style.Radius(12)).FocusRing(false).Label("打开正在播放")
 			lift := style.Transform{}
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if cov.Hovered() {
@@ -458,7 +458,7 @@ func (n *notch) expanded(tr *netease.Track, open, left float32) {
 			in := artIn(cov, bitmap(art))
 			if in < 1 {
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				cov.Background(white.Alpha(0.12))
+				cov.Style(style.Background(white.Alpha(0.12)))
 			}
 			cov.Children(func() { artImage(bitmap(art), 12, in) })
 			// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
@@ -530,8 +530,8 @@ func (n *notch) idle(open, left float32) {
 	// TODO(mygo 1.0): .Top(n.h0 + 4) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(style.Position(style.Absolute), style.Top(n.h0+4), style.Left(left), style.Width(notchIdleW), style.Padding(10, 20, 14, 20), style.Gap(12), style.Align(style.Center), style.Opacity(max(0, open*1.4-0.4))).Children(func() {
 		// TODO(mygo 1.0): .Background(a.pal.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Size(36, 36).Style(style.Radius(10), style.Background(a.pal.accent), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-			ui.Icon(iconNote).Size(18, 18).Style(style.TextColor(white))
+		ui.Box().Style(style.Width(36), style.Height(36)).Style(style.Radius(10), style.Background(a.pal.accent), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			ui.Icon(iconNote).Style(style.Width(18), style.Height(18)).Style(style.TextColor(white))
 		})
 		ui.Column().Style(style.Grow(1), style.Gap(2)).Children(func() {
 			ui.Text(mygo.App.Name()).Style(style.FontSize(14), style.FontWeight(700))

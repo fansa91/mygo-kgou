@@ -142,7 +142,7 @@ func (a *app) userPage() {
 		ui.Row().Style(style.Gap(a.profileGap()), style.Align(style.End)).Children(func() {
 			// TODO(mygo 1.0): .Radius(size / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Size(size, size).Style(style.Radius(size/2), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
+			ui.Box().Style(style.Width(size), style.Height(size)).Style(style.Radius(size/2), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
 				a.coverFill(u.AvatarURL, 600, size/2)
 			})
 			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8)).Children(func() {
@@ -276,9 +276,9 @@ func (a *app) minePage() {
 		a.scrollPage(func() {
 			ui.Column().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(18), style.Padding(0, 32)).Children(func() {
 				// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Size(84, 84).Style(style.Radius(42), style.Background(p.hover), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+				ui.Box().Style(style.Width(84), style.Height(84)).Style(style.Radius(42), style.Background(p.hover), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 					// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Icon(iconUser).Size(38, 38).Style(style.TextColor(p.faint))
+					ui.Icon(iconUser).Style(style.Width(38), style.Height(38)).Style(style.TextColor(p.faint))
 				})
 				ui.Text("登录后查看你的音乐").Style(style.FontSize(16), style.FontWeight(600))
 				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -307,7 +307,7 @@ func (a *app) minePage() {
 			ui.Row().Style(style.Gap(a.profileGap()), style.Align(style.Center), style.Margin(0, 0, 8, 0)).Children(func() {
 				// TODO(mygo 1.0): .Radius(size / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Size(size, size).Style(style.Radius(size/2), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
+				ui.Box().Style(style.Width(size), style.Height(size)).Style(style.Radius(size/2), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
 					a.coverFill(a.profile.AvatarURL, 600, size/2)
 				})
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8)).Children(func() {
@@ -336,11 +336,11 @@ func (a *app) minePage() {
 				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				if tile.Hovered() {
 					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					tile.Background(p.press)
+					tile.Style(style.Background(p.press))
 				}
 				tile.Children(func() {
 					// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Icon(icon).Size(24, 24).Style(style.TextColor(p.accent))
+					ui.Icon(icon).Style(style.Width(24), style.Height(24)).Style(style.TextColor(p.accent))
 					ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(600), style.SingleLine(true))
 				})
 				tile.OnClick(func() {
@@ -374,7 +374,7 @@ func (a *app) minePage() {
 		head := ui.Column().Style(style.Width(style.Fill), style.Background(p.bg), style.Padding(0, pad, 14, pad))
 		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Sticky is an attribute now: put s.Sticky(…) in the element's Style, given a signal or a function of the state
-		head.Sticky().Top(0)
+		head.Sticky().Style(style.Top(0))
 		head.Children(func() { a.minePlaylistHead() })
 		// TODO(mygo 1.0): .Padding(pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(style.Padding(0, pad)).Children(func() { a.minePlaylistGrid() })
@@ -458,7 +458,7 @@ func (a *app) userRow(u *netease.User) {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if row.Hovered() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(p.hover)
+		row.Style(style.Background(p.hover))
 	}
 	row.Children(func() {
 		a.cover(u.AvatarURL, 120, 48, 24)

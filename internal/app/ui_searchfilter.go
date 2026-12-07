@@ -29,16 +29,16 @@ func (a *app) searchFilterDrawer() {
 					fg = p.accent
 				}
 				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-				row.TextColor(fg)
+				row.Style(s.TextColor(fg))
 				row.Children(func() {
 					// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Icon(iconSearch).Size(17, 17).Style(s.TextColor(fg))
+					ui.Icon(iconSearch).Style(s.Width(17), s.Height(17)).Style(s.TextColor(fg))
 					// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(label).Style(s.FontSize(14), s.FontWeight(600), s.TextColor(fg))
 					if kind == r.kind {
 						ui.Box().Style(s.Grow(1))
 						// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Icon(iconCheck).Size(16, 16).Style(s.TextColor(fg))
+						ui.Icon(iconCheck).Style(s.Width(16), s.Height(16)).Style(s.TextColor(fg))
 					}
 				})
 				// TODO(mygo 1.0): this handler changes a.searchFilterOpen, r.kind, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function

@@ -398,7 +398,7 @@ func (a *app) fmCard() {
 					label = radioLabel(pl.Radio())
 				}
 				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
-					ui.Icon(iconRadio).Size(14, 14).Style(style.TextColor(white.Alpha(0.75)))
+					ui.Icon(iconRadio).Style(style.Width(14), style.Height(14)).Style(style.TextColor(white.Alpha(0.75)))
 					ui.Text(label).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(white.Alpha(0.75)))
 				})
 				if tr == nil {
@@ -435,7 +435,7 @@ func (a *app) fmCard() {
 					}
 					// TODO(mygo 1.0): likeButton no longer takes a context: give the key to the element it makes with .Key
 					a.likeButton(tr, 20, white.Alpha(0.8))
-					play := ui.ButtonBase().Key("play").Size(56, 56).Style(style.Align(style.Center), style.Justify(style.Center), style.Radius(999), style.Background(white), style.TextColor(style.Hex("#1d1d1f"))).Label("播放/暂停")
+					play := ui.ButtonBase().Key("play").Style(style.Width(56), style.Height(56)).Style(style.Align(style.Center), style.Justify(style.Center), style.Radius(999), style.Background(white), style.TextColor(style.Hex("#1d1d1f"))).Label("播放/暂停")
 					pose := style.Transform{}
 					// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
@@ -464,7 +464,7 @@ func (a *app) fmCard() {
 // behind it, tilted, as the FM's own player shows them.
 func (a *app) fmCovers(tr *netease.Track, size float32) {
 	stack := size / 232 * 36
-	ui.Box().Size(size+stack, size).Style(style.NoShrink(true)).Children(func() {
+	ui.Box().Style(style.Width(size+stack), style.Height(size)).Style(style.NoShrink(true)).Children(func() {
 		var next *netease.Track
 		if tr != nil {
 			if order, at := a.pl.PlayOrder(); at >= 0 && at+1 < len(order) {
@@ -473,19 +473,19 @@ func (a *app) fmCovers(tr *netease.Track, size float32) {
 		}
 		if next != nil {
 			// TODO(mygo 1.0): .Top(stack * 16 / 36) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			back := ui.Box().Key(next.ID).Style(style.Position(style.Absolute), style.Top(stack*16/36), style.Left(stack), style.Radius(14), style.Opacity(0.55), style.Background(white.Alpha(0.12)), style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 24, Spread: -8, Color: style.RGBA(0, 0, 0, 0.4)})).Size(size-stack*32/36, size-stack*32/36)
+			back := ui.Box().Key(next.ID).Style(style.Position(style.Absolute), style.Top(stack*16/36), style.Left(stack), style.Radius(14), style.Opacity(0.55), style.Background(white.Alpha(0.12)), style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 24, Spread: -8, Color: style.RGBA(0, 0, 0, 0.4)})).Style(style.Width(size-stack*32/36), style.Height(size-stack*32/36))
 
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 			back.AnimatePose(style.Transform{Rotate: 6, X: 14}, ui.Animation{Spring: ui.SpringOptions{Duration: 500 * time.Millisecond, Bounce: 0.2}})
 			back.Children(func() { a.coverFill(next.Album.PicURL, 400, 14) })
 		}
-		front := ui.Box().Key("front").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Radius(16), style.Background(white.Alpha(0.12)), style.Shadow(style.BoxShadow{X: 0, Y: 20, Blur: 44, Spread: -10, Color: style.RGBA(0, 0, 0, 0.55)})).Size(size, size)
+		front := ui.Box().Key("front").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Radius(16), style.Background(white.Alpha(0.12)), style.Shadow(style.BoxShadow{X: 0, Y: 20, Blur: 44, Spread: -10, Color: style.RGBA(0, 0, 0, 0.55)})).Style(style.Width(size), style.Height(size))
 
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if tr == nil {
 			// TODO(mygo 1.0): .Center is an attribute now: put s.Center(…) in the element's Style, given a signal or a function of the state
-			front.Center().Children(func() {
-				ui.Icon(iconRadio).Size(64, 64).Style(style.TextColor(white.Alpha(0.85)))
+			front.Style(style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+				ui.Icon(iconRadio).Style(style.Width(64), style.Height(64)).Style(style.TextColor(white.Alpha(0.85)))
 			})
 			return
 		}
@@ -508,7 +508,7 @@ func (a *app) fmCovers(tr *netease.Track, size float32) {
 func (a *app) heartCard(p palette) {
 	on := a.pl.Radio() == heartRadio
 	iconAndText := func() {
-		ui.Box().Size(56, 56).Style(style.Radius(16), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), ui.GradientFill(ui.LinearGradient{Angle: 135, Oklab: true, From: style.Oklch(0.72, 0.17, 10), To: style.Oklch(0.58, 0.22, 350)}), style.TextColor(white)).Children(func() { ui.Icon(iconHeartFill).Size(26, 26) })
+		ui.Box().Style(style.Width(56), style.Height(56)).Style(style.Radius(16), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), ui.GradientFill(ui.LinearGradient{Angle: 135, Oklab: true, From: style.Oklch(0.72, 0.17, 10), To: style.Oklch(0.58, 0.22, 350)}), style.TextColor(white)).Children(func() { ui.Icon(iconHeartFill).Style(style.Width(26), style.Height(26)) })
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(func() {
 			ui.Text("从你喜欢的音乐出发").Style(style.FontSize(15), style.FontWeight(700))
 			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

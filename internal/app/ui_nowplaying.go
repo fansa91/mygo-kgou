@@ -134,7 +134,8 @@ func (a *app) nowPlayingView() {
 	pl := a.pl
 	tr := pl.Current()
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
+	size := c.Size().Get()
+	w, h := size.Width, size.Height
 	art := a.art.get(netease.Sized(tr.Album.PicURL, 600), true)
 	// The colors stay the last song's while its cover loads, rather than
 	// going gray between the two.
@@ -452,7 +453,7 @@ func (a *app) npPhonePages(tr *netease.Track, art *artwork, accent mygostyle.Col
 				return
 			}
 			a.npPhonePanePage(tr, h)
-		}).Grow(1).Basis(0)
+		}).Style(mygostyle.Grow(1)).Style(mygostyle.Basis(0))
 		// Two pages, but nothing said a second one existed: the dots follow
 		// the swipe so the lyrics page is discoverable.
 		mobile.PageDots(a.npPager.Page, 2)
@@ -472,7 +473,7 @@ func (a *app) npPhoneTabs() {
 }
 
 func (a *app) npPhoneTab(pane int, label string) {
-	b := ui.ButtonBase().Key(pane).Size(38, 38).Style(mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Radius(19)).FocusRing(false).Label(label)
+	b := ui.ButtonBase().Key(pane).Style(mygostyle.Width(38), mygostyle.Height(38)).Style(mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Radius(19)).FocusRing(false).Label(label)
 	// The queue and the comments are sheets rather than pages, so a tab
 	// lights for the sheet it opened, not for a page that is shown.
 	on := a.npPane == pane
@@ -488,10 +489,10 @@ func (a *app) npPhoneTab(pane int, label string) {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
+	b.Style(mygostyle.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond})))
 	b.Children(func() {
 		// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(paneIcon(pane)).Size(18, 18).Style(mygostyle.TextColor(fg))
+		ui.Icon(paneIcon(pane)).Style(mygostyle.Width(18), mygostyle.Height(18)).Style(mygostyle.TextColor(fg))
 	})
 	b.OnClick(func() {
 		a.choosePane(pane)
@@ -632,10 +633,10 @@ func (a *app) npPaneShortcut(key string, icon *ui.SVG, label string, pane int) {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(white.Alpha(0.16))
+		b.Style(mygostyle.Background(white.Alpha(0.16)))
 	}
 	b.Children(func() {
-		ui.Icon(icon).Size(16, 16)
+		ui.Icon(icon).Style(mygostyle.Width(16), mygostyle.Height(16))
 		ui.Text(label).Style(mygostyle.FontSize(13), mygostyle.FontWeight(600), mygostyle.SingleLine(true))
 	})
 	b.OnClick(func() {
@@ -823,11 +824,11 @@ func (a *app) radioChip(name string) {
 	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	chip.Background(chip.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond})).TextColor(fg)
+	chip.Style(mygostyle.Background(chip.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))).Style(mygostyle.TextColor(fg))
 	chip.Children(func() {
-		ui.Icon(icon).Size(12, 12)
+		ui.Icon(icon).Style(mygostyle.Width(12), mygostyle.Height(12))
 		ui.Text(radioLabel(name)).Style(mygostyle.FontSize(11.5), mygostyle.FontWeight(700), mygostyle.LetterSpacing(0.3))
-		ui.Icon(iconX).Size(11, 11).Style(mygostyle.Opacity(cross))
+		ui.Icon(iconX).Style(mygostyle.Width(11), mygostyle.Height(11)).Style(mygostyle.Opacity(cross))
 	})
 	chip.OnClick(func() {
 		a.exitRadio()
@@ -889,7 +890,7 @@ func (a *app) stageBar(tr *netease.Track, art *artwork, accent mygostyle.Color) 
 			ui.Row().Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.MinWidth(0), mygostyle.Gap(12), mygostyle.Align(mygostyle.Center)).Children(func() {
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if bmp := bitmap(art); bmp != nil {
-					cov := ui.Box().Key(tr.ID).Size(44, 44)
+					cov := ui.Box().Key(tr.ID).Style(mygostyle.Width(44), mygostyle.Height(44))
 					in := artIn(cov, bmp)
 					cov.Children(func() { artImage(bmp, 8, in) })
 				}
@@ -924,7 +925,7 @@ func (a *app) paneTab(i int, label string) {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
+	b.Style(mygostyle.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond})))
 	b.Children(func() {
 		if i != paneComments {
 			// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -954,7 +955,7 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) {
 		col := ui.Column().Style(mygostyle.Grow(1))
 		if loaded {
 			// TODO(mygo 1.0): .Center is an attribute now: put s.Center(…) in the element's Style, given a signal or a function of the state
-			col.Center()
+			col.Style(mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center))
 		}
 		dim, _ := a.quietShown(col, tr, lines, loaded)
 		quietUnder(col, dim)
@@ -1020,7 +1021,7 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) {
 		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		btn.Background(btn.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond})).TextColor(fg)
+		btn.Style(mygostyle.Background(btn.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))).Style(mygostyle.TextColor(fg))
 		btn.Children(func() {
 			ui.Text(label).Style(mygostyle.FontSize(11.5), mygostyle.FontWeight(600))
 		})
@@ -1045,8 +1046,7 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) {
 	// page holds 24, and a 320 one at 17.
 	size := float32(30)
 	if a.phone {
-		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-		w, _ := c.Size()
+		w := c.Size().Get().Width
 		size = max(17, min(w/16, 24))
 	}
 	a.timedLines(scroll, lines, pos, cur, lag, linesStyle{size: size, weight: 800, lineHeight: 1.25, quiet: quiet}, a.settings.LyricsTrans, nil)
@@ -1090,7 +1090,7 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				if line.Hovered() {
 					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					line.Background(white.Alpha(0.06))
+					line.Style(mygostyle.Background(white.Alpha(0.06)))
 				}
 				scale := float32(0.94)
 				if on {
@@ -1279,10 +1279,10 @@ func (a *app) queuePane() {
 		switch {
 		case playing:
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			row.Background(white.Alpha(0.12))
+			row.Style(mygostyle.Background(white.Alpha(0.12)))
 		case row.Hovered():
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			row.Background(white.Alpha(0.08))
+			row.Style(mygostyle.Background(white.Alpha(0.08)))
 		}
 		if !tr.Playable() {
 			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state

@@ -139,19 +139,19 @@ func (a *app) searchField() {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		field.Background(p.bg).Shadow(0, 0, 0, 3, p.accent.Alpha(0.25)).Border(1, p.accent.Alpha(0.6))
+		field.Style(style.Background(p.bg)).Shadow(0, 0, 0, 3, p.accent.Alpha(0.25)).Border(1, p.accent.Alpha(0.6))
 	} else {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		field.Background(p.hover).Border(1, p.hairline)
+		field.Style(style.Background(p.hover)).Border(1, p.hairline)
 	}
 	field.Children(func() {
 		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(iconSearch).Size(14, 14).Style(style.TextColor(p.muted))
+		ui.Icon(iconSearch).Style(style.Width(14), style.Height(14)).Style(style.TextColor(p.muted))
 		// TODO(mygo 1.0): ui.ComboboxBase takes a signal in 1.0, not a pointer: keep a.query in a *ui.Signal and pass it
 		cb := ui.ComboboxBase(&a.query).Key("search")
-		in := cb.Input.Bind(&a.searchBox).Grow(1).MinWidth(0).
-			Placeholder("搜索歌曲、歌手、听书").FontSize(13).Label("搜索")
+		in := cb.Input.Bind(&a.searchBox).Style(style.Grow(1)).Style(style.MinWidth(0)).
+			Placeholder("搜索歌曲、歌手、听书").Style(style.FontSize(13)).Label("搜索")
 		q := strings.TrimSpace(a.query)
 		// On a search's page this field refines it as it is typed, the
 		// same as the one the page has.
@@ -172,7 +172,7 @@ func (a *app) searchField() {
 		}
 		cb.Popup(func(panel ui.Element) {
 			panel.AttachTo(field, style.AnchorBottomStart, style.AnchorTopStart).
-				Width(360).Padding(6).Margin(8, 0, 0, 0).Radius(12).
+				Width(360).Style(style.Padding(6)).Style(style.Margin(8, 0, 0, 0)).Style(style.Radius(12)).
 				Background(p.bg).Border(1, p.hairline).
 				Shadow(0, 8, 24, -4, style.RGBA(0, 0, 0, 0.2))
 			option := func(key, label string) ui.Element {
@@ -181,9 +181,9 @@ func (a *app) searchField() {
 				// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
-				row := cb.Item(key).MinHeight(36).Padding(6, 10).Gap(10).Radius(7).AlignItems(style.Center).Label(label)
+				row := cb.Item(key).Style(style.MinHeight(36)).Style(style.Padding(6, 10)).Style(style.Gap(10)).Style(style.Radius(7)).AlignItems(style.Center).Label(label)
 				if row.Highlighted() {
-					row.Background(p.hover)
+					row.Style(style.Background(p.hover))
 				}
 				return row
 			}
@@ -209,10 +209,10 @@ func (a *app) searchField() {
 							// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
 							// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 							// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
-							chip := cb.Item("hot:"+w).MinHeight(28).Padding(3, 7).Gap(6).
+							chip := cb.Item("hot:" + w).Style(style.MinHeight(28)).Style(style.Padding(3, 7)).Style(style.Gap(6)).
 								Radius(7).AlignItems(style.Center)
 							if chip.Highlighted() {
-								chip.Background(p.hover)
+								chip.Style(style.Background(p.hover))
 							}
 							chip.Children(func() {
 								// TODO(mygo 1.0): .TextColor(rank) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -237,7 +237,7 @@ func (a *app) searchField() {
 							word := h
 							option("history:"+word, word).Children(func() {
 								// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-								ui.Icon(iconSearch).Size(13, 13).Style(style.TextColor(p.muted))
+								ui.Icon(iconSearch).Style(style.Width(13), style.Height(13)).Style(style.TextColor(p.muted))
 								ui.Text(word).Style(style.FontSize(13), style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.Grow(1))
 								// Each row takes itself out: the cross is its
 								// own button, so it neither searches nor
@@ -264,7 +264,7 @@ func (a *app) searchField() {
 			// The query first, which Enter searches as typed.
 			option("query", "搜索“"+q+"”").Children(func() {
 				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Icon(iconSearch).Size(13, 13).Style(style.TextColor(p.muted))
+				ui.Icon(iconSearch).Style(style.Width(13), style.Height(13)).Style(style.TextColor(p.muted))
 				ui.Text("搜索“"+q+"”").Style(style.FontSize(13), style.FontWeight(500), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			})
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -275,7 +275,7 @@ func (a *app) searchField() {
 					word := w
 					option("word:"+word, word).Children(func() {
 						// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Icon(iconSearch).Size(13, 13).Style(style.TextColor(p.muted))
+						ui.Icon(iconSearch).Style(style.Width(13), style.Height(13)).Style(style.TextColor(p.muted))
 						ui.Text(word).Style(style.FontSize(13), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 					})
 				}

@@ -22,7 +22,7 @@ func (a *app) dailyArt(now time.Time, size float32) {
 	}
 	radius := size * 0.07
 	// TODO(mygo 1.0): .Shadow(a.pal.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	box := ui.Box().Size(size, size).Style(style.Radius(radius), style.Background(style.Hex("#3a3a40")), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: a.pal.cardShade}))
+	box := ui.Box().Style(style.Width(size), style.Height(size)).Style(style.Radius(radius), style.Background(style.Hex("#3a3a40")), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: a.pal.cardShade}))
 	in := artIn(box, backdrop(art))
 	box.Children(func() {
 		artImage(backdrop(art), radius, in)
@@ -50,7 +50,8 @@ func (a *app) dailyCard(now time.Time) {
 		return
 	}
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	size := c.Size().Get()
+	w, _ := size.Width, _
 	inner := w - 2*pagePad
 	if !a.phone {
 		inner -= sidebarWidth
@@ -68,7 +69,7 @@ func (a *app) dailyCard(now time.Time) {
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
 	deep, rich, glow = card.AnimateColor("deep", deep, fade), card.AnimateColor("rich", rich, fade), card.AnimateColor("glow", glow, fade)
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	card.Background(deep)
+	card.Style(style.Background(deep))
 	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	lift := card.AnimateTo("lift", b2f(hovered), ui.Snappy)
 	// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
@@ -336,7 +337,7 @@ func (a *app) dailyPlayButton(songs []netease.Track, ours, playing bool) {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", fill, ui.Animation{Duration: 120 * time.Millisecond}))
+	b.Style(style.Background(b.AnimateColor("bg", fill, ui.Animation{Duration: 120 * time.Millisecond})))
 	pose := style.Transform{}
 	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if b.Pressed() {
@@ -365,7 +366,7 @@ func (a *app) dailyPlayButton(songs []netease.Track, ours, playing bool) {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if playing && !b.Hovered() && !a.phone {
 			accent := a.pal.accent
-			ui.Box().Size(14, 13).Draw(func(p *ui.Painter, r ui.Rect) {
+			ui.Box().Style(style.Width(14), style.Height(13)).Draw(func(p *ui.Painter, r ui.Rect) {
 				lv, live := a.pl.Levels()
 				a.dailyBars.step(p.Now(), lv, live)
 				drawBars(p, r, &a.dailyBars, 4, accent, 2.5)
@@ -378,7 +379,7 @@ func (a *app) dailyPlayButton(songs []netease.Track, ours, playing bool) {
 			if playing {
 				icon = iconPause
 			}
-			ui.Icon(icon).Size(14, 14)
+			ui.Icon(icon).Style(style.Width(14), style.Height(14))
 		}
 		ui.Text(label).Style(style.FontSize(14), style.FontWeight(650), style.SingleLine(true))
 	})
@@ -407,13 +408,13 @@ func (a *app) dailyPicks(songs []netease.Track, ours bool) {
 			}
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-			row.Background(row.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
+			row.Style(style.Background(row.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond})))
 			current := ours && cur != nil && cur.ID == tr.ID
 			row.Children(func() {
 				ui.Box().Style(style.Width(18), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if current {
-						ui.Icon(iconPlay).Size(11, 11).Style(style.TextColor(white))
+						ui.Icon(iconPlay).Style(style.Width(11), style.Height(11)).Style(style.TextColor(white))
 					} else {
 						ui.Textf("%02d", i+1).Style(style.FontSize(12), style.FontWeight(700), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.45)))
 					}
@@ -434,7 +435,7 @@ func (a *app) dailyPicks(songs []netease.Track, ours bool) {
 // far as out, the two covers after it behind; fanned, they spread.
 func (a *app) dailyStack(songs []netease.Track, fanned bool, out float32) {
 	spring := ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.3}}
-	ui.Box().Key("stack").Size(stackWidth, sleeveSize).Style(style.NoShrink(true)).Children(func() {
+	ui.Box().Key("stack").Style(style.Width(stackWidth), style.Height(sleeveSize)).Style(style.NoShrink(true)).Children(func() {
 		// The covers behind, the farthest first.
 		for i := min(2, len(songs)-1); i >= 1; i-- {
 			size := float32(sleeveSize - 18*i)
@@ -445,7 +446,7 @@ func (a *app) dailyStack(songs []netease.Track, fanned bool, out float32) {
 			// TODO(mygo 1.0): .Left(sleeveLeft - 30*float32(i)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Top((sleeveSize - size) / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Opacity(1 - 0.12*float32(i)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			cov := ui.Box().Key(i).Style(style.Position(style.Absolute), style.Left(sleeveLeft-30*float32(i)), style.Top((sleeveSize-size)/2), style.Radius(10), style.Opacity(1-0.12*float32(i)), style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 22, Spread: -6, Color: style.RGBA(0, 0, 0, 0.45)})).Size(size, size)
+			cov := ui.Box().Key(i).Style(style.Position(style.Absolute), style.Left(sleeveLeft-30*float32(i)), style.Top((sleeveSize-size)/2), style.Radius(10), style.Opacity(1-0.12*float32(i)), style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 22, Spread: -6, Color: style.RGBA(0, 0, 0, 0.45)})).Style(style.Width(size), style.Height(size))
 
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 			cov.AnimatePose(pose, spring)
@@ -454,12 +455,12 @@ func (a *app) dailyStack(songs []netease.Track, fanned bool, out float32) {
 		// The record, behind its sleeve.
 		mid := float32(sleeveLeft + sleeveSize/2)
 		// TODO(mygo 1.0): .Left(mid + recordOut(out) - recordSize/2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Key("record").Style(style.Position(style.Absolute), style.Left(mid+recordOut(out)-recordSize/2), style.Top((sleeveSize-recordSize)/2), style.Radius(recordSize/2), style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 20, Spread: -4, Color: style.RGBA(0, 0, 0, 0.5)})).Size(recordSize, recordSize).
+		ui.Box().Key("record").Style(style.Position(style.Absolute), style.Left(mid+recordOut(out)-recordSize/2), style.Top((sleeveSize-recordSize)/2), style.Radius(recordSize/2), style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 20, Spread: -4, Color: style.RGBA(0, 0, 0, 0.5)})).Style(style.Width(recordSize), style.Height(recordSize)).
 			Draw(func(p *ui.Painter, r ui.Rect) {
 				drawRecord(p, r, bitmap(a.art.get(netease.Sized(songs[0].Album.PicURL, 240), false)), float32(a.dailySpin.angle))
 			})
 		// The sleeve.
-		sleeve := ui.Box().Key("sleeve").Style(style.Position(style.Absolute), style.Left(sleeveLeft), style.Top(0), style.Radius(12), style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 30, Spread: -8, Color: style.RGBA(0, 0, 0, 0.5)})).Size(sleeveSize, sleeveSize)
+		sleeve := ui.Box().Key("sleeve").Style(style.Position(style.Absolute), style.Left(sleeveLeft), style.Top(0), style.Radius(12), style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 30, Spread: -8, Color: style.RGBA(0, 0, 0, 0.5)})).Style(style.Width(sleeveSize), style.Height(sleeveSize))
 
 		sleeve.AnimatePose(style.Transform{Rotate: -2 * b2f(fanned), Y: -3 * b2f(fanned)}, spring)
 		sleeve.Children(func() {
@@ -563,8 +564,8 @@ func (a *app) dailyPage() {
 			})
 			buttons := func() {
 				if loading {
-					s.bone(18).Size(112, 36)
-					s.bone(18).Size(112, 36)
+					s.bone(18).Style(style.Width(112), style.Height(36))
+					s.bone(18).Style(style.Width(112), style.Height(36))
 					return
 				}
 				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
@@ -595,8 +596,8 @@ func (a *app) dailyPage() {
 				if loading {
 					s.text(13, 1.3).Style(style.Width(240))
 					ui.Row().Style(style.Gap(10), style.Margin(8, 0, 0, 0)).Children(func() {
-						s.bone(18).Size(112, 36)
-						s.bone(18).Size(112, 36)
+						s.bone(18).Style(style.Width(112), style.Height(36))
+						s.bone(18).Style(style.Width(112), style.Height(36))
 					})
 					return
 				}

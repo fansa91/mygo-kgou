@@ -199,9 +199,9 @@ func (a *app) volumeButton(color style.Color) {
 	// TODO(mygo 1.0): ui.PopoverBase takes a signal in 1.0, not a pointer: keep a.volumeOpen in a *ui.Signal and pass it
 	ui.PopoverBase(b, &a.volumeOpen, func(panel ui.Element) {
 		const arrow = 7
-		panel.AttachTo(b, style.AnchorTop, style.AnchorBottom).Margin(0, 0, arrow+3, 0).Width(52).Padding(11, 0, 12, 0).
-			Radius(12).Background(pop.fill).Border(0.5, pop.edge).Shadow(0, 8, 24, -4, style.RGBA(0, 0, 0, 0.2)).
-			AlignItems(style.Center).Gap(8).Label("音量")
+		panel.AttachTo(b, style.AnchorTop, style.AnchorBottom).Style(style.Margin(0, 0, arrow+3, 0)).Style(style.Width(52)).Style(style.Padding(11, 0, 12, 0)).
+			Radius(12).Style(style.Background(pop.fill)).Border(0.5, pop.edge).Shadow(0, 8, 24, -4, style.RGBA(0, 0, 0, 0.2)).
+			AlignItems(style.Center).Style(style.Gap(8)).Label("音量")
 		panel.Draw(func(p *ui.Painter, r ui.Rect) {
 			// The arrow pointing at the speaker, its sides edged as the
 			// panel is, over the panel's border.
@@ -237,7 +237,7 @@ func popoverColors(dark bool) popover {
 func (a *app) nativeVolumeSlider(pop popover) {
 	const knob, track = 20, 4
 	// TODO(mygo 1.0): ui.SliderBase takes a signal in 1.0, not a pointer: keep a.volume in a *ui.Signal and pass it
-	s := ui.SliderBase(&a.volume, 0, 1, ui.SliderOptions{Orientation: ui.Vertical, Step: 0.01}).Key("volume").Size(knob+8, 124).Style(style.Padding(knob/2, 0, knob/2, 0)).
+	s := ui.SliderBase(&a.volume, 0, 1, ui.SliderOptions{Orientation: ui.Vertical, Step: 0.01}).Key("volume").Style(style.Width(knob+8), style.Height(124)).Style(style.Padding(knob/2, 0, knob/2, 0)).
 		AutoFocus().FocusRing(false).Label("音量")
 	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 	if s.Changed() {
@@ -405,9 +405,9 @@ func (a *app) playerBar() {
 			if tr == nil {
 				ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
 					// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Box().Size(48, 48).Style(style.Radius(8), style.Background(p.hover), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+					ui.Box().Style(style.Width(48), style.Height(48)).Style(style.Radius(8), style.Background(p.hover), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 						// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Icon(iconNote).Size(18, 18).Style(style.TextColor(p.faint))
+						ui.Icon(iconNote).Style(style.Width(18), style.Height(18)).Style(style.TextColor(p.faint))
 					})
 					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text("未在播放").Style(style.FontSize(13), style.TextColor(p.muted))
@@ -418,14 +418,14 @@ func (a *app) playerBar() {
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			hovered := info.Hovered()
 			info.Children(func() {
-				ui.Box().Size(48, 48).Style(style.NoShrink(true)).Children(func() {
+				ui.Box().Style(style.Width(48), style.Height(48)).Style(style.NoShrink(true)).Children(func() {
 					// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					a.cover(tr.Album.PicURL, 120, 48, 8).Style(style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: 0, Color: p.cardShade}))
 					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if hovered {
 						ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.Background(style.RGBA(0, 0, 0, 0.35)), style.TextColor(style.RGB(255, 255, 255))).Children(func() {
 							// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-							ui.Icon(iconDown).Size(18, 18).Rotate(180)
+							ui.Icon(iconDown).Style(style.Width(18), style.Height(18)).Rotate(180)
 						})
 					}
 				})

@@ -181,7 +181,7 @@ func (a *app) phoneBackToTop() {
 	b := mobile.FloatingButton(c.Key("back-to-top"), "回到顶部", func(p *ui.Painter, r ui.Rect, color s.Color) {
 		p.Icon(iconUp, r, color)
 	})
-	b.Absolute().Right(16).Bottom(playerBarHeight + 76)
+	b.Absolute().Style(s.Right(16)).Style(s.Bottom(playerBarHeight + 76))
 	if b.Clicked() {
 		hapticSelection()
 		a.pageScroll.ScrollTo(0, 0, ui.Smooth)
@@ -284,8 +284,8 @@ func (a *app) phoneTop() {
 			if len(a.history) == 0 || a.isPhoneTabRoot(a.route) {
 				return
 			}
-			b := ui.ButtonBase().Key("phone-back").Size(40, 40).Style(s.Align(s.Center), s.Justify(s.Center), s.Radius(20)).FocusRing(false).Label("返回")
-			b.Children(func() { ui.Icon(iconBack).Size(20, 20) })
+			b := ui.ButtonBase().Key("phone-back").Style(s.Width(40), s.Height(40)).Style(s.Align(s.Center), s.Justify(s.Center), s.Radius(20)).FocusRing(false).Label("返回")
+			b.Children(func() { ui.Icon(iconBack).Style(s.Width(20), s.Height(20)) })
 			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
 			if b.Clicked() {
 				// Searching is not a step away from another page: a search
@@ -308,8 +308,8 @@ func (a *app) phoneTop() {
 			if a.route.page == pageSearch || a.isPhoneTabRoot(a.route) {
 				return
 			}
-			b := ui.ButtonBase().Key("phone-search").Size(40, 40).Style(s.Align(s.Center), s.Justify(s.Center), s.Radius(20)).FocusRing(false).Label("搜索")
-			b.Children(func() { ui.Icon(iconSearch).Size(19, 19) })
+			b := ui.ButtonBase().Key("phone-search").Style(s.Width(40), s.Height(40)).Style(s.Align(s.Center), s.Justify(s.Center), s.Radius(20)).FocusRing(false).Label("搜索")
+			b.Children(func() { ui.Icon(iconSearch).Style(s.Width(19), s.Height(19)) })
 			b.OnClick(func() {
 				a.phoneSelectTab(1)
 			})
@@ -329,15 +329,15 @@ func (a *app) phonePlayer() {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if tr == nil {
 			// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Size(38, 38).Style(s.Radius(6), s.Background(p.hover), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Box().Style(s.Width(38), s.Height(38)).Style(s.Radius(6), s.Background(p.hover), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 				// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Icon(iconNote).Size(17, 17).Style(s.TextColor(p.faint))
+				ui.Icon(iconNote).Style(s.Width(17), s.Height(17)).Style(s.TextColor(p.faint))
 			})
 			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("未在播放").Style(s.FontSize(13), s.TextColor(p.muted))
 			return
 		}
-		ui.Box().Size(38, 38).Style(s.NoShrink(true)).Children(func() {
+		ui.Box().Style(s.Width(38), s.Height(38)).Style(s.NoShrink(true)).Children(func() {
 			a.cover(tr.Album.PicURL, 80, 38, 6)
 		})
 		names := make([]string, len(tr.Artists))

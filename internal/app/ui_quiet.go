@@ -124,7 +124,7 @@ func quietUnder(e ui.Element, dim float32) ui.Element {
 // quietCard shows the hot comment kept, top down the pane, as far in as
 // dim.
 func (a *app) quietCard(dim, top float32) {
-	a.hotCard(dim, 22, func(card ui.Element) { card.Absolute().Top(top).Left(0).Right(24) })
+	a.hotCard(dim, 22, func(card ui.Element) { card.Absolute().Style(s.Top(top)).Style(s.Left(0)).Style(s.Right(24)) })
 }
 
 // stageQuiet shows the hot comment kept in the middle of the stage, w
@@ -134,7 +134,7 @@ func (a *app) stageQuiet(dim, f, w float32) {
 		return
 	}
 	ui.Column().Key("quiet-stage").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Align(s.Center), s.Justify(s.Center)).PassThrough(true).Children(func() {
-		a.hotCard(dim, min(34, max(24, f*0.55)), func(card ui.Element) { card.Width(min(760, w*0.6)) })
+		a.hotCard(dim, min(34, max(24, f*0.55)), func(card ui.Element) { card.Style(s.Width(min(760, w*0.6))) })
 	})
 }
 
@@ -163,11 +163,11 @@ func (a *app) hotCard(dim, size float32, place func(ui.Element)) {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if card.Hovered() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		card.Background(white.Alpha(0.06))
+		card.Style(s.Background(white.Alpha(0.06)))
 	}
 	card.Children(func() {
 		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.TextColor(white.Alpha(0.5))).Children(func() {
-			ui.Icon(iconComment).Size(14, 14)
+			ui.Icon(iconComment).Style(s.Width(14), s.Height(14))
 			ui.Text("热评").Style(s.FontSize(12.5), s.FontWeight(700), s.LetterSpacing(0.6))
 		})
 		ui.Text(cm.Content).Style(s.FontSize(size), s.FontWeight(600), s.LineHeight(1.5), s.TextColor(white.Alpha(0.92)), s.MaxLines(6))
@@ -177,7 +177,7 @@ func (a *app) hotCard(dim, size float32, place func(ui.Element)) {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if cm.LikedCount > 0 {
 				ui.Row().Style(s.Gap(4), s.Align(s.Center), s.Margin(0, 0, 0, 6), s.TextColor(white.Alpha(0.45))).Children(func() {
-					ui.Icon(iconThumb).Size(13, 13)
+					ui.Icon(iconThumb).Style(s.Width(13), s.Height(13))
 					ui.Text(count(cm.LikedCount)).Style(s.FontSize(12), s.FontFeatures("tnum"))
 				})
 			}

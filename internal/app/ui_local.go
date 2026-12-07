@@ -888,7 +888,7 @@ func (a *app) localGroupHeader(kind int, name, artist string, songs []netease.Tr
 	}
 	ui.Row().Style(s.Gap(24), s.Align(s.End), s.Padding(0, 0, 24, 0)).Children(func() {
 		// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Size(148, 148).Style(s.Radius(radius), s.Shadow(s.BoxShadow{X: 0, Y: 14, Blur: 32, Spread: -10, Color: p.cardShade})).Children(func() {
+		ui.Box().Style(s.Width(148), s.Height(148)).Style(s.Radius(radius), s.Shadow(s.BoxShadow{X: 0, Y: 14, Blur: 32, Spread: -10, Color: p.cardShade})).Children(func() {
 			a.coverFill(cover, 400, radius)
 		})
 		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(8)).Children(func() {
@@ -1017,7 +1017,7 @@ func (a *app) localHeader() {
 			Style(s.FontSize(13))
 		if w > 0 {
 			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-			in.Width(w)
+			in.Style(s.Width(w))
 		} else {
 			// TODO(mygo 1.0): .FillWidth is an attribute now: put s.FillWidth(…) in the element's Style, given a signal or a function of the state
 			in.FillWidth()
@@ -1171,13 +1171,13 @@ func (a *app) localEmpty(filtered bool) {
 		switch {
 		case a.localLoading:
 			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Icon(iconReload).Size(32, 32).Style(s.TextColor(p.faint))
+			ui.Icon(iconReload).Style(s.Width(32), s.Height(32)).Style(s.TextColor(p.faint))
 			ui.Text("正在扫描文件夹…").Style(s.FontSize(14.5), s.FontWeight(600))
 			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(a.localDir()).Style(s.FontSize(12.5), s.TextColor(p.muted), s.SingleLine(true), s.MaxWidth(420))
 		case a.localLost:
 			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Icon(iconFolder).Size(32, 32).Style(s.TextColor(p.faint))
+			ui.Icon(iconFolder).Style(s.Width(32), s.Height(32)).Style(s.TextColor(p.faint))
 			ui.Text("文件夹需要重新选择").Style(s.FontSize(14.5), s.FontWeight(600))
 			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("系统收回了这个文件夹的访问权限").Style(s.FontSize(12.5), s.TextColor(p.muted))
@@ -1187,7 +1187,7 @@ func (a *app) localEmpty(filtered bool) {
 			})
 		case a.localErr != "":
 			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Icon(iconFolder).Size(32, 32).Style(s.TextColor(p.faint))
+			ui.Icon(iconFolder).Style(s.Width(32), s.Height(32)).Style(s.TextColor(p.faint))
 			ui.Text(a.localErr).Style(s.FontSize(14.5), s.FontWeight(600))
 			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			pillButton(iconReload, "重试", p.hover.Over(p.bg), p.text).OnClick(func() {
@@ -1195,7 +1195,7 @@ func (a *app) localEmpty(filtered bool) {
 			})
 		case filtered:
 			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Icon(iconSearch).Size(32, 32).Style(s.TextColor(p.faint))
+			ui.Icon(iconSearch).Style(s.Width(32), s.Height(32)).Style(s.TextColor(p.faint))
 			ui.Text("没有符合的歌").Style(s.FontSize(14.5), s.FontWeight(600))
 			// TODO(mygo 1.0): this handler changes a.localFilter, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
@@ -1215,7 +1215,7 @@ func (a *app) localEmpty(filtered bool) {
 				hint, pick = "点「添加歌曲」，把手机里的歌加进来", "添加歌曲"
 			}
 			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Icon(iconNote).Size(34, 34).Style(s.TextColor(p.faint))
+			ui.Icon(iconNote).Style(s.Width(34), s.Height(34)).Style(s.TextColor(p.faint))
 			ui.Text("这里还没有歌").Style(s.FontSize(14.5), s.FontWeight(600))
 			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(hint).Style(s.FontSize(12.5), s.TextColor(p.muted), s.MaxWidth(330), s.TextAlign(s.Center))

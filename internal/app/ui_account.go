@@ -295,10 +295,10 @@ func (a *app) loginDialog() {
 	l := &a.login
 	// TODO(mygo 1.0): ui.DialogBase takes a signal in 1.0, not a pointer: keep l.open in a *ui.Signal and pass it
 	ui.DialogBase(&l.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(style.RGBA(0, 0, 0, 0.35))
+		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.35)))
 		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
 		// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-		panel.Width(dialogWidth(340)).Padding(28, 28, 26, 28).Radius(22).Gap(6).AlignItems(style.Center).
+		panel.Style(style.Width(dialogWidth(340))).Style(style.Padding(28, 28, 26, 28)).Style(style.Radius(22)).Style(style.Gap(6)).AlignItems(style.Center).
 			Background(p.bg).Border(1, p.hairline).Shadow(0, 24, 60, -12, style.RGBA(0, 0, 0, 0.4)).
 			Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{Scale: 0.94}, Exit: &ui.Motion{Scale: 0.96}})
 		title, sub := "扫码登录", "打开酷狗音乐 App，扫一扫登录"
@@ -341,7 +341,7 @@ func (a *app) loginDialog() {
 		}
 
 		// TODO(mygo 1.0): .Border(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Size(212, 212).Style(style.Radius(16), style.Background(style.RGB(255, 255, 255)), style.BorderWidth(1), style.BorderColor(p.hairline)).Children(func() {
+		ui.Box().Style(style.Width(212), style.Height(212)).Style(style.Radius(16), style.Background(style.RGB(255, 255, 255)), style.BorderWidth(1), style.BorderColor(p.hairline)).Children(func() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if l.code != nil {
 				code := l.code
@@ -361,7 +361,7 @@ func (a *app) loginDialog() {
 				switch {
 				case l.finished || l.status == netease.QRScanned:
 					if bmp := bitmap(a.art.get(netease.Sized(l.avatar, 160), false)); bmp != nil {
-						pic := ui.Box().Size(72, 72).Style(style.Radius(36), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 16, Spread: -4, Color: style.RGBA(0, 0, 0, 0.3)}))
+						pic := ui.Box().Style(style.Width(72), style.Height(72)).Style(style.Radius(36), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 16, Spread: -4, Color: style.RGBA(0, 0, 0, 0.3)}))
 						in := artIn(pic, bmp)
 						pic.Children(func() { artImage(bmp, 36, in) })
 					}
@@ -610,16 +610,16 @@ func (a *app) accountRow() {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() || a.accountOpen && a.profile != nil {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.hover)
+		b.Style(style.Background(p.hover))
 	}
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.profile == nil {
 		a.accountOpen = false
 		b.Label("登录").Children(func() {
 			// TODO(mygo 1.0): .Background(p.press) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Size(26, 26).Style(style.Radius(13), style.Background(p.press), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(26), style.Height(26)).Style(style.Radius(13), style.Background(p.press), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Icon(iconUser).Size(14, 14).Style(style.TextColor(p.muted))
+				ui.Icon(iconUser).Style(style.Width(14), style.Height(14)).Style(style.TextColor(p.muted))
 			})
 			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("登录酷狗音乐").Style(style.FontSize(13), style.FontWeight(500), style.TextColor(p.muted))
@@ -639,7 +639,7 @@ func (a *app) accountRow() {
 			vipTag(p.accent, prof.Label)
 		}
 		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(iconUpDown).Size(13, 13).Style(style.TextColor(p.faint))
+		ui.Icon(iconUpDown).Style(style.Width(13), style.Height(13)).Style(style.TextColor(p.faint))
 	})
 	// TODO(mygo 1.0): this handler changes a.accountOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	b.OnClick(func() {
@@ -657,12 +657,12 @@ func (a *app) accountMenu(row ui.Element) {
 	ui.PopoverBase(row, &a.accountOpen, func(panel ui.Element) {
 		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
 		// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-		panel.AttachTo(row, style.AnchorTopStart, style.AnchorBottomStart).Margin(0, 0, 6, 0).Padding(5).Gap(1).
-			Radius(12).Background(pop.fill).Border(0.5, pop.edge).Shadow(0, 8, 24, -4, style.RGBA(0, 0, 0, 0.2)).
+		panel.AttachTo(row, style.AnchorTopStart, style.AnchorBottomStart).Style(style.Margin(0, 0, 6, 0)).Style(style.Padding(5)).Style(style.Gap(1)).
+			Radius(12).Style(style.Background(pop.fill)).Border(0.5, pop.edge).Shadow(0, 8, 24, -4, style.RGBA(0, 0, 0, 0.2)).
 			Role(ui.RoleMenu).FocusGroup(ui.Vertical).Label("账户").TransformOrigin(0.5, 1).
 			Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{Scale: 0.96, Y: 4}, Exit: &ui.Motion{Scale: 0.98}})
 		if w := row.Bounds().W; w > 0 {
-			panel.Width(w)
+			panel.Style(style.Width(w))
 		}
 		shortcut := "Ctrl+,"
 		if runtime.GOOS == "darwin" {
@@ -695,11 +695,11 @@ func (a *app) menuItem(icon *ui.SVG, label, shortcut string) ui.Element {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() || b.FocusVisible() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.press)
+		b.Style(style.Background(p.press))
 	}
 	b.Children(func() {
 		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(icon).Size(15, 15).Style(style.TextColor(p.muted))
+		ui.Icon(icon).Style(style.Width(15), style.Height(15)).Style(style.TextColor(p.muted))
 		ui.Text(label).Style(style.FontSize(13), style.Grow(1))
 		if shortcut != "" {
 			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -727,7 +727,7 @@ func (a *app) myPlaylists(title string, lists []netease.Playlist, mine bool, col
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Hovered() {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Background(p.hover)
+			b.Style(style.Background(p.hover))
 		}
 		b.Children(func() {
 			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -737,11 +737,11 @@ func (a *app) myPlaylists(title string, lists []netease.Playlist, mine bool, col
 				arrow = iconForward
 			}
 			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Icon(arrow).Size(12, 12).Style(style.TextColor(p.faint))
+			ui.Icon(arrow).Style(style.Width(12), style.Height(12)).Style(style.TextColor(p.faint))
 		})
 		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if mine && iconButton(iconPlus, 13, p.faint, "新建歌单").Size(26, 26).Style(style.Radius(6)).Clicked() {
+		if mine && iconButton(iconPlus, 13, p.faint, "新建歌单").Style(style.Width(26), style.Height(26)).Style(style.Radius(6)).Clicked() {
 			a.newPlaylist(nil)
 		}
 	})
@@ -756,10 +756,10 @@ func (a *app) myPlaylists(title string, lists []netease.Playlist, mine bool, col
 		switch {
 		case selected:
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Background(p.press)
+			b.Style(style.Background(p.press))
 		case b.Hovered():
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Background(p.hover)
+			b.Style(style.Background(p.hover))
 		}
 		b.Children(func() {
 			a.cover(pl.Cover(), 80, 22, 5)

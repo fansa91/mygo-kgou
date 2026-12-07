@@ -223,7 +223,7 @@ func (a *app) podcastPage() {
 		} else {
 			ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 8, 0)).Children(func() {
 				// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Size(212, 212).Style(style.Radius(14), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
+				ui.Box().Style(style.Width(212), style.Height(212)).Style(style.Radius(14), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
 					a.coverFill(pod.PicURL, 600, 14)
 				})
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8)).Children(func() {
@@ -274,11 +274,11 @@ func (a *app) podcastPage() {
 				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				if btn.Hovered() {
 					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					btn.Background(p.hover)
+					btn.Style(style.Background(p.hover))
 				}
 				btn.Children(func() {
 					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Icon(iconUpDown).Size(12, 12).Style(style.TextColor(p.muted))
+					ui.Icon(iconUpDown).Style(style.Width(12), style.Height(12)).Style(style.TextColor(p.muted))
 					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(orderLabel).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.muted))
 				})
@@ -319,10 +319,10 @@ func (a *app) programRow(d *podcastData, i int, cur *netease.Track) {
 	switch {
 	case playing:
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(p.accent.Alpha(0.08))
+		row.Style(style.Background(p.accent.Alpha(0.08)))
 	case row.Hovered():
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(p.hover)
+		row.Style(style.Background(p.hover))
 	}
 	row.Children(func() {
 		cover := pr.CoverURL
@@ -334,7 +334,7 @@ func (a *app) programRow(d *podcastData, i int, cur *netease.Track) {
 			title := ui.Text(pr.Name).Style(style.FontSize(13.5), style.FontWeight(500), style.SingleLine(true))
 			if playing {
 				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-				title.TextColor(p.accent)
+				title.Style(style.TextColor(p.accent))
 			}
 			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(time.UnixMilli(pr.CreateTime).Format("2006-01-02")).Style(style.FontSize(12), style.TextColor(p.muted))
@@ -343,7 +343,7 @@ func (a *app) programRow(d *podcastData, i int, cur *netease.Track) {
 			a.nowPlayingBars()
 		}
 		// A liked episode's heart shows; the others' as the pointer is on them.
-		ui.Box().Size(32, 32).Style(style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+		ui.Box().Style(style.Width(32), style.Height(32)).Style(style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if a.likedPrograms[pr.ID] || row.Hovered() {
 				tr := pr.Track(d.podcast)
@@ -366,7 +366,7 @@ func (a *app) podcastRow(pod *netease.Podcast) {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if row.Hovered() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(p.hover)
+		row.Style(style.Background(p.hover))
 	}
 	row.Children(func() {
 		a.cover(pod.PicURL, 160, 64, 8)
@@ -524,7 +524,7 @@ func (a *app) podcastsPage() {
 			}
 			if s := a.section(title); first {
 				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-				s.Margin(0, 0, 14, 0)
+				s.Style(style.Margin(0, 0, 14, 0))
 			}
 			first = false
 			// TODO(mygo 1.0): .Columns(cols) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

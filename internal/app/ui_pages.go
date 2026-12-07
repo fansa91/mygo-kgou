@@ -17,7 +17,8 @@ import (
 func (a *app) columns(min float32) int {
 	c := ui.Current()
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	size := c.Size().Get()
+	w, _ := size.Width, _
 	inner := w - 2*pagePad
 	if !a.phone {
 		inner -= sidebarWidth
@@ -236,7 +237,7 @@ func (a *app) coverCard(name, cover string, playCount float64, sub string, play 
 			a.coverFill(cover, 400, 10)
 			if playCount > 0 {
 				ui.Row().Style(style.Position(style.Absolute), style.Top(8), style.Right(8), style.Padding(2, 7), style.Radius(999), style.Gap(3), style.Align(style.Center), style.Background(style.RGBA(0, 0, 0, 0.35)), style.TextColor(style.RGB(255, 255, 255))).Children(func() {
-					ui.Icon(iconHeadset).Size(10, 10)
+					ui.Icon(iconHeadset).Style(style.Width(10), style.Height(10))
 					ui.Text(plays(playCount)).Style(style.FontSize(10.5), style.FontWeight(600))
 				})
 			}
@@ -246,9 +247,9 @@ func (a *app) coverCard(name, cover string, playCount float64, sub string, play 
 			// than a single hidden play affordance.
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if a.phone && more != nil {
-				b := ui.ButtonBase().Key("cover-more").Style(style.Position(style.Absolute), style.Bottom(10), style.Right(56), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.Background(style.RGBA(0, 0, 0, 0.5)), style.TextColor(style.RGB(255, 255, 255))).Size(38, 38).
+				b := ui.ButtonBase().Key("cover-more").Style(style.Position(style.Absolute), style.Bottom(10), style.Right(56), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.Background(style.RGBA(0, 0, 0, 0.5)), style.TextColor(style.RGB(255, 255, 255))).Style(style.Width(38), style.Height(38)).
 					Label("更多").FocusRing(false)
-				b.Children(func() { ui.Icon(iconMore).Size(16, 16) })
+				b.Children(func() { ui.Icon(iconMore).Style(style.Width(16), style.Height(16)) })
 				b.OnClick(func() {
 					more()
 				})
@@ -281,7 +282,7 @@ func (a *app) coverFill(url string, px int, radius float32) {
 	in := artIn(box, bmp)
 	if in < 1 {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Background(a.pal.hover)
+		box.Style(style.Background(a.pal.hover))
 	}
 	box.Children(func() {
 		// A song, playlist or album the service lists without artwork gets
@@ -297,7 +298,7 @@ func (a *app) coverFill(url string, px int, radius float32) {
 // opening it.
 func (a *app) coverPlayButton(shown bool, play func()) {
 	// TODO(mygo 1.0): .Background(a.pal.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	b := ui.ButtonBase().Key("play").Style(style.Position(style.Absolute), style.Bottom(10), style.Right(10), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.Background(a.pal.accent), style.TextColor(style.RGB(255, 255, 255)), style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 12, Spread: 0, Color: style.RGBA(0, 0, 0, 0.3)})).Size(38, 38).
+	b := ui.ButtonBase().Key("play").Style(style.Position(style.Absolute), style.Bottom(10), style.Right(10), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.Background(a.pal.accent), style.TextColor(style.RGB(255, 255, 255)), style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 12, Spread: 0, Color: style.RGBA(0, 0, 0, 0.3)})).Style(style.Width(38), style.Height(38)).
 		Label("播放").FocusRing(false)
 
 	// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
@@ -312,7 +313,7 @@ func (a *app) coverPlayButton(shown bool, play func()) {
 	}
 	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 	b.AnimatePose(pose, ui.Snappy)
-	b.Children(func() { ui.Icon(iconPlay).Size(15, 15).Style(style.Margin(0, 0, 0, 2)) })
+	b.Children(func() { ui.Icon(iconPlay).Style(style.Width(15), style.Height(15)).Style(style.Margin(0, 0, 0, 2)) })
 	b.OnClick(func() {
 		play()
 	})
@@ -330,7 +331,7 @@ func (a *app) chartCard(pl *netease.Playlist) {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	card.Background(card.AnimateColor("bg", bg, ui.Animation{Duration: 140 * time.Millisecond}))
+	card.Style(style.Background(card.AnimateColor("bg", bg, ui.Animation{Duration: 140 * time.Millisecond})))
 	card.Children(func() {
 		cover := float32(84)
 		if a.phone {
@@ -340,7 +341,7 @@ func (a *app) chartCard(pl *netease.Playlist) {
 			cover = 96
 		}
 		// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Size(cover, cover).Style(style.Radius(9), style.Shadow(style.BoxShadow{X: 0, Y: 3, Blur: 10, Spread: -2, Color: p.cardShade})).Children(func() {
+		ui.Box().Style(style.Width(cover), style.Height(cover)).Style(style.Radius(9), style.Shadow(style.BoxShadow{X: 0, Y: 3, Blur: 10, Spread: -2, Color: p.cardShade})).Children(func() {
 			a.coverFill(pl.Cover(), 200, 9)
 		})
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(5)).Children(func() {
@@ -422,7 +423,7 @@ func (a *app) playlistHeader(pl *netease.Playlist) {
 	}
 	ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 26, 0)).Children(func() {
 		// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Size(212, 212).Style(style.Radius(14), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
+		ui.Box().Style(style.Width(212), style.Height(212)).Style(style.Radius(14), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
 			a.coverFill(pl.Cover(), 600, 14)
 		})
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8)).Children(func() {
@@ -549,7 +550,8 @@ func (a *app) trackRows(tracks []netease.Track, covers bool, header func(c *ui.C
 		pid = a.route.id
 	}
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	size := c.Size().Get()
+	w, _ := size.Width, _
 	// An album's page has no column of the album its songs are on, and
 	// neither has one of the local library's albums.
 	onAlbum := a.route.page == pageAlbum || a.route.page == pageLocal && strings.HasPrefix(a.localPickRef, "album:")
@@ -612,7 +614,7 @@ func (a *app) trackRows(tracks []netease.Track, covers bool, header func(c *ui.C
 			}
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-			row.Background(row.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond}))
+			row.Style(style.Background(row.AnimateColor("bg", bg, ui.Animation{Duration: 100 * time.Millisecond})))
 			if !tr.Playable() {
 				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 				row.Style(ui.LiveOpacity(0.42))
@@ -626,7 +628,7 @@ func (a *app) trackRows(tracks []netease.Track, covers bool, header func(c *ui.C
 						a.nowPlayingBars()
 					case hovered && tr.Playable():
 						// TODO(mygo 1.0): .TextColor(p.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Icon(iconPlay).Size(13, 13).Style(style.TextColor(p.text))
+						ui.Icon(iconPlay).Style(style.Width(13), style.Height(13)).Style(style.TextColor(p.text))
 					default:
 						// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Textf("%d", i+1).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(p.faint))
@@ -696,7 +698,7 @@ func (a *app) trackRows(tracks []netease.Track, covers bool, header func(c *ui.C
 				// A liked song's heart shows; the others' as the pointer is on them.
 				// A song of the local library has no heart: its file shows. One of
 				// the cloud has none either: KuGou keeps no like of it.
-				ui.Box().Size(32, 32).Style(style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+				ui.Box().Style(style.Width(32), style.Height(32)).Style(style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 					switch {
 					case tr.Local():
 						if hovered {
@@ -760,13 +762,13 @@ func (a *app) trackRows(tracks []netease.Track, covers bool, header func(c *ui.C
 	}
 	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-	songList.Grow(1).Padding(top+pageGap, a.listPad(), bottom+32, a.listPad()).ScrollbarInsets(top, 0, bottom, 0)
+	songList.Style(style.Grow(1)).Style(style.Padding(top+pageGap, a.listPad(), bottom+32, a.listPad())).ScrollbarInsets(top, 0, bottom, 0)
 }
 
 // nowPlayingBars dance in the row of the track playing.
 func (a *app) nowPlayingBars() {
 	color := a.pal.accent
-	ui.Box().Size(16, 14).Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Box().Style(style.Width(16), style.Height(14)).Draw(func(p *ui.Painter, r ui.Rect) {
 		lv, live := a.pl.Levels()
 		a.rowBars.step(p.Now(), lv, live)
 		drawBars(p, r, &a.rowBars, 4, color, 2.5)

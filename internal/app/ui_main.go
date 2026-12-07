@@ -73,7 +73,7 @@ func (a *app) view() {
 				// TODO(mygo 1.0): c.Vibrancy() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
 				if !c.Vibrancy() {
 					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					side.Background(p.sidebar)
+					side.Style(s.Background(p.sidebar))
 				}
 				side.Children(func() { a.sidebar() })
 				// Keyed, so that a popover of the sidebar opening or closing
@@ -303,14 +303,14 @@ func (a *app) navItem(icon *ui.SVG, label string, r route) {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
+	b.Style(s.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond})))
 	color := p.text
 	if selected {
 		color = p.accent
 	}
 	b.Children(func() {
 		// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(icon).Size(17, 17).Style(s.TextColor(color))
+		ui.Icon(icon).Style(s.Width(17), s.Height(17)).Style(s.TextColor(color))
 		// TODO(mygo 1.0): .TextColor(p.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(label).Style(s.FontSize(13.5), s.FontWeight(500), s.TextColor(p.text))
 	})
@@ -329,7 +329,7 @@ func (a *app) sidebarNowPlaying(tr *netease.Track) {
 	}
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	card.Background(card.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
+	card.Style(s.Background(card.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond})))
 	card.Children(func() {
 		// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		a.cover(tr.Album.PicURL, 96, 40, 6).Style(s.Shadow(s.BoxShadow{X: 0, Y: 2, Blur: 6, Spread: 0, Color: p.cardShade}))
@@ -408,7 +408,8 @@ func (a *app) endMark() {
 	b := ui.Box().Key("end-mark").Style(s.Height(0)).Bounds()
 	if b.W > 0 {
 		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-		_, h := c.Size()
+		size := c.Size().Get()
+		_, h := _, size.Height
 		_, bottom := a.insets()
 		a.underBottom = b.Y > h-bottom+0.5
 	}

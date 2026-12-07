@@ -464,7 +464,7 @@ func (a *app) searchHeader(d *searchData) {
 	// query does not mean going back to the sidebar's field.
 	in := a.searchLiveField(36, true)
 	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-	in.Margin(0, 0, 14, 0)
+	in.Style(style.Margin(0, 0, 14, 0))
 	// A fixed field runs off a phone's screen; on a desktop it keeps the
 	// width the sidebar was laid out for.
 	if a.phone {
@@ -472,7 +472,7 @@ func (a *app) searchHeader(d *searchData) {
 		in.FillWidth()
 	} else {
 		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-		in.Width(400)
+		in.Style(style.Width(400))
 	}
 	ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Margin(0, 0, 18, 0)).Children(func() {
 		labels := make([]string, len(searchKinds))
@@ -492,9 +492,9 @@ func (a *app) searchHeader(d *searchData) {
 				// TODO(mygo 1.0): segmentedPhone no longer takes a context: give the key to the element it makes with .Key
 				a.segmentedPhone(&at, pick, labels...)
 			})
-			fb := ui.ButtonBase().Key("search-filter").Size(40, 40).Style(style.Align(style.Center), style.Justify(style.Center), style.Radius(20)).
+			fb := ui.ButtonBase().Key("search-filter").Style(style.Width(40), style.Height(40)).Style(style.Align(style.Center), style.Justify(style.Center), style.Radius(20)).
 				FocusRing(false).Label("筛选搜索类型")
-			fb.Children(func() { ui.Icon(iconFilter).Size(19, 19) })
+			fb.Children(func() { ui.Icon(iconFilter).Style(style.Width(19), style.Height(19)) })
 			// TODO(mygo 1.0): this handler changes a.searchFilterOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			fb.OnClick(func() {
 				hapticSelection()
@@ -699,11 +699,11 @@ func (a *app) tipsList(q string) {
 		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		if b.Hovered() || b.Pressed() {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Background(p.press)
+			b.Style(style.Background(p.press))
 		}
 		b.Children(func() {
 			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Icon(iconSearch).Size(15, 15).Style(style.TextColor(p.muted))
+			ui.Icon(iconSearch).Style(style.Width(15), style.Height(15)).Style(style.TextColor(p.muted))
 			ui.Text(shown).Style(style.FontSize(14), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 		})
 		b.OnClick(func() {

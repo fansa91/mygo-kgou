@@ -360,14 +360,14 @@ func (a *app) commentPages(cs *commentState, cp *commentPage) {
 					a.loadComments()
 				})
 			case cs.word != "":
-				ui.Icon(iconComment).Size(40, 40).Style(style.TextColor(white.Alpha(0.3)))
+				ui.Icon(iconComment).Style(style.Width(40), style.Height(40)).Style(style.TextColor(white.Alpha(0.3)))
 				ui.Text("没有含「"+cs.word+"」的评论").Style(style.FontSize(17), style.FontWeight(600), style.TextColor(white.Alpha(0.45)))
 				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 				pillButton(nil, "看全部评论", white.Alpha(0.14), white).OnClick(func() {
 					a.pickWord(cs.word)
 				})
 			default:
-				ui.Icon(iconComment).Size(40, 40).Style(style.TextColor(white.Alpha(0.3)))
+				ui.Icon(iconComment).Style(style.Width(40), style.Height(40)).Style(style.TextColor(white.Alpha(0.3)))
 				ui.Text("还没有评论，快来抢沙发").Style(style.FontSize(17), style.FontWeight(600), style.TextColor(white.Alpha(0.45)))
 			}
 		})
@@ -598,7 +598,7 @@ func (a *app) commentLike(cm *netease.Comment) {
 	if !commentsLikeable() {
 		if cm.LikedCount > 0 {
 			ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
-				ui.Icon(iconThumb).Size(13, 13).Style(style.TextColor(white.Alpha(0.26)))
+				ui.Icon(iconThumb).Style(style.Width(13), style.Height(13)).Style(style.TextColor(white.Alpha(0.26)))
 				ui.Text(count(cm.LikedCount)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.3)))
 			})
 		}
@@ -615,13 +615,13 @@ func (a *app) commentLike(cm *netease.Comment) {
 	}
 	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-	b.TextColor(b.AnimateColor("fg", fg, ui.Animation{Duration: 120 * time.Millisecond}))
+	b.Style(style.TextColor(b.AnimateColor("fg", fg, ui.Animation{Duration: 120 * time.Millisecond})))
 	b.Children(func() {
 		icon := iconThumb
 		if cm.Liked {
 			icon = iconThumbFill
 		}
-		ui.Icon(icon).Size(13, 13)
+		ui.Icon(icon).Style(style.Width(13), style.Height(13))
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if cm.LikedCount > 0 {
 			ui.Text(count(cm.LikedCount)).Style(style.FontSize(12), style.FontFeatures("tnum"))
@@ -689,11 +689,11 @@ func (cs *commentState) setLiked(id int64, like bool) {
 // avatar shows a listener's picture, round, over empty while it loads.
 func (a *app) avatar(url string, size float32, empty style.Color) {
 	bmp := bitmap(a.art.get(netease.Sized(url, int(size*3)), false))
-	box := ui.Box().Size(size, size).Style(style.Radius(size/2), style.NoShrink(true))
+	box := ui.Box().Style(style.Width(size), style.Height(size)).Style(style.Radius(size/2), style.NoShrink(true))
 	in := artIn(box, bmp)
 	if in < 1 {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Background(empty)
+		box.Style(style.Background(empty))
 	}
 	box.Children(func() { artImage(bmp, size/2, in) })
 }

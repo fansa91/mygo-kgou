@@ -147,7 +147,7 @@ func (a *app) wallSong(tr *netease.Track, art *artwork, top, h float32) {
 		// Not Now Playing's cover, which the pointer tilts and flings: here
 		// the wall is what the pointer moves.
 		size := h - 48
-		cov := ui.Box().Key(coverKey{tr.ID, 0}).Size(size, size).Style(s.Radius(16), s.Shadow(s.BoxShadow{X: 0, Y: 24, Blur: 50, Spread: -12, Color: s.RGBA(0, 0, 0, 0.55)}))
+		cov := ui.Box().Key(coverKey{tr.ID, 0}).Style(s.Width(size), s.Height(size)).Style(s.Radius(16), s.Shadow(s.BoxShadow{X: 0, Y: 24, Blur: 50, Spread: -12, Color: s.RGBA(0, 0, 0, 0.55)}))
 		scale := float32(1)
 		if !pl.Playing() {
 			scale = 0.92
@@ -157,7 +157,7 @@ func (a *app) wallSong(tr *netease.Track, art *artwork, top, h float32) {
 		in := artIn(cov, bitmap(art))
 		if in < 1 {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			cov.Background(white.Alpha(0.08))
+			cov.Style(s.Background(white.Alpha(0.08)))
 		}
 		cov.Children(func() { artImage(bitmap(art), 16, in) })
 		ui.Column().Style(s.Width(440), s.Shrink(1), s.MinWidth(0), s.Gap(4)).Children(func() {
@@ -241,8 +241,8 @@ func (a *app) wall(y, w, h, top, foot, frost float32) {
 		bounds.Y -= ws.pan.Y
 		// TODO(mygo 1.0): .Draggable takes a *ui.Signal[ui.Point] in 1.0, not a pointer: keep ws.off in a signal and pass it
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		plane := ui.Box().Key("wall-plane").Style(s.Position(s.Absolute), s.Top(0), s.Left(0)).
-			Size(float32(l.cols)*wallPitch, float32(l.rows)*wallPitch).
+		plane := ui.Box().Key("wall-plane").Style(s.Position(s.Absolute), s.Top(0), s.Left(0),
+			s.Width(float32(l.cols)*wallPitch), s.Height(float32(l.rows)*wallPitch)).
 			Translate(ws.pan.X, ws.pan.Y).
 			Draggable(&ws.off, ui.DraggableOptions{Bounds: &bounds, Snap: func(p ui.Point) ui.Point { return p }, Animation: wallGlide})
 		// TODO(mygo 1.0): DragOffset is gone: .Draggable(offset, options) writes the offset, a *ui.Signal[ui.Point]
@@ -286,18 +286,15 @@ func (a *app) wall(y, w, h, top, foot, frost float32) {
 					continue
 				}
 				// A row sways as a pose, in frames that only paint.
-				// TODO(mygo 1.0): .Top(float32(r) * wallPitch) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				row := ui.Box().Key(wallRow(r)).Style(s.Position(s.Absolute), s.Top(float32(r)*wallPitch), s.Left(0)).
-					Size(float32(l.cols)*wallPitch, wallTile)
+				row := ui.Box().Key(wallRow(r)).Style(s.Position(s.Absolute), s.Top(float32(r)*wallPitch), s.Left(0),
+					s.Width(float32(l.cols)*wallPitch), s.Height(wallTile))
 				if swaying {
 					to, _ := rowSwayTarget(r, now)
-					row.AnimatePose(s.Transform{X: to}, ui.Animation{Duration: wallSwayHalf, Ease: ui.EaseInOut})
-				} else {
-					row.AnimatePose(s.Transform{}, ui.Animation{Spring: ui.SpringOptions{Duration: 1200 * time.Millisecond}})
+					row.Style(s.Pose(s.Transform{X: to}))
 				}
 				if r == pointRow {
 					x := pointX
-					if b := row.Bounds(); b.W > 0 {
+					if b := row.Shown(); b.W > 0 {
 						x -= b.X - planeX // how far it had swayed
 					}
 					col := int(math.Floor(float64(x / wallPitch)))
@@ -360,7 +357,7 @@ func rowSwayTarget(r int, now time.Time) (float32, time.Duration) {
 // row, scaled to lift: the song playing stands out,
 // ringed, and the one under the pointer says what it is.
 func (a *app) wallTile(tr *netease.Track, i int, x float32, playing, hovered bool, lift float32) {
-	tile := ui.Box().Key(i).Style(s.Position(s.Absolute), s.Left(x), s.Top(0), s.Radius(12)).Size(wallTile, wallTile).Label(tr.Name)
+	tile := ui.Box().Key(i).Style(s.Position(s.Absolute), s.Left(x), s.Top(0), s.Radius(12)).Style(s.Width(wallTile), s.Height(wallTile)).Label(tr.Name)
 	a.songContext(tile, tr, 0)
 	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 	tile.AnimatePose(s.Transform{Scale: lift}, ui.Animation{Spring: ui.SpringOptions{Duration: 400 * time.Millisecond, Bounce: 0.2}})
@@ -493,7 +490,7 @@ func (a *app) npPhoneWallTile(tr *netease.Track, i int, size, gap float32, playi
 	}
 	a.songContext(cell, tr, 0)
 	cell.Children(func() {
-		box := ui.Box().Size(size, size).Style(s.Radius(12))
+		box := ui.Box().Style(s.Width(size), s.Height(size)).Style(s.Radius(12))
 		box.Children(func() {
 			a.cover(tr.Album.PicURL, 320, size, 12)
 			if playing {

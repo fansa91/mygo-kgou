@@ -127,7 +127,7 @@ func (a *app) downloadStatus(t *downloadTask) {
 		bar := ui.Row().Style(s.Gap(8), s.Align(s.Center))
 		if !a.phone {
 			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-			bar.Width(280)
+			bar.Style(s.Width(280))
 		}
 		bar.Children(func() {
 			// TODO(mygo 1.0): .Background(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -167,7 +167,7 @@ func (a *app) downloadsEmpty() {
 	}
 	ui.Column().Style(s.Padding(0, 0, 80, 0), s.MinHeight(240), s.Align(s.Center), s.Justify(s.Center), s.Gap(9)).Children(func() {
 		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(iconDownload).Size(36, 36).Style(s.TextColor(p.faint))
+		ui.Icon(iconDownload).Style(s.Width(36), s.Height(36)).Style(s.TextColor(p.faint))
 		ui.Text("还没有下载").Style(s.FontSize(14.5), s.FontWeight(600))
 		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(how).Style(s.FontSize(12.5), s.TextColor(p.muted), s.MaxLines(2), s.TextAlign(s.Center))
