@@ -201,8 +201,10 @@ func (a *app) nowPlayingLayer() {
 			away := mygostyle.Pose(mygostyle.Transform{Y: 60})
 			layer.Style(mygostyle.Enter(away), mygostyle.Exit(away), ui.Animate(&ui.Transition{Pose: true, Animation: npSpring}))
 			if !open && settled || a.pl.Current() == nil {
-				// Closed: nothing to paint or click.
+				// Closed: nothing to paint or click, and the window under it
+				// takes the clicks.
 				layer.Style(mygostyle.Invisible(true))
+				layer.PassThrough(true)
 				a.queueAt, a.wallState.track = -1, 0
 				return
 			}
