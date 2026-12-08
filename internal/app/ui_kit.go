@@ -358,7 +358,7 @@ func drawBars(p *ui.Painter, r ui.Rect, st *barState, n int, color style.Color, 
 // width in a small gray track, divided by hairlines, the one chosen raised
 // on a capsule that slides to the next as it changes. onChange runs when
 // the user chooses another.
-func segmented(selected *int, onChange func(), labels ...string) {
+func (a *app) segmented(selected *int, onChange func(), labels ...string) {
 	c := ui.Current()
 	t := c.Theme()
 	const height, inset, radius = 24, 2, 6
@@ -384,6 +384,7 @@ func segmented(selected *int, onChange func(), labels ...string) {
 		if onChange != nil {
 			onChange()
 		}
+		a.touch()
 	})
 	at := ui.AnimateTo(func() float32 { return float32(sel.Get()) }, ui.Animation{Spring: ui.SpringOptions{Duration: 280 * time.Millisecond, Bounce: 0.08}})
 	n := len(labels)
@@ -495,11 +496,19 @@ func (a *app) segmentedTabs(selected *int, labels []string, group string, onChan
 	// is too near the page's own colour to read as a control.
 	track, capsule := p.press, p.bg
 	sel := ui.NewSignal(clampIndex(*selected, n))
+	// Watch runs once as it is made, with the value it starts on: the page is
+	// told, and built again, only when the listener changes it.
+	first := true
 	ui.Watch(func() int { return sel.Get() }, func(v, _ int) {
+		if first {
+			first = false
+			return
+		}
 		*selected = v
 		if onChange != nil {
 			onChange()
 		}
+		a.touch()
 	})
 	parts := ui.SegmentedBase(sel)
 	// The capsule follows the choice as a spring, so a switch reads as one

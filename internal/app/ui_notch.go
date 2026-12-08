@@ -480,7 +480,7 @@ func (n *notch) expanded(tr *netease.Track, open, left float32) {
 			cov.Children(func() { artImage(bitmap(art), 12, in) })
 			// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			cov.OnClick(func() {
-				a.nowPlaying = true
+				a.setNowPlaying(true)
 				a.showMain()
 				// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 				a.win.Invalidate()

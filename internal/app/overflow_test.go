@@ -188,7 +188,7 @@ func TestPhonePagesFit(t *testing.T) {
 			a.open(route{page: pageAlbum, id: 7})
 		}},
 		{"nowplaying", func(a *app) {
-			a.nowPlaying = true
+			a.setNowPlaying(true)
 			a.pl.Cue([]netease.Track{{ID: 7, Name: "宝船", Duration: 200000}})
 			a.pl.SetLyrics(nil)
 			out := audio.NewPlayer(&silence{})
@@ -289,7 +289,7 @@ func TestDesktopPagesFit(t *testing.T) {
 			a.open(route{page: pageAlbum, id: 7})
 		}},
 		{"nowplaying", func(a *app) {
-			a.nowPlaying = true
+			a.setNowPlaying(true)
 			a.pl.Cue([]netease.Track{{ID: 7, Name: "宝船", Duration: 200000}})
 			a.pl.SetLyrics(nil)
 			out := audio.NewPlayer(&silence{})

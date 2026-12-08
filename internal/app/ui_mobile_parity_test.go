@@ -196,7 +196,7 @@ func TestPhoneLocalGroupFits(t *testing.T) {
 // bar's light icons.
 func TestPhoneNowPlayingFillsPastTheBars(t *testing.T) {
 	a := phonePlayingApp(t)
-	a.nowPlaying = true
+	a.setNowPlaying(true)
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.SetInsets(44, 0, 34, 0)
 	tt.Frame()

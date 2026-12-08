@@ -170,7 +170,7 @@ func (a *app) playSimilar(tr *netease.Track) {
 	}
 	name := similarRadio(tr.ID)
 	if a.pl.Radio() == name {
-		a.nowPlaying = true
+		a.setNowPlaying(true)
 		if !a.pl.Playing() {
 			a.pl.TogglePlay()
 		}
@@ -194,7 +194,7 @@ func (a *app) playSimilar(tr *netease.Track) {
 		} else {
 			a.pl.PlayRadio(name, append([]netease.Track{*tr}, more...), feed)
 		}
-		a.nowPlaying = true
+		a.setNowPlaying(true)
 	})
 }
 
@@ -202,7 +202,7 @@ func (a *app) playSimilar(tr *netease.Track) {
 func (a *app) playScene(s netease.Scene) {
 	name := sceneRadio(s.ID)
 	if a.pl.Radio() == name {
-		a.nowPlaying = true
+		a.setNowPlaying(true)
 		if !a.pl.Playing() {
 			a.pl.TogglePlay()
 		}
@@ -222,7 +222,7 @@ func (a *app) playScene(s netease.Scene) {
 			return
 		}
 		a.pl.PlayRadio(name, tracks, feed)
-		a.nowPlaying = true
+		a.setNowPlaying(true)
 	})
 }
 
@@ -265,7 +265,7 @@ func (a *app) startHeartMode() {
 		return
 	}
 	if a.pl.Radio() == heartRadio {
-		a.nowPlaying = true
+		a.setNowPlaying(true)
 		return
 	}
 	var seed *netease.Track
@@ -336,7 +336,7 @@ func (a *app) fmPage() {
 					labels[i] = m.label
 				}
 				// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
-				segmented(&mode, func() {
+				a.segmented(&mode, func() {
 					a.fmMode = mode
 					// Playing the FM, it changes to the mode at once.
 					if strings.HasPrefix(a.pl.Radio(), "fm:") {

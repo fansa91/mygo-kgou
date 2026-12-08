@@ -32,7 +32,7 @@ func (p npPhone) app(t *testing.T, setup func(a *app)) (*app, *ui.Tester) {
 	t.Helper()
 	a := richPhoneApp(t)
 	a.phoneSelectTab(0)
-	a.nowPlaying = true
+	a.setNowPlaying(true)
 	if setup != nil {
 		setup(a)
 	}

@@ -184,6 +184,6 @@ func (a *app) hotCard(dim, size float32, place func(ui.Element)) {
 	})
 	// TODO(mygo 1.0): this handler changes a.npPane, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	card.OnClick(func() {
-		a.npPane = paneComments
+		a.setPane(paneComments)
 	})
 }

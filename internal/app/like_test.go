@@ -291,7 +291,7 @@ func TestBackdropFrame(t *testing.T) {
 	a.pl.SetLyrics(lyrics.Build("[00:00.00]作词: 織田あすか\n[00:01.00]作曲: 藤田淳平(Elements Garden)\n[00:02.00]编曲: 藤田淳平(Elements Garden)\n[00:15.00]悴んだ心 ふるえる眼差し\n[00:20.00]世界で 僕は ひとりぼっちだった\n[00:25.00]散ることしか知らない春は\n[00:30.00]毎年 冷たくあしらう",
 		"[00:15.00]内心满是憔悴 眼神颤抖不止\n[00:20.00]我在这世界孤独一人\n[00:25.00]在不断凋零的春季中\n[00:30.00]每年都只感受到冰冷", "", ""))
 	a.pl.Seek(2500 * time.Millisecond)
-	a.nowPlaying = true
+	a.setNowPlaying(true)
 	tt := ui.NewTester(a.view, 1000, 680)
 	tt.SetDark(true)
 	tt.Advance(2 * time.Second)
@@ -357,9 +357,9 @@ func TestSmokeFrames(t *testing.T) {
 		png.Encode(f, strip)
 		f.Close()
 	}
-	a.nowPlaying = true
+	a.setNowPlaying(true)
 	shots("smoke-np", true)
-	a.nowPlaying = false
+	a.setNowPlaying(false)
 	shots("smoke-bar", false)
 }
 

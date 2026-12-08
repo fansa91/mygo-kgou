@@ -43,7 +43,7 @@ type commentPage struct {
 	loading bool
 	err     string
 	page    int // the next page to ask for, 1-based
-	scroll  ui.ScrollState
+	scroll  *ui.ScrollState
 }
 
 // commentState is the comments of the song or episode Now Playing shows:
@@ -372,7 +372,10 @@ func (a *app) commentPages(cs *commentState, cp *commentPage) {
 		return
 	}
 	now := c.Now()
-	scroll := ui.ScrollView().Key("comments").Style(style.Grow(1), style.Padding(4, 8, 48, 0)).TrackScroll(&cp.scroll)
+	if cp.scroll == nil {
+		cp.scroll = ui.NewScrollState()
+	}
+	scroll := ui.ScrollView().Key("comments").Style(style.Grow(1), style.Padding(4, 8, 48, 0)).TrackScroll(cp.scroll)
 	var end ui.Rect
 	scroll.Children(func() {
 		ui.Column().Style(style.Gap(2)).Children(func() {

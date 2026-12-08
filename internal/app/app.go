@@ -64,6 +64,15 @@ type app struct {
 	route   route
 	history []route
 	forward []route // the pages gone back from, the last first to go to
+	// pageSig says which page shows, as a signal: the 1.0 view runs once,
+	// so the page's body is built in a ui.DynamicOn that follows it, and a
+	// route opened elsewhere builds its page rather than leaving the last.
+	// a.route is the value the builders read; pageSig is what they follow.
+	pageSig *ui.Signal[route]
+	// dataSig counts what the pages show as it arrives: a page read from the
+	// network, a tab switched, a filter typed. The 1.0 view runs once, so the
+	// page's body follows this and is built anew when it moves.
+	dataSig *ui.Signal[int]
 
 	// stack is the native navigation stack on phones, kept in step with
 	// route/history. It is nil on desktops and in tests, where pages are
@@ -260,7 +269,8 @@ type app struct {
 	searchFilterOpen *ui.Signal[bool]      // the phone's side drawer of search kinds shows
 
 	nowPlaying     bool
-	npOpen         bool                    // Now Playing as it last showed: open or not
+	npSig          *ui.Signal[npPhase] // Now Playing opens or closes: the layer and the pages follow it
+	npOpen         bool                // Now Playing as it last showed: open or not
 	npRest         bool                    // whether its open/close animation has come to rest
 	navHidden      bool                    // whether a tab's own page hides the system title bar
 	navRoute       route                   // the route that state was last set for
@@ -270,6 +280,7 @@ type app struct {
 	npQueueOpen    *ui.Signal[bool]        // the phone's queue, as a sheet over Now Playing
 	npCommentsOpen *ui.Signal[bool]        // the phone's comments, as a sheet over Now Playing
 	npPane         int                     // paneLyrics, paneQueue, paneStage, paneComments, paneProgram or paneCaptions
+	npPaneSig      *ui.Signal[int]         // the pane as the view follows it
 	npPaneTop      *ui.Signal[float32]     // how far the cover beside the pane starts below its top
 	npSwipe        npSwipe                 // the phone's Now Playing dragged down to close
 	npZoom         *ui.Signal[mobile.Zoom] // the phone's cover, pinched or double-tapped to enlarge
@@ -351,8 +362,19 @@ func (a *app) post(fn func()) {
 	}
 	a.win.Update(func() {
 		fn()
+		a.touch()
 		a.redraw()
 	})
+}
+
+// touch says what the pages show has changed: a page arrived, a tab was
+// switched, a filter typed. The views build a page's body again to show it,
+// as the 1.0 view itself runs once.
+func (a *app) touch() {
+	if a.dataSig == nil {
+		return
+	}
+	a.dataSig.Set(a.dataSig.Peek() + 1)
 }
 
 func (a *app) redraw() {
@@ -396,6 +418,10 @@ func (a *app) initSignals() {
 	a.dlList = ui.NewScrollState()
 	a.lyricScroll = ui.NewScrollState()
 	a.refresh = ui.NewSignal(false)
+	a.pageSig = ui.NewSignal(route{})
+	a.dataSig = ui.NewSignal(0)
+	a.npSig = ui.NewSignal(npPhase{settled: true})
+	a.npPaneSig = ui.NewSignal(paneLyrics)
 	a.npPager = ui.NewSignal(0)
 	a.npQueueOpen = ui.NewSignal(false)
 	a.npCommentsOpen = ui.NewSignal(false)

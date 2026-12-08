@@ -12,7 +12,7 @@ import (
 func TestPhonePlayerFitsAShortScreen(t *testing.T) {
 	const w, h = 320, 568
 	a := phonePlayingApp(t)
-	a.nowPlaying = true
+	a.setNowPlaying(true)
 	tt := ui.NewTester(a.view, float32(w), float32(h))
 	tt.Frame()
 	tt.Frame()

@@ -241,7 +241,7 @@ func TestPhoneShots(t *testing.T) {
 	// Now Playing, with the controls that stay visible on a touch screen.
 	a4 := richPhoneApp(t)
 	a4.phoneSelectTab(0)
-	a4.nowPlaying = true
+	a4.setNowPlaying(true)
 	tt4 := ui.NewTester(a4.view, 390, 844)
 	tt4.SetInsets(44, 0, 34, 0)
 	tt4.Frame()
@@ -252,7 +252,7 @@ func TestPhoneShots(t *testing.T) {
 	// Now Playing, swiped left to the lyrics page.
 	a4b := richPhoneApp(t)
 	a4b.phoneSelectTab(0)
-	a4b.nowPlaying = true
+	a4b.setNowPlaying(true)
 	tt4b := ui.NewTester(a4b.view, 390, 844)
 	tt4b.SetInsets(44, 0, 34, 0)
 	tt4b.Frame()

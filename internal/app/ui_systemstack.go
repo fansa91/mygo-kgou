@@ -79,7 +79,7 @@ func (a *app) followStackRoute() {
 	}
 	old := a.route
 	a.route, a.navDir = want, -1
-	a.nowPlaying = false
+	a.setNowPlaying(false)
 	if len(a.history) > 0 && a.history[len(a.history)-1] == want {
 		a.forward = append(a.forward, old)
 		a.history = a.history[:len(a.history)-1]

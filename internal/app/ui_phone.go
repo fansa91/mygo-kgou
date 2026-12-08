@@ -131,39 +131,45 @@ func (a *app) phoneSelectTab(i int) {
 }
 
 // phoneView builds the shell around the pages, above which Now Playing
-// rises. It is built instead of the sidebar-and-window layout on phones.
-func (a *app) phoneView(npOpen, npSettled bool) {
-	// A view dragged down shows the page under it, so it is built while the
-	// finger holds it clear of the top; otherwise, settled over the pages,
-	// it leaves them unbuilt: they keep their scroll and cost nothing per
-	// frame.
-	if npOpen && npSettled && a.npSwipe.offset.Peek().Y <= 0 {
-		return
-	}
-	// The bar writes the destination it was tapped into selected; following
-	// it is what opens that destination's page. It is compared with the
-	// route as the tap lands, not as the view is made: a button on the page
-	// can open another tab's page, and that is not a tap on the bar.
-	selected := a.phoneTabOf(a.route)
-	barTab := ui.NewSignal(selected)
-	ui.Watch(barTab.Get, func(chosen, _ int) {
-		if chosen != a.phoneTabOf(a.route) {
-			a.phoneSelectTab(chosen)
+// rises. It is built instead of the sidebar-and-window layout on phones, and
+// built anew as the page changes or Now Playing covers it.
+func (a *app) phoneView() {
+	ui.DynamicOn(a.npSig.Get, func(npPhase) {
+		// A view dragged down shows the page under it, so it is built while the
+		// finger holds it clear of the top; otherwise, settled over the pages,
+		// it leaves them unbuilt: they keep their scroll and cost nothing per
+		// frame.
+		npOpen, npSettled := a.npState()
+		if npOpen && npSettled && a.npSwipe.offset.Peek().Y <= 0 {
+			return
 		}
-	})
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-		// A tab's own page needs no title bar over it: the bar at the foot
-		// already says which tab shows, and the page starts with its own
-		// heading (the day's greeting, 发现音乐, the songs, the account).
-		// Only a page opened from one keeps the bar, for its way back.
-		if !a.isPhoneTabRoot(a.route) {
-			a.phoneTop()
-		}
-		a.phonePages()
-		a.selectBarPhone()
-		a.phonePlayer()
-		mobile.BottomBar(barTab, phoneBarButtons...)
-		a.phoneBackToTop()
+		// The bar writes the destination it was tapped into selected; following
+		// it is what opens that destination's page. It is compared with the
+		// route as the tap lands, not as the view is made: a button on the page
+		// can open another tab's page, and that is not a tap on the bar.
+		selected := a.phoneTabOf(a.route)
+		barTab := ui.NewSignal(selected)
+		ui.Watch(barTab.Get, func(chosen, _ int) {
+			if chosen != a.phoneTabOf(a.route) {
+				a.phoneSelectTab(chosen)
+			}
+		})
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			// A tab's own page needs no title bar over it: the bar at the foot
+			// already says which tab shows, and the page starts with its own
+			// heading (the day's greeting, 发现音乐, the songs, the account).
+			// Only a page opened from one keeps the bar, for its way back.
+			ui.DynamicOn(a.pageSig.Get, func(r route) {
+				if !a.isPhoneTabRoot(r) {
+					a.phoneTop()
+				}
+			})
+			a.phonePages()
+			a.selectBarPhone()
+			a.phonePlayer()
+			mobile.BottomBar(barTab, phoneBarButtons...)
+			a.phoneBackToTop()
+		})
 	})
 }
 
@@ -214,6 +220,13 @@ const (
 // shown empty.
 const npPageShift = 56
 
+// pageTurn is what a phone builds a page for: the route it shows, and which
+// way it came, so that the page arriving and the one leaving move apart.
+type pageTurn struct {
+	r   route
+	dir int
+}
+
 // phonePages puts the page of the route where a phone shows pages, and
 // slides it in as it changes: forward from the right, back from the left,
 // with the page before going the other way. A tab switch is no step from
@@ -223,48 +236,53 @@ func (a *app) phonePages() {
 	// the copy that fades or slides away; the page itself is keyed by what
 	// it shows, so that its state comes back to it.
 	box := ui.Box().Key("phone-pages").Style(s.Grow(1), s.Basis(0), s.Width(s.Fill), s.Overflow(s.Clip))
-	dir := float32(a.navDir) * npPageShift
-	// A step slides the pages over each other; a tab switch cross-fades
-	// them where they are, the one arriving over the one going.
-	turn := &ui.Transition{
-		Animation: ui.Animation{Duration: npPageTurn, Ease: ui.EaseOut},
-		Position:  true, Size: true, Colors: true, Shadow: true,
-		Pose: true, Opacity: true,
-	}
-	enter, exit := s.X(dir), s.X(-dir)
-	if a.navDir == 0 {
-		turn.Animation.Duration, turn.ExitDuration = npTabFadeIn, npTabFadeOut
-		enter, exit = s.Opacity(0), s.Opacity(0)
-	}
-	// The page going leaves the way the coming one does not: the parent
-	// says so, in the frame it goes.
-	box.ChildExit(s.X(-dir)).Children(func() {
-		ui.Column().Key(a.route).Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill), s.Enter(enter), s.Exit(exit), ui.Animate(turn)).Children(func() { a.content() })
+	box.Children(func() {
+		ui.DynamicOn(func() pageTurn { return pageTurn{a.pageSig.Get(), a.navDir} }, func(t pageTurn) {
+			dir := float32(t.dir) * npPageShift
+			// A step slides the pages over each other; a tab switch cross-fades
+			// them where they are, the one arriving over the one going.
+			turn := &ui.Transition{
+				Animation: ui.Animation{Duration: npPageTurn, Ease: ui.EaseOut},
+				Position:  true, Size: true, Colors: true, Shadow: true,
+				Pose: true, Opacity: true,
+			}
+			enter, exit := s.X(dir), s.X(-dir)
+			if t.dir == 0 {
+				turn.Animation.Duration, turn.ExitDuration = npTabFadeIn, npTabFadeOut
+				enter, exit = s.Opacity(0), s.Opacity(0)
+			}
+			ui.Column().Key(t.r).Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill), s.Enter(enter), s.Exit(exit), ui.Animate(turn)).Children(func() { a.content() })
+		})
 	})
 }
 
 // phoneStackPage is the full-window page of a system-stack screen. The
 // router is outside it (see view); only the system bar is omitted, while the
 // app's player and tabs remain inside every screen.
-func (a *app) phoneStackPage(npOpen, npSettled bool) {
-	if npOpen && npSettled && a.npSwipe.offset.Peek().Y <= 0 {
-		return
-	}
-	barTab := ui.NewSignal(a.phoneTabOf(a.route))
-	ui.Watch(barTab.Get, func(chosen, _ int) {
-		if chosen != a.phoneTabOf(a.route) {
-			a.phoneSelectTab(chosen)
+func (a *app) phoneStackPage() {
+	ui.DynamicOn(a.npSig.Get, func(npPhase) {
+		npOpen, npSettled := a.npState()
+		if npOpen && npSettled && a.npSwipe.offset.Peek().Y <= 0 {
+			return
 		}
-	})
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-		if !a.stack.InSystemStack() && !a.isPhoneTabRoot(a.route) {
-			a.phoneTop()
-		}
-		ui.Box().Style(s.Grow(1), s.Basis(0), s.Width(s.Fill), s.Overflow(s.Clip)).Children(func() { a.content() })
-		a.selectBarPhone()
-		a.phonePlayer()
-		mobile.BottomBar(barTab, phoneBarButtons...)
-		a.phoneBackToTop()
+		barTab := ui.NewSignal(a.phoneTabOf(a.route))
+		ui.Watch(barTab.Get, func(chosen, _ int) {
+			if chosen != a.phoneTabOf(a.route) {
+				a.phoneSelectTab(chosen)
+			}
+		})
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.DynamicOn(a.pageSig.Get, func(r route) {
+				if !a.stack.InSystemStack() && !a.isPhoneTabRoot(r) {
+					a.phoneTop()
+				}
+			})
+			ui.Box().Style(s.Grow(1), s.Basis(0), s.Width(s.Fill), s.Overflow(s.Clip)).Children(func() { a.content() })
+			a.selectBarPhone()
+			a.phonePlayer()
+			mobile.BottomBar(barTab, phoneBarButtons...)
+			a.phoneBackToTop()
+		})
 	})
 }
 
@@ -363,14 +381,14 @@ func (a *app) phonePlayer() {
 		// TODO(mygo 1.0): this handler changes a.npPane, a.npQueueOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 		iconButton(iconQueue, 18, p.muted, "歌曲列表").OnClick(func() {
-			a.npPane = paneQueue
+			a.setPane(paneQueue)
 			a.npQueueOpen.Set(true)
-			a.nowPlaying = true
+			a.setNowPlaying(true)
 		})
 	})
 	// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	row.OnClick(func() {
-		a.nowPlaying = true
+		a.setNowPlaying(true)
 	})
 }
 

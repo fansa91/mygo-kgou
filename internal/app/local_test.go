@@ -173,7 +173,7 @@ func TestLocalSongHasNoCommentsTab(t *testing.T) {
 	a.pl.Cue([]netease.Track{tr})
 	a.npPane = paneComments
 	tt := ui.NewTester(a.view, 1200, 800)
-	a.nowPlaying = true
+	a.setNowPlaying(true)
 	tt.Frame()
 	if a.npPane == paneComments {
 		t.Error("Now Playing kept the comments of a file")

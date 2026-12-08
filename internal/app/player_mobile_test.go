@@ -70,7 +70,7 @@ func TestPhoneMiniPlayer(t *testing.T) {
 // the lyrics or the queue.
 func TestPhoneNowPlayingControls(t *testing.T) {
 	a := phonePlayingApp(t)
-	a.nowPlaying = true
+	a.setNowPlaying(true)
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.SetInsets(44, 0, 34, 0) // a phone's bars, which also turns on touch
 	tt.Frame()
@@ -114,7 +114,7 @@ func TestPhonePlayerSheets(t *testing.T) {
 		t.Run(tc.button, func(t *testing.T) {
 			a := phonePlayingApp(t)
 			a.pl.SetLyrics(nil)
-			a.nowPlaying = true
+			a.setNowPlaying(true)
 			tt := ui.NewTester(a.view, 390, 844)
 			tt.SetInsets(44, 0, 34, 0)
 			tt.Frame()
@@ -146,7 +146,7 @@ func TestPhonePlayerSheets(t *testing.T) {
 // swiping right goes back.
 func TestPhonePlayerSwipe(t *testing.T) {
 	a := phonePlayingApp(t)
-	a.nowPlaying = true
+	a.setNowPlaying(true)
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.SetInsets(44, 0, 34, 0)
 	tt.Frame()

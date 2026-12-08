@@ -1028,7 +1028,7 @@ func (a *app) localHeader() {
 		// Let the tabs have their row, and give the field one of its own.
 		ui.Column().Style(s.Gap(10), s.Align(s.Stretch), s.Margin(0, 0, 8, 0)).Children(func() {
 			// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
-			segmented(&a.localTab, func() { a.localResetList = true }, "歌曲", "歌手", "专辑")
+			a.segmented(&a.localTab, func() { a.localResetList = true }, "歌曲", "歌手", "专辑")
 			if len(a.localTracks) > 0 {
 				filter(0)
 			}
@@ -1036,7 +1036,7 @@ func (a *app) localHeader() {
 	} else {
 		ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Margin(0, 0, 8, 0)).Children(func() {
 			// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
-			segmented(&a.localTab, func() { a.localResetList = true }, "歌曲", "歌手", "专辑")
+			a.segmented(&a.localTab, func() { a.localResetList = true }, "歌曲", "歌手", "专辑")
 			if len(a.localTracks) > 0 {
 				ui.Box().Style(s.Grow(1))
 				filter(260)

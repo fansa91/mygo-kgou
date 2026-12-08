@@ -51,7 +51,7 @@ func TestExitHeartMode(t *testing.T) {
 	}
 
 	a.pl.AttachRadio(heartRadio, func(got func([]netease.Track)) {})
-	a.nowPlaying = true
+	a.setNowPlaying(true)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if err := tt.Click("退出心动模式"); err != nil {

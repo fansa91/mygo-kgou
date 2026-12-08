@@ -31,13 +31,82 @@ type npSwipe struct {
 // third of the view, so that a short nudge springs back.
 func npCloseAt(h float32) float32 { return max(h*0.34, 120) }
 
-// npState tracks Now Playing opening and closing, and reports whether it is
-// open and whether it has come to rest, open or closed. Call it once a
-// build, before the window's content.
+// npPhase is Now Playing as the views follow it: whether it was opened, and
+// whether its spring has come to rest since.
+type npPhase struct {
+	open    bool
+	settled bool
+}
+
+// setNowPlaying opens or closes Now Playing. The 1.0 view runs once, so the
+// layer over the pages and the pages it covers are built in a ui.DynamicOn
+// that follows npSig: the field alone would leave the last of them showing.
+func (a *app) setNowPlaying(on bool) {
+	a.nowPlaying = on
+	if a.npSig == nil {
+		return
+	}
+	phase := npPhase{open: on}
+	if a.npSig.Peek() == phase {
+		return
+	}
+	a.npSig.Set(phase)
+}
+
+// syncNowPlaying brings npSig in step with the field, for a change made
+// without setNowPlaying: once a page has been shown, the signal is what the
+// views follow, and a handler that only wrote the field would show nothing.
+func (a *app) syncNowPlaying() {
+	if a.npSig == nil {
+		return
+	}
+	if a.npSig.Peek().open != a.nowPlaying {
+		a.setNowPlaying(a.nowPlaying)
+	}
+}
+
+// setPane chooses the pane Now Playing shows, and has the view build it: the
+// 1.0 view runs once, so the panes are made in a ui.DynamicOn that follows
+// npPaneSig, and the field alone would leave the last pane showing.
+func (a *app) setPane(i int) {
+	a.npPane = i
+	if a.npPaneSig == nil {
+		return
+	}
+	if a.npPaneSig.Peek() == i {
+		return
+	}
+	a.npPaneSig.Set(i)
+}
+
+// syncPane brings npPaneSig in step with the field, for a pane chosen without
+// setPane: a page that set it as it opened, or a test.
+func (a *app) syncPane() {
+	if a.npPaneSig == nil {
+		return
+	}
+	if a.npPaneSig.Peek() != a.npPane {
+		a.npPaneSig.Set(a.npPane)
+	}
+}
+
+// npKey is what Now Playing's layer is built for: whether it is open, and
+// which pane it shows.
+type npKey struct {
+	phase npPhase
+	pane  int
+}
+
+// npState reports whether Now Playing is open and whether it has come to
+// rest, open or closed, and does what a change of that asks once. It is called
+// as the views that follow it build, which is once per change of npSig.
 func (a *app) npState() (open, settled bool) {
 	c := ui.Current()
+	a.syncNowPlaying()
+	a.syncPane()
 	open = a.nowPlaying && a.pl.Current() != nil
 	now := c.Now()
+	phase := a.npSig.Peek()
 	if open != a.npOpen {
 		a.npOpen, a.npChangedAt = open, now
 		if open {
@@ -83,10 +152,29 @@ func (a *app) npState() (open, settled bool) {
 			}
 		}
 	}
-	settled = now.Sub(a.npChangedAt) >= npSettle
+	settled = phase.settled
+	if !settled {
+		// The call that follows settled=false is the one that says it: what
+		// the views hold once the spring is at rest is built then, and what
+		// it covered stops being built at all.
+		c.After(npSettle, func() { a.settleNowPlaying() })
+	}
 	a.npRest = settled
 	a.syncPhoneNavBar(open)
 	return open, settled
+}
+
+// settleNowPlaying says Now Playing has come to rest, open or closed, after
+// the spring that took it there.
+func (a *app) settleNowPlaying() {
+	if a.npSig == nil {
+		return
+	}
+	phase := a.npSig.Peek()
+	if phase.settled {
+		return
+	}
+	a.npSig.Set(npPhase{open: phase.open, settled: true})
 }
 
 // nowPlayingLayer holds Now Playing over the whole window, rising into
@@ -102,26 +190,27 @@ func (a *app) npState() (open, settled bool) {
 // with the window's own colour showing above and below as two stripes. In
 // the Overlay it fills the screen — what a player looks like — while the
 // chevron and the transport keep clear of the bars by reading SafeArea.
-func (a *app) nowPlayingLayer(open, settled bool) {
+func (a *app) nowPlayingLayer() {
 	ui.Overlay(func() {
-		layer := ui.Box().Key("now-playing-layer").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0))
-		// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 was left out)
-		pose := mygostyle.Transform{Y: 60}
-		if open {
-			pose = mygostyle.Transform{}
-		}
-		layer.Style(mygostyle.Pose(pose), ui.Animate(&ui.Transition{Pose: true, Animation: npSpring}))
-		if !open && settled || a.pl.Current() == nil {
-			// Closed: nothing to paint or click.
-			layer.Style(mygostyle.Invisible(true))
-			a.queueAt, a.wallState.track = -1, 0
-			return
-		}
-		if !open {
-			// On its way out, the window under it takes the clicks.
-			layer.PassThrough(true)
-		}
-		layer.Children(func() { a.nowPlayingView() })
+		ui.DynamicOn(func() npKey { return npKey{a.npSig.Get(), a.npPaneSig.Get()} }, func(npKey) {
+			open, settled := a.npState()
+			layer := ui.Box().Key("now-playing-layer").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0))
+			// It rises from below as it opens, and sinks back as it closes: the
+			// pose it starts and leaves at, so that a layer made again plays it.
+			away := mygostyle.Pose(mygostyle.Transform{Y: 60})
+			layer.Style(mygostyle.Enter(away), mygostyle.Exit(away), ui.Animate(&ui.Transition{Pose: true, Animation: npSpring}))
+			if !open && settled || a.pl.Current() == nil {
+				// Closed: nothing to paint or click.
+				layer.Style(mygostyle.Invisible(true))
+				a.queueAt, a.wallState.track = -1, 0
+				return
+			}
+			if !open {
+				// On its way out, the window under it takes the clicks.
+				layer.PassThrough(true)
+			}
+			layer.Children(func() { a.nowPlayingView() })
+		})
 	})
 }
 
@@ -234,7 +323,7 @@ func (a *app) swipeDown(root ui.Element, h float32) {
 		Dragging: sw.drag,
 	})
 	if off := sw.offset.Peek(); off.Y >= closeAt && !sw.drag.Peek() {
-		a.nowPlaying = false
+		a.setNowPlaying(false)
 	}
 }
 
@@ -259,6 +348,9 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent mygostyle.C
 		// A file of the listener's own has no comments to read.
 		a.npPane = a.lyricsPaneChosen()
 	}
+	// The panes are followed as a signal, and what plays may have narrowed
+	// the one asked for: the view builds the pane this says.
+	a.syncPane()
 	// A phone shows the queue as a sheet over the cover rather than as a
 	// pane, so whether the queue shows is not only what the pane says:
 	// reading it as hidden reset its place every frame, and scrolling it
@@ -285,7 +377,7 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent mygostyle.C
 					// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 					iconButton(iconDown, 22, white.Alpha(0.7), "关闭").OnClick(func() {
-						a.nowPlaying = false
+						a.setNowPlaying(false)
 					})
 				})
 			})
@@ -796,7 +888,7 @@ func (a *app) choosePane(i int) {
 			return
 		}
 	}
-	a.npPane = i
+	a.setPane(i)
 	if (i == paneLyrics || i == paneStage) && a.settings.LyricsStage != (i == paneStage) {
 		a.settings.LyricsStage = i == paneStage
 		a.settings.save()

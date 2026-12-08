@@ -18,6 +18,7 @@ func (a *app) view() {
 	// a phone or resizing a window reshapes every page on the same frame.
 	c := ui.Current()
 	a.layoutFromContext()
+	a.syncRoute()
 	a.initStack()
 	t := *c.Theme()
 	a.pal = paletteFor(&t)
@@ -43,9 +44,7 @@ func (a *app) view() {
 		// button that had it.
 		ui.Shortcut(0, ui.KeySpace, a.pl.TogglePlay)
 	}
-	npOpen, npSettled := a.npState()
 	root.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.systemStackActive() {
 			// SystemStack must be the window's first router and fill it.
 			// Nesting it inside the phone bars makes UIKit's screen and
@@ -53,44 +52,17 @@ func (a *app) view() {
 			a.stack.View(func(r *ui.Route) {
 				a.followStackRoute()
 				r.Title(a.phoneTitle())
-				a.phoneStackPage(npOpen, npSettled)
+				a.phoneStackPage()
 			}).Style(s.Width(s.Fill), s.Height(s.Fill))
 		} else if a.phone {
-			a.phoneView(npOpen, npSettled)
+			a.phoneView()
 		} else {
-			page := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch))
-			page.Children(func() {
-				if npOpen && npSettled {
-					// Covered by Now Playing: not built, which would cost each
-					// of its frames as much again as the stage itself. Where
-					// it is scrolled is the app's (pageScroll, navScroll,
-					// trackList), so it shows again as it was.
-					return
-				}
-				side := ui.Column().Style(s.Width(sidebarWidth))
-				if !c.Vibrancy().Get() {
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					side.Style(s.Background(p.sidebar))
-				}
-				side.Children(func() { a.sidebar() })
-				// Keyed, so that a popover of the sidebar opening or closing
-				// keeps what the page and its bars hold, their edges' fades.
-				// TODO(mygo 1.0): .Background(p.bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .BorderColor(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Key("main").Style(s.Grow(1), s.Background(p.bg), s.BorderColor(p.hairline), s.BorderWidth(0, 0, 0, 1)).Children(func() {
-					a.content()
-					// The bars float over the page, which scrolls under them:
-					// positioned, they paint over it.
-					a.pageTop()
-					a.selectBar()
-					a.playerBar()
-				})
-			})
+			a.desktopView()
 		}
 	})
 	// In the window's Overlay, so a phone's Now Playing fills the screen
 	// past the bars rather than between them (see nowPlayingLayer).
-	a.nowPlayingLayer(npOpen, npSettled)
+	a.nowPlayingLayer()
 	a.loginDialog()
 	a.playlistNameDialog()
 	a.deletePlaylistDialog()
@@ -108,6 +80,52 @@ func (a *app) view() {
 	a.syncWindows()
 }
 
+// syncRoute brings pageSig in step with the route the builders read, for a
+// route set without show: before the first view, as a test sets it, or by a
+// page that writes the field as it opens.
+func (a *app) syncRoute() {
+	if a.pageSig == nil {
+		return
+	}
+	if a.pageSig.Peek() != a.route {
+		a.pageSig.Set(a.route)
+	}
+}
+
+// desktopView is the window's sidebar and page, the layout a desktop and a
+// tablet keep. It is built anew as the page changes or Now Playing covers it.
+func (a *app) desktopView() {
+	c := ui.Current()
+	p := a.pal
+	ui.DynamicOn(a.npSig.Get, func(npPhase) {
+		npOpen, npSettled := a.npState()
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
+			if npOpen && npSettled {
+				// Covered by Now Playing: not built, which would cost each
+				// of its frames as much again as the stage itself. Where
+				// it is scrolled is the app's (pageScroll, navScroll,
+				// trackList), so it shows again as it was.
+				return
+			}
+			side := ui.Column().Style(s.Width(sidebarWidth))
+			if !c.Vibrancy().Get() {
+				side.Style(s.Background(p.sidebar))
+			}
+			side.Children(func() { a.sidebar() })
+			// Keyed, so that a popover of the sidebar opening or closing
+			// keeps what the page and its bars hold, their edges' fades.
+			ui.Box().Key("main").Style(s.Grow(1), s.Background(p.bg), s.BorderColor(p.hairline), s.BorderWidth(0, 0, 0, 1)).Children(func() {
+				a.content()
+				// The bars float over the page, which scrolls under them:
+				// positioned, they paint over it.
+				a.pageTop()
+				a.selectBar()
+				a.playerBar()
+			})
+		})
+	})
+}
+
 func (a *app) shortcuts() {
 	// The side buttons of a mouse, the keys of keyboards that have them
 	// and swipes between pages, and the keys of Music.
@@ -116,12 +134,12 @@ func (a *app) shortcuts() {
 	ui.Shortcut(ui.Cmd, ui.KeyBracketLeft, a.back)
 	ui.Shortcut(ui.Cmd, ui.KeyBracketRight, a.goForward)
 	ui.Shortcut(ui.Cmd, ui.KeyF, func() {
-		a.nowPlaying = false
+		a.setNowPlaying(false)
 		a.searchBox.Focus()
 	})
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.nowPlaying {
-		ui.Shortcut(0, ui.KeyEscape, func() { a.nowPlaying = false })
+		ui.Shortcut(0, ui.KeyEscape, func() { a.setNowPlaying(false) })
 		// ⌘ and a number choose Now Playing's tab of that place.
 		if a.pl.Current() != nil {
 			for i, t := range a.npTabs() {
@@ -138,7 +156,7 @@ func (a *app) shortcuts() {
 // go opens a page, remembering the one before for the back button, and
 // closes Now Playing over it, though it is the page open.
 func (a *app) open(r route) {
-	a.nowPlaying = false
+	a.setNowPlaying(false)
 	if r == a.route {
 		return
 	}
@@ -172,6 +190,9 @@ func (a *app) open(r route) {
 func (a *app) show(r route) {
 	was := a.route
 	a.route = r
+	if a.pageSig != nil && a.pageSig.Peek() != r {
+		a.pageSig.Set(r)
+	}
 	if r.page == pageSearch {
 		a.query.Set(r.query)
 		a.searched = r
@@ -218,7 +239,7 @@ func (a *app) load(r route) {
 // closes Now Playing, which covers the pages.
 func (a *app) back() {
 	if a.nowPlaying {
-		a.nowPlaying = false
+		a.setNowPlaying(false)
 		return
 	}
 	if len(a.history) == 0 {
@@ -241,7 +262,7 @@ func (a *app) goForward() {
 	a.history = append(a.history, a.route)
 	r := a.forward[len(a.forward)-1]
 	a.forward = a.forward[:len(a.forward)-1]
-	a.nowPlaying = false
+	a.setNowPlaying(false)
 	a.navDir = 1
 	a.stackForward()
 	a.show(r)
@@ -332,7 +353,7 @@ func (a *app) sidebarNowPlaying(tr *netease.Track) {
 	})
 	// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	card.OnClick(func() {
-		a.nowPlaying = true
+		a.setNowPlaying(true)
 	})
 }
 
@@ -424,8 +445,12 @@ func (a *app) pageTop() {
 		Material(glass.ScrollEdge{Hard: true, Background: a.pal.bg})
 	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 	edge.Style(ui.LiveOpacity(edgeShown(a.underTop)))
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if len(a.history) > 0 || len(a.forward) > 0 {
+	// The buttons follow what there is to go back to, which changes as pages
+	// are opened: the view itself is made once.
+	ui.DynamicOn(func() navKey { return navKey{len(a.history), len(a.forward)} }, func(n navKey) {
+		if n.back == 0 && n.forward == 0 {
+			return
+		}
 		// TODO(mygo 1.0): .Height(topBar()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Style(s.Position(s.Absolute), s.Top(0), s.Left(20), s.Height(topBar()), s.Align(s.Center)).Children(func() {
 			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
@@ -443,21 +468,45 @@ func (a *app) pageTop() {
 				})
 			}
 		})
-	}
+	})
 }
 
+// navKey is how much there is to go back to, or forward to: the two buttons
+// over a page follow it.
+type navKey struct {
+	back, forward int
+}
+
+// pageBody is what a page's body is built for: the route it shows, what has
+// arrived for it, and the filters its lists are narrowed by.
+type pageBody struct {
+	r     route
+	v     int
+	local string
+	cloud string
+}
+
+// content builds the page of the route, and builds it anew when another page
+// is opened or what the page shows arrives: the 1.0 view runs once, so the
+// switch below would otherwise keep showing the page the app started on.
 func (a *app) content() {
+	ui.DynamicOn(func() pageBody {
+		return pageBody{a.pageSig.Get(), a.dataSig.Get(), a.localFilter.Get(), a.cloudFilter.Get()}
+	}, func(b pageBody) { a.contentPage(b.r) })
+}
+
+func (a *app) contentPage(r route) {
 	// A new page starts at its top. Not as it is opened: a control in a
 	// list, as a page's tabs in its header, opens it as the list builds.
 	// On a phone, where pages share one window, the state of each page is
 	// kept by route: going back finds the row and the scroll it left.
-	if a.scrolled != a.route {
+	if a.scrolled != r {
 		if a.pageStates == nil {
 			a.pageStates = map[route]pageState{}
 		}
 		if a.phone {
 			a.pageStates[a.scrolled] = pageState{a.trackList, a.pageScroll, a.navScroll}
-			if saved, ok := a.pageStates[a.route]; ok {
+			if saved, ok := a.pageStates[r]; ok {
 				a.trackList, a.pageScroll, a.navScroll = saved.trackList, saved.pageScroll, saved.navScroll
 			} else {
 				a.trackList, a.pageScroll, a.navScroll = ui.NewScrollState(), ui.NewScrollState(), ui.NewScrollState()
@@ -465,7 +514,7 @@ func (a *app) content() {
 		} else {
 			a.trackList, a.pageScroll = ui.NewScrollState(), ui.NewScrollState()
 		}
-		a.scrolled = a.route
+		a.scrolled = r
 		// Leaving a page drops its select and its list, so the next starts
 		// fresh: the old list's marks would otherwise linger on a page
 		// still loading its own.
@@ -476,7 +525,7 @@ func (a *app) content() {
 	}
 	// Pages mark where their content is, as they scroll.
 	a.underTop, a.underBottom = false, false
-	switch a.route.page {
+	switch r.page {
 	case pageHome:
 		a.homePage()
 	case pageDaily:

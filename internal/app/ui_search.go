@@ -296,7 +296,7 @@ func (a *app) searchFor(r route) {
 	a.rememberSearch(r.query)
 	a.dismissSuggestions()
 	if r == a.route {
-		a.nowPlaying = false
+		a.setNowPlaying(false)
 		a.loadSearch(r, true)
 		return
 	}
@@ -528,7 +528,7 @@ func (a *app) searchHeader(d *searchData) {
 			})
 		} else {
 			// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
-			segmented(&at, pick, labels...)
+			a.segmented(&at, pick, labels...)
 		}
 
 	})

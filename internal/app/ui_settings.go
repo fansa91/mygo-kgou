@@ -352,7 +352,7 @@ func (a *app) settingsView() {
 					}
 				}
 				// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
-				segmented(&i, func() {
+				a.segmented(&i, func() {
 					s.Appearance = modes[i]
 					a.changed()
 				}, "跟随系统", "浅色", "深色")

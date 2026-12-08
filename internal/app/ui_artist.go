@@ -442,7 +442,7 @@ func (a *app) artistHeader(d *artistData) {
 		ui.Text(artistTabTitles[a.artistTab]).Style(style.FontSize(19), style.FontWeight(700), style.LetterSpacing(-0.3))
 		ui.Spacer()
 		// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
-		segmented(&a.artistTab, func() { a.loadArtist(ar.ID) }, tabs...)
+		a.segmented(&a.artistTab, func() { a.loadArtist(ar.ID) }, tabs...)
 	})
 }
 

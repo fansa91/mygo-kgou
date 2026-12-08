@@ -25,7 +25,7 @@ func TestArtistNameOpensTheirPage(t *testing.T) {
 		Songs:  []netease.Track{{ID: 2, Name: "起风了", Artists: []netease.Artist{{ID: 13, Name: "丙"}}, Duration: 200000}},
 	}}
 	tt := ui.NewTester(a.view, 1200, 800)
-	a.nowPlaying = true
+	a.setNowPlaying(true)
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()

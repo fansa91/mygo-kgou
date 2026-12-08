@@ -24,7 +24,7 @@ func TestScrubSeeksOnRelease(t *testing.T) {
 	out.Play()
 	a.pl.Attach(out)
 	defer out.Close()
-	a.nowPlaying = true
+	a.setNowPlaying(true)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Advance(time.Second)
 	tt.Frame()

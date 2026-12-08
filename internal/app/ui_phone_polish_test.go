@@ -278,7 +278,7 @@ func TestPhoneQueueScrollsInItsSheet(t *testing.T) {
 	a.pl.Cue(songs)
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.SetInsets(44, 0, 34, 0)
-	a.nowPlaying = true
+	a.setNowPlaying(true)
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -352,7 +352,7 @@ func TestPhonePlayerHidesTheSystemBars(t *testing.T) {
 		t.Fatalf("还没打开播放页就动过系统栏：%+v", calls)
 	}
 
-	a.nowPlaying = true
+	a.setNowPlaying(true)
 	tt.Frame()
 	tt.Advance(700 * time.Millisecond)
 	tt.Frame()
@@ -366,7 +366,7 @@ func TestPhonePlayerHidesTheSystemBars(t *testing.T) {
 		t.Fatalf("静止时又去设置系统栏：%+v", calls)
 	}
 
-	a.nowPlaying = false
+	a.setNowPlaying(false)
 	tt.Frame()
 	tt.Advance(700 * time.Millisecond)
 	tt.Frame()
@@ -395,7 +395,7 @@ func TestPhonePlayerTakesAwayTheNativeTitleBar(t *testing.T) {
 		t.Fatalf("还没打开播放页就动过原生标题栏：%v", calls)
 	}
 
-	a.nowPlaying = true
+	a.setNowPlaying(true)
 	tt.Frame()
 	if len(calls) != 1 || !calls[0] {
 		t.Fatalf("打开播放页没有摘掉原生标题栏：%v", calls)
@@ -406,7 +406,7 @@ func TestPhonePlayerTakesAwayTheNativeTitleBar(t *testing.T) {
 		t.Fatalf("静止时又去动原生标题栏：%v", calls)
 	}
 
-	a.nowPlaying = false
+	a.setNowPlaying(false)
 	tt.Frame()
 	if len(calls) != 2 || calls[1] {
 		t.Fatalf("离开播放页没有恢复原生标题栏：%v", calls)

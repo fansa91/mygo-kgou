@@ -51,7 +51,7 @@ func TestSimilarSongsGoOnAsARadio(t *testing.T) {
 	// Playing it already, a second click only takes the listener to it.
 	a.pl.Cue([]netease.Track{tr})
 	a.pl.AttachRadio(similarRadio(7), func(func([]netease.Track)) {})
-	a.nowPlaying = false
+	a.setNowPlaying(false)
 	a.playSimilar(&tr)
 	select {
 	case id := <-asked:

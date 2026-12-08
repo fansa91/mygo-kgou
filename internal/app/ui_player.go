@@ -476,7 +476,7 @@ func (a *app) playerBar() {
 			})
 			// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			info.OnClick(func() {
-				a.nowPlaying = true
+				a.setNowPlaying(true)
 			})
 			// TODO(mygo 1.0): likeButton no longer takes a context: give the key to the element it makes with .Key
 			a.likeButton(tr, 16, p.muted).Style(style.Margin(0, 0, 0, 4), style.NoShrink(true))
@@ -507,10 +507,12 @@ func (a *app) playerBar() {
 			}
 			if tr != nil {
 				iconButton(iconLyrics, 16, lyr, label).OnClick(func() {
-					a.nowPlaying, a.npPane = true, a.lyricsPaneChosen()
+					a.setPane(a.lyricsPaneChosen())
+					a.setNowPlaying(true)
 				})
 				iconButton(iconQueue, 16, p.muted, "播放队列").OnClick(func() {
-					a.nowPlaying, a.npPane = true, paneQueue
+					a.setPane(paneQueue)
+					a.setNowPlaying(true)
 				})
 			} else {
 				iconButton(iconLyrics, 16, lyr, label)

@@ -34,7 +34,7 @@ func TestCoveredPageKeepsItsPlace(t *testing.T) {
 		tt.Frame()
 		before := shown(tt)
 
-		a.nowPlaying = true
+		a.setNowPlaying(true)
 		tt.Frame()
 		tt.Advance(time.Second)
 		tt.Frame()
@@ -42,7 +42,7 @@ func TestCoveredPageKeepsItsPlace(t *testing.T) {
 			t.Errorf("%+v: the sidebar is built under Now Playing", r)
 		}
 
-		a.nowPlaying = false
+		a.setNowPlaying(false)
 		tt.Frame()
 		tt.Advance(time.Second)
 		tt.Frame()
