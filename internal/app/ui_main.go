@@ -80,10 +80,16 @@ func (a *app) view() {
 		a.stageMenuView()
 		a.searchFilterDrawer()
 	})
-	if a.toast != "" {
-		c.Toast(a.toast)
+	// A message shows once, as it is set: the view is made once, so what it
+	// said the first time would be all it ever said.
+	ui.Watch(a.toastSig.Get, func(msg, _ string) {
+		if msg == "" {
+			return
+		}
+		c.Toast(msg)
 		a.toast = ""
-	}
+		a.toastSig.Set("")
+	})
 	a.syncWindows()
 }
 

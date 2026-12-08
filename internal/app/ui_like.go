@@ -61,6 +61,7 @@ func (a *app) toggleLike(tr *netease.Track) {
 			if err != nil {
 				a.setLiked(id, !like)
 				a.toast = "操作失败，请稍后再试"
+				a.showToast()
 				return
 			}
 			// The liked songs' playlist changed: load it anew when shown.
@@ -85,6 +86,7 @@ func (a *app) toggleProgramLike(id int64) {
 			if err != nil {
 				a.setProgramLiked(id, !like)
 				a.toast = "操作失败，请稍后再试"
+				a.showToast()
 			}
 		})
 	}()
@@ -111,10 +113,13 @@ func (a *app) likeCurrent() {
 		return // asked to sign in
 	case !a.isLiked(tr):
 		a.toast = "已取消喜欢"
+		a.showToast()
 	case tr.ProgramID != 0:
 		a.toast = "已喜欢这期节目"
+		a.showToast()
 	default:
 		a.toast = "已添加到我喜欢的音乐"
+		a.showToast()
 	}
 }
 

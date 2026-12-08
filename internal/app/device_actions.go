@@ -47,6 +47,7 @@ func (a *app) shareFile(path string) {
 	}
 	if err := share(mygo.ShareOptions{Files: []string{path}}); err != nil {
 		a.toast = "分享失败"
+		a.showToast()
 	}
 }
 

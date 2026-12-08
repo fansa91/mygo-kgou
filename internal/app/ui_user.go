@@ -259,11 +259,13 @@ func (a *app) openLiked() {
 	}
 	if a.profile == nil {
 		a.toast = "登录后查看你喜欢的音乐"
+		a.showToast()
 		return
 	}
 	a.likedWhenReady = true
 	a.loadMine(a.profile.UserID)
 	a.toast = "正在读取你喜欢的音乐…"
+	a.showToast()
 }
 
 // minePage is the phone's account home: the listener's profile, entries to

@@ -251,10 +251,13 @@ func (a *app) toggleFollow(id int64) {
 			case err != nil:
 				ar.Followed = !follow
 				a.toast = "操作失败，请稍后再试"
+				a.showToast()
 			case follow:
 				a.toast = "已关注"
+				a.showToast()
 			default:
 				a.toast = "已取消关注"
+				a.showToast()
 			}
 		})
 	}()

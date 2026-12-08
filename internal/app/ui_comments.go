@@ -568,11 +568,13 @@ func (a *app) wroteComment(thread string, err error) {
 	cs.sending = false
 	if err != nil {
 		a.toast = "评论发送失败，请稍后再试"
+		a.showToast()
 		return
 	}
 	a.commentDraft().Set("")
 	cs.answering = false
 	a.toast = "评论已发送"
+	a.showToast()
 	a.refreshComments()
 }
 
@@ -646,6 +648,7 @@ func (a *app) toggleCommentLike(id int64) {
 			if err != nil && cs.thread == thread {
 				cs.setLiked(id, !like)
 				a.toast = "操作失败，请稍后再试"
+				a.showToast()
 			}
 		})
 	}()

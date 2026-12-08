@@ -46,6 +46,7 @@ func (a *app) pickUp(uid int64) {
 				where = "在" + d + "上"
 			}
 			a.toast = "已接上你" + where + "听的《" + last.Track.Name + "》，按空格键继续"
+			a.showToast()
 		})
 	}()
 }

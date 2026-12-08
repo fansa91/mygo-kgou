@@ -201,6 +201,7 @@ func (a *app) scannedLocal(gen int, dir string, picked bool, tracks []local.Trac
 	a.localLoading, a.localScanStop = false, nil
 	if stopped {
 		a.toast = "已停止扫描"
+		a.showToast()
 		return
 	}
 	if err != nil {
@@ -215,8 +216,10 @@ func (a *app) scannedLocal(gen int, dir string, picked bool, tracks []local.Trac
 		// app can play, or a provider gave it none it may read.
 		if unread > 0 {
 			a.toast = fmt.Sprintf("有 %d 个文件读不出来，换一个文件夹试试", unread)
+			a.showToast()
 		} else {
 			a.toast = "这个文件夹里没有读到歌"
+			a.showToast()
 		}
 	}
 }
@@ -605,6 +608,7 @@ func (a *app) chooseDownloadDir() {
 			return
 		}
 		a.toast = "手机上，下载的歌存进「本地音乐」的文件夹"
+		a.showToast()
 		return
 	}
 	go func() {
@@ -723,6 +727,7 @@ func (a *app) addLocalSongs() {
 func (a *app) localSongsAdded(dir string, n int, err error) {
 	if err != nil || n == 0 {
 		a.toast = "添加失败，请稍后再试"
+		a.showToast()
 		return
 	}
 	a.settings.LocalDir = dir
@@ -731,6 +736,7 @@ func (a *app) localSongsAdded(dir string, n int, err error) {
 	a.changed()
 	a.scanLocal()
 	a.toast = fmt.Sprintf("已添加 %d 首", n)
+	a.showToast()
 }
 
 // copyLocalSongs copies the songs picked into dir, each under its own name.

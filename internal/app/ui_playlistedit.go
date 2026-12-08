@@ -35,6 +35,7 @@ func (a *app) movePlaylistOrder(id int64, up bool) {
 		a.post(func() {
 			if err != nil {
 				a.toast = "排序失败，请稍后再试"
+				a.showToast()
 				return
 			}
 			if a.profile != nil {
@@ -63,9 +64,11 @@ func (a *app) changeCover(id int64) {
 		a.post(func() {
 			if err != nil {
 				a.toast = "更换封面失败，请稍后再试"
+				a.showToast()
 				return
 			}
 			a.toast = "封面已更换"
+			a.showToast()
 			a.setCover(id, cover)
 		})
 	}()
@@ -157,10 +160,13 @@ func (a *app) toggleSaved(pl netease.Playlist) {
 			case err != nil:
 				a.setSaved(pl, !save, max(at, 0))
 				a.toast = "操作失败，请稍后再试"
+				a.showToast()
 			case save:
 				a.toast = "已收藏"
+				a.showToast()
 			default:
 				a.toast = "已取消收藏"
+				a.showToast()
 			}
 		})
 	}()
@@ -207,6 +213,7 @@ func (a *app) loadMine(uid int64) {
 				a.open(route{page: pagePlaylist, id: pid})
 			} else {
 				a.toast = "还没有喜欢的歌曲"
+				a.showToast()
 			}
 		})
 	}()
@@ -276,6 +283,7 @@ func (a *app) submitName() {
 				if err != nil {
 					a.setPlaylistName(id, old)
 					a.toast = "重命名失败，请稍后再试"
+					a.showToast()
 				}
 			})
 		}()
@@ -289,6 +297,7 @@ func (a *app) submitName() {
 			a.naming.busy = false
 			if err != nil {
 				a.toast = "创建歌单失败，请稍后再试"
+				a.showToast()
 				return
 			}
 			a.naming.open.Set(false)
@@ -348,10 +357,12 @@ func (a *app) deleteChosen() {
 			if err != nil {
 				a.mine = slices.Insert(a.mine, min(i, len(a.mine)), pl)
 				a.toast = "删除失败，请稍后再试"
+				a.showToast()
 				return
 			}
 			delete(a.playlists, id)
 			a.toast = "已删除歌单"
+			a.showToast()
 		})
 	}()
 }
@@ -375,10 +386,13 @@ func (a *app) addTo(pid int64, tr *netease.Track) {
 			switch {
 			case errors.Is(err, netease.ErrInPlaylist):
 				a.toast = "歌曲已在歌单中"
+				a.showToast()
 			case err != nil:
 				a.toast = "添加失败，请稍后再试"
+				a.showToast()
 			default:
 				a.toast = "已添加到歌单"
+				a.showToast()
 				a.playlistChanged(pid)
 			}
 		})
@@ -404,6 +418,7 @@ func (a *app) removeFrom(pid int64, tr *netease.Track) {
 					pl.Tracks = before
 				}
 				a.toast = "移除失败，请稍后再试"
+				a.showToast()
 				return
 			}
 			// The songs listed are right: only the sidebar's covers may

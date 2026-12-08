@@ -163,12 +163,15 @@ func (a *app) toggleSubscribe(d *podcastData) {
 					pod.SubCount++
 				}
 				a.toast = "操作失败，请稍后再试"
+				a.showToast()
 			case sub:
 				tab.subscribed(pod)
 				a.toast = "已订阅"
+				a.showToast()
 			default:
 				tab.unsubscribed(pod.ID)
 				a.toast = "已取消订阅"
+				a.showToast()
 			}
 		})
 	}()

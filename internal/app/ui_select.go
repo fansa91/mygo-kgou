@@ -29,6 +29,7 @@ func (a *app) selectPage() bool {
 // toggleSelectMode moves the page's list between playing and selecting.
 func (a *app) toggleSelectMode() {
 	a.selecting = !a.selecting
+	a.touch()
 	a.selected = map[int64]*netease.Track{}
 	a.selectAnchor = -1
 	a.redraw()
@@ -41,6 +42,7 @@ func (a *app) toggleSelect(tr *netease.Track) {
 	} else {
 		a.selected[tr.ID] = tr
 	}
+	a.touch()
 }
 
 // rangeSelect marks the list's songs between the anchored row and this one,
@@ -52,6 +54,7 @@ func (a *app) rangeSelect(from, to int) {
 	for i := from; i <= to && i < len(a.selectTracks); i++ {
 		a.selected[a.selectTracks[i].ID] = &a.selectTracks[i]
 	}
+	a.touch()
 }
 
 // selectAll marks the list's songs, or none, whichever it does not hold.
@@ -66,12 +69,14 @@ func (a *app) selectAll() {
 	}
 	if all {
 		a.selected = map[int64]*netease.Track{}
+		a.touch()
 		return
 	}
 	// Else mark them all, by the list's pointers, as the rows hold them.
 	for i := range a.selectTracks {
 		a.selected[a.selectTracks[i].ID] = &a.selectTracks[i]
 	}
+	a.touch()
 }
 
 // downloadSelected takes the marked songs to the downloads.
@@ -85,6 +90,7 @@ func (a *app) downloadSelected() {
 	}
 	a.downloads().add(tracks)
 	a.selecting = false
+	a.touch()
 	a.selected = map[int64]*netease.Track{}
 	a.selectAnchor = -1
 }
@@ -93,14 +99,16 @@ func (a *app) downloadSelected() {
 // how many are marked, select all or none, and download them at once. It
 // comes with the select, which a song's menu offers, and goes with it.
 func (a *app) selectBar() {
-	if !a.selectPage() || !a.selecting {
-		return
-	}
-	p := a.pal
+	ui.DynamicOn(func() selectKey { return a.selectKey() }, func(selectKey) {
+		if !a.selectPage() || !a.selecting {
+			return
+		}
+		p := a.pal
 	// TODO(mygo 1.0): .Background(p.sidebar) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .BorderColor(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Row().Key("select-bar").Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(playerBarHeight), s.Height(48), s.Padding(0, 20, 0, 20), s.Gap(14), s.Align(s.Center), s.Background(p.sidebar), s.BorderColor(p.hairline), s.BorderWidth(0, 1, 0, 0)).Children(func() {
-		a.selectActions(false)
+		ui.Row().Key("select-bar").Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(playerBarHeight), s.Height(48), s.Padding(0, 20, 0, 20), s.Gap(14), s.Align(s.Center), s.Background(p.sidebar), s.BorderColor(p.hairline), s.BorderWidth(0, 1, 0, 0)).Children(func() {
+			a.selectActions(false)
+		})
 	})
 }
 
@@ -110,15 +118,31 @@ func (a *app) selectBar() {
 // at all there — a page could be put into selecting with no way to mark all
 // of it, to download, or to leave.
 func (a *app) selectBarPhone() {
-	if !a.selectPage() || !a.selecting {
-		return
-	}
-	p := a.pal
+	ui.DynamicOn(func() selectKey { return a.selectKey() }, func(selectKey) {
+		if !a.selectPage() || !a.selecting {
+			return
+		}
+		p := a.pal
 	// TODO(mygo 1.0): .Background(p.sidebar) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .BorderColor(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Row().Key("select-bar").Style(s.Width(s.Fill), s.Padding(8, 12), s.Gap(8), s.Align(s.Center), s.Background(p.sidebar), s.BorderColor(p.hairline), s.BorderWidth(0, 1, 0, 0)).Children(func() {
-		a.selectActions(true)
+		ui.Row().Key("select-bar").Style(s.Width(s.Fill), s.Padding(8, 12), s.Gap(8), s.Align(s.Center), s.Background(p.sidebar), s.BorderColor(p.hairline), s.BorderWidth(0, 1, 0, 0)).Children(func() {
+			a.selectActions(true)
+		})
 	})
+}
+
+// selectKey is what the select's bar is built for: whether the list is
+// selecting, the page, and which of its songs are marked.
+type selectKey struct {
+	on    bool
+	page  route
+	marks int
+}
+
+func (a *app) selectKey() selectKey {
+	// The marks are not a signal of their own: what the bar says of them
+	// moves as a page is built again, which touch() counts.
+	return selectKey{a.selecting, a.pageSig.Get(), len(a.selected) + a.dataSig.Get()}
 }
 
 // selectActions is what both bars hold: what is marked, the two ways to mark

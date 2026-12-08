@@ -154,6 +154,7 @@ func (a *app) playFM() {
 		a.radioStarting = ""
 		if len(tracks) == 0 {
 			a.toast = "私人 FM 暂时无法播放，请稍后再试"
+			a.showToast()
 			return
 		}
 		a.pl.PlayRadio(name, tracks, feed)
@@ -166,6 +167,7 @@ func (a *app) playFM() {
 func (a *app) playSimilar(tr *netease.Track) {
 	if tr.Local() || tr.Cloud || tr.ProgramID != 0 {
 		a.toast = "这首歌暂时找不到相似的歌"
+		a.showToast()
 		return
 	}
 	name := similarRadio(tr.ID)
@@ -185,6 +187,7 @@ func (a *app) playSimilar(tr *netease.Track) {
 		a.radioStarting = ""
 		if len(more) == 0 {
 			a.toast = "暂时找不到相似的歌，请稍后再试"
+			a.showToast()
 			return
 		}
 		// The song it goes on from may be the one playing: the queue then
@@ -219,6 +222,7 @@ func (a *app) playScene(s netease.Scene) {
 		a.radioStarting = ""
 		if len(tracks) == 0 {
 			a.toast = s.Title + "暂时无法播放，请稍后再试"
+			a.showToast()
 			return
 		}
 		a.pl.PlayRadio(name, tracks, feed)
@@ -238,6 +242,7 @@ func (a *app) exitRadio() {
 		label = "私人 FM"
 	}
 	a.toast = "已退出" + label
+	a.showToast()
 }
 
 // trashFM skips the song playing on the FM, which plays it no more.
@@ -262,6 +267,7 @@ func (a *app) startHeartMode() {
 	pid := a.likedPlaylist()
 	if pid == 0 {
 		a.toast = "喜欢一些歌曲后，即可开启心动模式"
+		a.showToast()
 		return
 	}
 	if a.pl.Radio() == heartRadio {
@@ -299,6 +305,7 @@ func (a *app) startHeartMode() {
 			a.radioStarting = ""
 			if seed == nil || err != nil {
 				a.toast = "心动模式暂时无法开启，请稍后再试"
+				a.showToast()
 				return
 			}
 			more = playable(more)

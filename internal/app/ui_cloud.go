@@ -259,10 +259,13 @@ func (a *app) uploadCloud() {
 			switch {
 			case done > 0 && failed > 0:
 				a.toast = fmt.Sprintf("已上传 %d 首，%d 首失败", done, failed)
+				a.showToast()
 			case done > 0:
 				a.toast = fmt.Sprintf("已上传 %d 首到云盘", done)
+				a.showToast()
 			default:
 				a.toast = "上传失败，请稍后再试"
+				a.showToast()
 			}
 			a.refreshCloud()
 		})
@@ -326,9 +329,11 @@ func (a *app) deleteCloud(tr *netease.Track) {
 		a.post(func() {
 			if err != nil {
 				a.toast = "删除失败，请稍后再试"
+				a.showToast()
 				return
 			}
 			a.toast = "已从云盘删除"
+			a.showToast()
 			a.cloudTracks = removeTrack(a.cloudTracks, tr.ID)
 			a.cloudTotal = max(a.cloudTotal-1, len(a.cloudTracks))
 		})

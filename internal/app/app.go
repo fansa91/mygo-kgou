@@ -102,6 +102,7 @@ type app struct {
 	recentAt  int64
 	recentDue bool     // a write of them is due
 	toast     string   // a message to show once
+	toastSig  *ui.Signal[string] // the message as the view shows it
 	picked    pickedUp // the song a login picked up, waiting to play
 
 	// The episodes the listener likes, and doesn't, as far as NetEase has
@@ -433,6 +434,7 @@ func (a *app) initSignals() {
 	a.pageSig = ui.NewSignal(route{})
 	a.dataSig = ui.NewSignal(0)
 	a.navSig = ui.NewSignal(0)
+	a.toastSig = ui.NewSignal("")
 	a.npSig = ui.NewSignal(npPhase{settled: true})
 	a.npPaneSig = ui.NewSignal(paneLyrics)
 	a.npPager = ui.NewSignal(0)
@@ -572,4 +574,11 @@ func Run() error {
 	mygo.App.OnWindowAllClosed(func() {})
 	mygo.App.OnActivate(func(bool) { a.showMain() })
 	return mygo.App.Run()
+}
+
+// showToast shows the message the app just set, once.
+func (a *app) showToast() {
+	if a.toastSig != nil {
+		a.toastSig.Set(a.toast)
+	}
 }

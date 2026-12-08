@@ -85,6 +85,7 @@ func (a *app) openRankVol(pl *netease.Playlist, v netease.RankVol) {
 			if err != nil {
 				delete(a.rankVolAt, pl.ID)
 				a.toast = "读取往期榜单失败，请稍后再试"
+				a.showToast()
 				return
 			}
 			a.rankVolPl[pl.ID] = p
