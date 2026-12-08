@@ -19,10 +19,12 @@ func TestMinePlaylistsSwitchBetweenMadeAndSaved(t *testing.T) {
 	a.saved = []netease.Playlist{{ID: 21, Name: "别人做的歌单"}}
 	a.mineLoaded = true
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("我的"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 
 	if !tt.HasText("创建 1") || !tt.HasText("收藏 1") {
@@ -87,10 +89,12 @@ func TestMinePlaylistsEmptyView(t *testing.T) {
 	a.mineLoaded = true
 	a.saved = []netease.Playlist{{ID: 21, Name: "别人做的歌单"}}
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("我的"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("还没有创建歌单") {
 		t.Fatalf("the empty view says nothing: %v", tt.Texts())
@@ -116,10 +120,12 @@ func TestPhoneSelectBarShowsWithTheSelect(t *testing.T) {
 	a.playlists[9] = &netease.Playlist{ID: 9, Name: "歌单", Tracks: tracks}
 	a.selectTracks = tracks
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	// The select opens on the page shown, once it is the one shown: a page
 	// arriving clears the select it left.
 	a.toggleSelectMode()
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("点歌曲勾选，或全选") {
 		t.Fatalf("the select has no bar on a phone: %v", tt.Texts())

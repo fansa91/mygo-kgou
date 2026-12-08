@@ -66,7 +66,7 @@ func TestNowPlayingFrameBudget(t *testing.T) {
 	// Its rows still, the wall asks for no more than the lyrics beside it
 	// do: it moves only as it is moved.
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
-	a.nowPlaying, a.npPane = true, paneLyrics
+	a.setNowPlaying(true); a.setPane(paneLyrics)
 	lyricsFrames := framesAt(a, tt, 12*time.Second)
 	a.npPane = paneWall
 	if n := framesAt(a, tt, 12*time.Second); n > lyricsFrames+3 {
@@ -91,8 +91,10 @@ func TestBackdropFadeEnds(t *testing.T) {
 	a.art.art[netease.Sized("b", 600)+"#backdrop"] = &artwork{tint: style.RGB(40, 40, 200)}
 	q := a.pl.Queue()
 	q[1].Album.PicURL, q[2].Album.PicURL = "a", "b"
+	a.touch()
 	tt.Frame()
 	a.pl.Next()
+	a.touch()
 	tt.Frame()
 	if a.backdropCache.before == nil {
 		t.Fatal("the backdrop changed songs without fading")

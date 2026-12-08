@@ -36,8 +36,10 @@ func TestGoldenPhoneSearch(t *testing.T) {
 	a.phoneSelectTab(1)
 	a.route = route{page: pageSearch, query: "晴天", kind: netease.SearchSongs}
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	tt.Advance(time.Second)
+	a.touch()
 	tt.Frame()
 	golden.Match(t, tt, "testdata/golden-phone-search.png", goldenTol)
 }

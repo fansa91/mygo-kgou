@@ -73,6 +73,9 @@ type app struct {
 	// network, a tab switched, a filter typed. The 1.0 view runs once, so the
 	// page's body follows this and is built anew when it moves.
 	dataSig *ui.Signal[int]
+	// navSig counts the listener's playlists as they come and go: the
+	// sidebar's lists follow it, apart from what the pages show.
+	navSig *ui.Signal[int]
 
 	// stack is the native navigation stack on phones, kept in step with
 	// route/history. It is nil on desktops and in tests, where pages are
@@ -370,6 +373,15 @@ func (a *app) post(fn func()) {
 // touch says what the pages show has changed: a page arrived, a tab was
 // switched, a filter typed. The views build a page's body again to show it,
 // as the 1.0 view itself runs once.
+// touchNav says the listener's playlists have changed: one renamed, made,
+// deleted, kept or let go. The sidebar builds its lists again to show it.
+func (a *app) touchNav() {
+	if a.navSig == nil {
+		return
+	}
+	a.navSig.Set(a.navSig.Peek() + 1)
+}
+
 func (a *app) touch() {
 	if a.dataSig == nil {
 		return
@@ -420,6 +432,7 @@ func (a *app) initSignals() {
 	a.refresh = ui.NewSignal(false)
 	a.pageSig = ui.NewSignal(route{})
 	a.dataSig = ui.NewSignal(0)
+	a.navSig = ui.NewSignal(0)
 	a.npSig = ui.NewSignal(npPhase{settled: true})
 	a.npPaneSig = ui.NewSignal(paneLyrics)
 	a.npPager = ui.NewSignal(0)

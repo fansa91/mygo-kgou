@@ -27,10 +27,12 @@ func TestArtistTabsOnAPhone(t *testing.T) {
 	a.artists[12] = d
 	a.open(route{page: pageArtist, id: 12})
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("专辑"); err != nil {
 		t.Fatalf("the page offers no way to its albums: %v", err)
 	}
+	a.touch()
 	tt.Frame()
 	if a.artistTab != artistAlbums {
 		t.Errorf("choosing 专辑 left the page on tab %d", a.artistTab)
@@ -61,11 +63,13 @@ func TestChartVolsOnAPhone(t *testing.T) {
 	a.rankVols[5] = []netease.RankVol{{ID: 11, Name: "第 50 期", Date: "12-01"}}
 	a.open(route{page: pagePlaylist, id: 5})
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 
 	if err := tt.Click("往期"); err != nil {
 		t.Fatalf("the chart offers no past numbers: %v", err)
 	}
+	a.touch()
 	tt.Frame()
 	// The sheet slides up from the foot: its rows are off screen until it
 	// has come.
@@ -95,9 +99,10 @@ func TestStageChoicesOnAPhone(t *testing.T) {
 	a := phoneApp(t)
 	a.settings = defaultSettings()
 	a.pl.Cue([]netease.Track{{ID: 7, Name: "宝船", Duration: 200000}})
-	a.nowPlaying, a.npPane = true, paneStage
+	a.setNowPlaying(true); a.setPane(paneStage)
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.SetInsets(44, 0, 34, 0)
+	a.touch()
 	tt.Frame()
 
 	if err := tt.Click("律动效果"); err != nil {

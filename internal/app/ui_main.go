@@ -63,16 +63,23 @@ func (a *app) view() {
 	// In the window's Overlay, so a phone's Now Playing fills the screen
 	// past the bars rather than between them (see nowPlayingLayer).
 	a.nowPlayingLayer()
-	a.loginDialog()
-	a.playlistNameDialog()
-	a.deletePlaylistDialog()
-	a.descDialog()
-	a.songSheetView()
-	a.historySheetView()
-	a.playlistSheetView()
-	a.rankVolSheetView()
-	a.stageMenuView()
-	a.searchFilterDrawer()
+	// The dialogs and sheets hang off one box of their own, made at the top of
+	// the view and never made again: a layer remembers where it was opened
+	// from, and one opened from a page that is built anew with it would go
+	// with that page.
+	host := ui.Box().Style(s.Width(1), s.Height(1))
+	host.Children(func() {
+		a.loginDialog()
+		a.playlistNameDialog()
+		a.deletePlaylistDialog()
+		a.descDialog()
+		a.songSheetView()
+		a.historySheetView()
+		a.playlistSheetView()
+		a.rankVolSheetView()
+		a.stageMenuView()
+		a.searchFilterDrawer()
+	})
 	if a.toast != "" {
 		c.Toast(a.toast)
 		a.toast = ""
@@ -294,8 +301,14 @@ func (a *app) sidebar() {
 			if a.searched.query != "" {
 				a.navItem(iconSearch, "搜索结果", a.searched)
 			}
-			a.myPlaylists("我的歌单", a.mine, true, &a.mineCollapsed)
-			a.myPlaylists("收藏的歌单", a.saved, false, &a.savedCollapsed)
+			// The lists are built again as their playlists come and go, or as
+			// one is renamed: the sidebar itself is made once.
+			ui.DynamicOn(func() navListKey {
+				return navListKey{a.navSig.Get(), a.pageSig.Get(), a.nowPlaying}
+			}, func(navListKey) {
+				a.myPlaylists("我的歌单", a.mine, true, &a.mineCollapsed)
+				a.myPlaylists("收藏的歌单", a.saved, false, &a.savedCollapsed)
+			})
 		})
 
 		// What plays, as a card at the foot of the sidebar, over who listens.
@@ -469,6 +482,14 @@ func (a *app) pageTop() {
 			}
 		})
 	})
+}
+
+// navListKey is what the sidebar's lists are built for: the playlists as they
+// change, and the page, which one of them lights.
+type navListKey struct {
+	v     int
+	page  route
+	npOpen bool
 }
 
 // navKey is how much there is to go back to, or forward to: the two buttons

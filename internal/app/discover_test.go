@@ -139,6 +139,7 @@ func TestSceneCardsStartTheRadio(t *testing.T) {
 	}
 	// Tall enough for the scenes, which sit under the FM's card.
 	tt := ui.NewTester(a.view, 1200, 1400)
+	a.touch()
 	tt.Frame()
 	for _, want := range []string{"场景电台", "车载", "助眠", "路上的歌 · 120 首"} {
 		if !tt.HasText(want) {
@@ -176,6 +177,7 @@ func TestRankingPageListsThePlatforms(t *testing.T) {
 	tr := netease.Track{ID: 7, Name: "晴天", Artists: []netease.Artist{{Name: "周杰伦"}}, Duration: 200000}
 	a.openRanking(&tr)
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if got := wait(t, asked, "the record"); got != 7 {
 		t.Fatalf("asked for the record of %d", got)
@@ -190,6 +192,7 @@ func TestRankingPageListsThePlatforms(t *testing.T) {
 			{Name: "QQ音乐", Rank: 4, Times: 6, Last: "2024-05-30"},
 		},
 	}
+	a.touch()
 	tt.Frame()
 	for _, want := range []string{"歌曲成绩单", "晴天", "周杰伦", "已上榜 6/17",
 		"上榜明细", "酷狗", "最高第 12 名", "在榜 9 次", "2024/06/01", "QQ音乐", "最高第 4 名"} {
@@ -200,6 +203,7 @@ func TestRankingPageListsThePlatforms(t *testing.T) {
 
 	// A song that never charted says so.
 	a.ranking = &netease.Ranking{Song: tr, Platforms: nil}
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("这首还没有上榜记录") {
 		t.Error("a song that never charted does not say so")
@@ -236,6 +240,7 @@ func TestRankVolsShowAPastNumber(t *testing.T) {
 	}
 	a.route = route{page: pagePlaylist, id: 42}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if got := wait(t, read, "the chart's numbers"); got != 42 {
 		t.Fatalf("asked for the numbers of chart %d", got)
@@ -243,6 +248,7 @@ func TestRankVolsShowAPastNumber(t *testing.T) {
 	// As the numbers land, which post drops without a window.
 	delete(a.rankVolBusy, 42)
 	a.rankVols[42] = []netease.RankVol{{ID: 177447, Name: "321期", Date: "2024-06-01"}}
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("往期"); err != nil {
 		t.Fatal(err)
@@ -259,6 +265,7 @@ func TestRankVolsShowAPastNumber(t *testing.T) {
 		ID: 42, Name: "飙升榜", Description: "321期",
 		Tracks: []netease.Track{{ID: 5, Name: "那天的歌", Duration: 200000}},
 	}
+	a.touch()
 	tt.Frame()
 	for _, want := range []string{"榜单 · 321期", "那天的歌", "回到最新"} {
 		if !tt.HasText(want) {
@@ -310,6 +317,7 @@ func TestCommentWordsFilterTheComments(t *testing.T) {
 		words: []string{"青春", "回忆"}, wordsFor: 2,
 	}
 	a.npPane = paneComments
+	a.touch()
 	tt.Frame()
 	for _, want := range []string{"全部", "青春", "回忆"} {
 		if !tt.HasText(want) {
@@ -328,6 +336,7 @@ func TestCommentWordsFilterTheComments(t *testing.T) {
 	}
 	// As the answer lands, which post drops without a window.
 	a.comments.hot = commentPage{loaded: true, total: 3, list: []netease.Comment{{ID: 9, Content: "那年夏天"}}}
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("含「青春」的评论 3") {
 		t.Errorf("the page is not the one word's: %q", tt.Texts())
@@ -354,6 +363,7 @@ func TestCommentWordWithNoComments(t *testing.T) {
 		words: []string{"青春"}, wordsFor: 2,
 	}
 	a.npPane = paneComments
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("没有含「青春」的评论") {
 		t.Fatal("a word with no comments does not say so")
@@ -384,6 +394,7 @@ func TestMovingAPlaylistAsksTheService(t *testing.T) {
 	a.homeLoading = true
 	a.route = route{page: pageHome}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	for _, item := range []string{"上移", "下移"} {
 		if err := tt.RightClick("睡前"); err != nil {
@@ -398,6 +409,7 @@ func TestMovingAPlaylistAsksTheService(t *testing.T) {
 	}
 	// The refusal lands, which post drops without a window.
 	a.toast = "排序失败，请稍后再试"
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("排序失败") {
 		t.Error("a refused move says nothing")

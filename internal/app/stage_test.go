@@ -11,7 +11,7 @@ import (
 // choosing 流光 goes back to the classic.
 func TestStageStyleMenu(t *testing.T) {
 	a, tt, _ := playingApp()
-	a.nowPlaying, a.npPane = true, paneStage
+	a.setNowPlaying(true); a.setPane(paneStage)
 	a.pl.Seek(2 * time.Second)
 	tt.Frame()
 	for _, c := range []struct{ item, want string }{{"云阶", "partita"}, {"倾诉", "tilt"}, {"流光", ""}} {
@@ -32,8 +32,9 @@ func TestStageStyleMenu(t *testing.T) {
 // the style.
 func TestStageSparksMenu(t *testing.T) {
 	a, tt, _ := playingApp()
-	a.nowPlaying, a.npPane = true, paneStage
+	a.setNowPlaying(true); a.setPane(paneStage)
 	a.settings.StageStyle = "tilt"
+	a.touch()
 	tt.Frame()
 	for _, want := range []bool{true, false} {
 		if err := tt.Click("律动效果"); err != nil {

@@ -31,6 +31,7 @@ func TestAlbumPageShowsItsSongs(t *testing.T) {
 	a.settings = defaultSettings()
 	a.open(route{page: pageAlbum, id: 7})
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 
 	select {
@@ -50,6 +51,7 @@ func TestAlbumPageShowsItsSongs(t *testing.T) {
 			{ID: 2, Name: "浮夸", Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}}, Duration: 200000},
 		},
 	}
+	a.touch()
 	tt.Frame()
 	for _, want := range []string{"演示专辑", "富士山下", "浮夸"} {
 		if !tt.HasText(want) {
@@ -79,6 +81,7 @@ func TestAlbumPageAsksAgainWhenItFails(t *testing.T) {
 	a.settings = defaultSettings()
 	a.open(route{page: pageAlbum, id: 9})
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	select {
 	case <-asked:

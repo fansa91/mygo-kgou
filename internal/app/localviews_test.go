@@ -70,10 +70,12 @@ func TestLocalPageOpensAnArtist(t *testing.T) {
 	a := localLibrary(t)
 	a.localTab = localTabArtists
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("周杰伦"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if a.localPickRef != "artist:周杰伦" {
 		t.Fatalf("picked %q", a.localPickRef)
@@ -102,10 +104,12 @@ func TestLocalPageOpensAnAlbum(t *testing.T) {
 	a := localLibrary(t)
 	a.localTab = localTabAlbums
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("叶惠美"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if got, want := a.localPickRef, "album:叶惠美\x1f周杰伦"; got != want {
 		t.Fatalf("picked %q, want %q", got, want)
@@ -131,6 +135,7 @@ func TestLocalPageFiltersTheOtherViews(t *testing.T) {
 	a.localTab = localTabAlbums
 	a.localFilter.Set("林俊杰")
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("第二天堂") {
 		t.Error("the album of the song the filter matches is missing")

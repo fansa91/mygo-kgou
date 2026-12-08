@@ -19,6 +19,7 @@ func TestScrollEdgesFollowContent(t *testing.T) {
 		a.featured = append(a.featured, netease.Playlist{ID: int64(i + 1), Name: "歌单"})
 	}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if a.underTop {
 		t.Error("top edge shows before scrolling")
@@ -43,6 +44,7 @@ func TestShortPageHasNoEdges(t *testing.T) {
 	a.settings = defaultSettings()
 	a.featured = []netease.Playlist{{ID: 1, Name: "歌单"}}
 	tt := ui.NewTester(a.view, 1200, 1400)
+	a.touch()
 	tt.Frame()
 	if a.underTop || a.underBottom {
 		t.Errorf("edges on a page that fits: top %v bottom %v", a.underTop, a.underBottom)
@@ -61,8 +63,10 @@ func TestAccountMenuKeepsPlayerEdge(t *testing.T) {
 		a.featured = append(a.featured, netease.Playlist{ID: int64(i + 1), Name: "歌单"})
 	}
 	tt := ui.NewTester(a.view, 1000, 700)
+	a.touch()
 	tt.Frame()
 	tt.Advance(time.Second)
+	a.touch()
 	tt.Frame()
 	// The player's foot, right of where the menu's shadow reaches.
 	bar := func() *image.RGBA {

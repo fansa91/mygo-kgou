@@ -18,7 +18,13 @@ type playlistSheet struct {
 
 // openPlaylistSheet asks for the actions of playlist pl.
 func (a *app) openPlaylistSheet(pl netease.Playlist) {
-	a.plSheet = playlistSheet{open: ui.NewSignal(true), pl: pl}
+	// The sheet the view holds is opened, not replaced: the 1.0 view runs
+	// once, and a signal it does not follow shows nothing.
+	if a.plSheet.open == nil {
+		a.plSheet.open = ui.NewSignal(false)
+	}
+	a.plSheet.pl = pl
+	a.plSheet.open.Set(true)
 	hapticImpact()
 }
 

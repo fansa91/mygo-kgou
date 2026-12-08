@@ -232,12 +232,25 @@ func (a *app) newPlaylist(tr *netease.Track) {
 		a.openLogin()
 		return
 	}
-	a.naming = nameDialog{open: ui.NewSignal(true), name: ui.NewSignal(""), add: tr}
+	// The dialog the view holds is set open, not replaced: the 1.0 view runs
+	// once, and a new signal would be one nothing watches.
+	a.askName("", tr, 0)
+}
+
+// askName fills the naming dialog's fields and opens it, keeping the signals
+// the view already follows.
+func (a *app) askName(name string, add *netease.Track, rename int64) {
+	if a.naming.open == nil || a.naming.name == nil {
+		a.naming.open, a.naming.name = ui.NewSignal(false), ui.NewSignal("")
+	}
+	a.naming.add, a.naming.rename, a.naming.busy = add, rename, false
+	a.naming.name.Set(name)
+	a.naming.open.Set(true)
 }
 
 // startRename asks for a new name for the listener's playlist pl.
 func (a *app) startRename(pl *netease.Playlist) {
-	a.naming = nameDialog{open: ui.NewSignal(true), name: ui.NewSignal(pl.Name), rename: pl.ID}
+	a.askName(pl.Name, nil, pl.ID)
 }
 
 // submitName makes the playlist named, or renames one: at once in the app,
@@ -297,7 +310,13 @@ func (a *app) submitName() {
 
 // confirmDelete asks whether to delete the listener's playlist pl.
 func (a *app) confirmDelete(pl *netease.Playlist) {
-	a.deleting = deleteDialog{open: ui.NewSignal(true), id: pl.ID, name: pl.Name}
+	// The dialog the view holds is opened, not replaced: the 1.0 view runs
+	// once, and a signal it does not follow shows nothing.
+	if a.deleting.open == nil {
+		a.deleting.open = ui.NewSignal(false)
+	}
+	a.deleting.id, a.deleting.name = pl.ID, pl.Name
+	a.deleting.open.Set(true)
 }
 
 // deleteChosen deletes the playlist the dialog asked about: at once from
@@ -344,6 +363,7 @@ func (a *app) setPlaylistName(id int64, name string) {
 	if pl := a.playlists[id]; pl != nil {
 		pl.Name = name
 	}
+	a.touchNav()
 }
 
 // addTo adds tr to the listener's playlist pid; a toast says how it went.

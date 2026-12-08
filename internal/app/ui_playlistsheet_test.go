@@ -114,6 +114,7 @@ func TestPlaylistSheetSavedOffersUnsave(t *testing.T) {
 	a.saved[0].Creator.UserID = 7
 	a.openPlaylistSheet(a.saved[0])
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("取消收藏") {
 		t.Errorf("收藏过的歌单没有取消收藏：%v", tt.Texts())

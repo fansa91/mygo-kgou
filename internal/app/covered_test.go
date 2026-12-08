@@ -28,6 +28,7 @@ func TestCoveredPageKeepsItsPlace(t *testing.T) {
 
 	for _, r := range []route{{page: pagePlaylist, id: 42}, {page: pageCharts}} {
 		a.open(r)
+		a.touch()
 		tt.Frame()
 		tt.Scroll(ui.Point{X: 700, Y: 400}, 0, 2400)
 		tt.Advance(time.Second)

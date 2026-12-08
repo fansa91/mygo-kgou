@@ -17,9 +17,11 @@ func TestBackAndForward(t *testing.T) {
 	charts, list := route{page: pageCharts}, route{page: pagePlaylist, id: 42}
 	a.open(charts)
 	a.open(list)
+	a.touch()
 	tt.Frame()
 
 	tt.Key(0, ui.KeyBack)
+	a.touch()
 	tt.Frame()
 	if a.route != charts {
 		t.Fatalf("back went to %+v", a.route)

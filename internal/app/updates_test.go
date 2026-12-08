@@ -38,6 +38,7 @@ func TestTurnOffUpdateChecks(t *testing.T) {
 	a.settings = defaultSettings()
 	a.updates = true
 	tt := ui.NewTester(a.settingsView, 560, 2000)
+	a.touch()
 	tt.Frame()
 	// The row's title is labelled as its switch is: click the switch, at
 	// the row's end.
@@ -61,6 +62,7 @@ func TestTurnOffUpdateChecks(t *testing.T) {
 	}
 	// It does turn on while the updater checks.
 	checks = true
+	a.touch()
 	tt.Frame()
 	toggle("自动下载并安装", "在后台下载新版本，下次打开时生效")
 	if !downloads {
@@ -77,6 +79,7 @@ func TestCheckForUpdatesFromSettings(t *testing.T) {
 	a.updates = true
 	a.profile = &netease.Profile{UserID: 1}
 	tt := ui.NewTester(a.settingsView, 560, 2000)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("检查更新"); err != nil {
 		t.Fatal(err)

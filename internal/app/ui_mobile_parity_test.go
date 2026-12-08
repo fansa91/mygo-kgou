@@ -58,6 +58,7 @@ func TestDesktopPagesKeepTheirHeading(t *testing.T) {
 	a := newTestApp()
 	a.route = route{page: pageDownloads}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if n := countText(tt, "下载管理"); n < 1 {
 		t.Errorf("the desktop says nothing of the page's name: %v", tt.Texts())
@@ -154,6 +155,7 @@ func TestDialogsFitANarrowPhone(t *testing.T) {
 	a := phoneApp(t)
 	a.naming = nameDialog{open: ui.NewSignal(true), name: ui.NewSignal("深夜循环")}
 	tt := ui.NewTester(a.view, 320, 568)
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("新建歌单") {
 		t.Fatalf("the dialog is not drawn: %v", tt.Texts())
@@ -181,6 +183,7 @@ func TestPhoneLocalGroupFits(t *testing.T) {
 	a.localTab = localTabAlbums
 	a.localPick("album:叶惠美\x1f周杰伦")
 	tt := ui.NewTester(a.view, 320, 568)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("播放全部"); err != nil {
 		t.Fatalf("the group's head has no play button in reach: %v", err)

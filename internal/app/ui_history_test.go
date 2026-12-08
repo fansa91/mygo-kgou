@@ -25,10 +25,12 @@ func discoverWithHistory(t *testing.T, history ...string) (*app, *ui.Tester) {
 	a.settings = defaultSettings()
 	a.settings.SearchHistory = history
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("发现"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	return a, tt
 }
@@ -139,10 +141,12 @@ func TestSearchHistoryRowTakesItselfOut(t *testing.T) {
 	a.settings = defaultSettings()
 	a.settings.SearchHistory = []string{"春日影", "迷星叫"}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("搜索"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 
 	if err := tt.Click("删除“春日影”"); err != nil {
@@ -170,10 +174,12 @@ func TestSearchHistoryPopupStaysInTheWindow(t *testing.T) {
 	}
 	const h = 800
 	tt := ui.NewTester(a.view, 1200, float32(h))
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("搜索"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	// The panel is labeled with what its list is, so its box is the box the
 	// searches are shown in.

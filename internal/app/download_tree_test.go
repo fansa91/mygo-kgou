@@ -162,6 +162,7 @@ func TestPhoneSettingsChangeWhereDownloadsGo(t *testing.T) {
 	a.phoneSelectTab(3)
 	a.open(route{page: pageSettings})
 	tt := ui.NewTester(a.view, 390, 2400) // tall enough to build every group
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("下载位置") {
 		t.Fatalf("the settings have no download folder: %v", tt.Texts())

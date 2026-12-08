@@ -37,6 +37,7 @@ func TestPhoneTypingOffersSearchesNotResults(t *testing.T) {
 	}
 	// What the box answered, in the frame after the pause.
 	a.suggestions = suggestState{query: "周杰", words: []string{"周杰伦", "周杰伦 晴天"}}
+	a.touch()
 	tt.Frame()
 	for _, want := range []string{"搜索“周杰”", "周杰伦 晴天"} {
 		if !tt.HasText(want) {
@@ -57,11 +58,13 @@ func TestPhoneChoosingAnOfferedSearch(t *testing.T) {
 	a, tt := discoverWithHistory(t, "周杰伦")
 	typedIn(t, tt, "周杰")
 	a.suggestions = suggestState{query: "周杰", words: []string{"周杰伦", "周杰伦 晴天"}}
+	a.touch()
 	tt.Frame()
 
 	if err := tt.Click("周杰伦 晴天"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if a.route.page != pageSearch || a.route.query != "周杰伦 晴天" {
 		t.Fatalf("the search did not open: %v", a.route)
@@ -82,9 +85,11 @@ func TestDesktopChoosingAnOfferedSearch(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	typedIn(t, tt, "周杰")
 	a.suggestions = suggestState{query: "周杰", words: []string{"周杰伦", "周杰伦 晴天"}}
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("周杰伦 晴天") {
 		t.Fatalf("the popup offers no searches: %v", tt.Texts())
@@ -92,6 +97,7 @@ func TestDesktopChoosingAnOfferedSearch(t *testing.T) {
 	if err := tt.Click("周杰伦 晴天"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if a.route.page != pageSearch || a.route.query != "周杰伦 晴天" || a.query.Get() != "周杰伦 晴天" {
 		t.Fatalf("searched %v, field %q", a.route, a.query)

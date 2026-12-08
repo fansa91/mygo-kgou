@@ -52,6 +52,7 @@ func TestSearchPageSearchesAsYouType(t *testing.T) {
 	a.liveSearched(d, d.gen, netease.SearchResult{Songs: d.res.Songs, Total: 2}, nil)
 	d.res.Songs = []netease.Track{{ID: 1, Name: "晴天"}, {ID: 2, Name: "晴天 (Live)"}}
 	d.page.loaded = true
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("晴天 (Live)") {
 		t.Fatal("the page does not list what the search found")
@@ -86,6 +87,7 @@ func TestSearchPageSearchesAsYouType(t *testing.T) {
 	// And the new ones replace them, rather than joining them.
 	d = a.searches[a.route]
 	a.liveSearched(d, d.gen, netease.SearchResult{Songs: []netease.Track{{ID: 9, Name: "晴天"}}, Total: 1}, nil)
+	a.touch()
 	tt.Frame()
 	if d.res.Len() != 1 {
 		t.Errorf("the page holds %d songs", d.res.Len())
@@ -199,6 +201,7 @@ func TestFailedLiveSearchDropsTheLastQuery(t *testing.T) {
 	a.liveFire("稻香")
 	d = a.searches[a.route]
 	a.liveSearched(d, d.gen, netease.SearchResult{}, errors.New("offline"))
+	a.touch()
 	tt.Frame()
 	if tt.HasText("晴天") {
 		t.Error("the song of the last query is still under this one")

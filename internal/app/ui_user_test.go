@@ -17,10 +17,12 @@ func TestPhoneMineOpensTheLikedSongs(t *testing.T) {
 	a.mine = []netease.Playlist{{ID: 530, Name: "我喜欢的音乐", SpecialType: 5}}
 	a.playlists[530] = &netease.Playlist{ID: 530, Name: "我喜欢的音乐", SpecialType: 5}
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("我的"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("我喜欢的"); err != nil {
 		t.Fatal(err)

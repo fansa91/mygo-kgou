@@ -193,7 +193,14 @@ func (a *app) openLogin() {
 	if phone == nil {
 		phone, sms = ui.NewSignal(""), ui.NewSignal("")
 	}
-	a.login = loginState{open: ui.NewSignal(true), gen: a.login.gen + 1, phone: phone, sms: sms}
+	// The dialog the view holds is opened, not replaced: the 1.0 view runs
+	// once, and a signal it does not follow shows nothing.
+	if a.login.open == nil {
+		a.login.open = ui.NewSignal(false)
+	}
+	a.login.gen++
+	a.login.phone, a.login.sms = phone, sms
+	a.login.open.Set(true)
 	gen := a.login.gen
 	debugLog("open, gen %d, mode %d", gen, a.login.mode)
 	go func() {
@@ -734,6 +741,7 @@ func (a *app) myPlaylists(title string, lists []netease.Playlist, mine bool, col
 		// TODO(mygo 1.0): this handler changes *collapsed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		b.OnClick(func() {
 			*collapsed = !*collapsed
+			a.touchNav()
 		})
 		b.Expanded(!*collapsed)
 		b.Style(style.Hover(style.Background(p.hover)))

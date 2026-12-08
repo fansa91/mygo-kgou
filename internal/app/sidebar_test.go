@@ -24,6 +24,7 @@ func TestSidebarPlaylistCollapse(t *testing.T) {
 			a.pl.Cue(a.playlists[10].Tracks)
 			before := a.route
 			tt := ui.NewTester(a.view, 1200, 800)
+			a.touch()
 			tt.Frame()
 
 			if err := tt.Click(tc.header); err != nil {

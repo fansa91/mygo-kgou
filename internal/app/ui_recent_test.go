@@ -84,6 +84,7 @@ func TestRecentIsAPlaylistTheAppShows(t *testing.T) {
 	}
 	a.open(route{page: pagePlaylist, id: recentID})
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("最近播放") {
 		t.Errorf("the page is not named 最近播放: %v", tt.Texts())

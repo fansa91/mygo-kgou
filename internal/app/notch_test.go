@@ -119,6 +119,7 @@ func TestFirstUseFrames(t *testing.T) {
 	main := ui.NewTester(a.view, 1200, 800) // for the app's colors
 	main.Frame()
 	tt := ui.NewTester(n.view, n.winW, n.winH)
+	a.touch()
 	tt.Frame()
 	n.greet()
 	for _, ms := range []int{120, 600} {

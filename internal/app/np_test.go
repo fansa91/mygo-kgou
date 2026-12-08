@@ -19,6 +19,7 @@ func TestNowPlayingClosesAsOneLayer(t *testing.T) {
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.SetDark(false)
 	a.setNowPlaying(true)
+	a.touch()
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -53,9 +54,11 @@ func TestQueueStaysAsATrackIsPlayed(t *testing.T) {
 		tracks = append(tracks, netease.Track{ID: int64(i + 1), Name: fmt.Sprintf("歌%02d", i), Duration: 200000})
 	}
 	a.pl.Cue(tracks)
-	a.nowPlaying, a.npPane = true, paneQueue
+	a.setNowPlaying(true); a.setPane(paneQueue)
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("歌05"); err != nil {
 		t.Fatal(err)
@@ -92,8 +95,10 @@ func TestPrevGoesBackASong(t *testing.T) {
 	a.pl.Hold(30 * time.Second)
 	a.setNowPlaying(true)
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	tt.Advance(time.Second)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("上一首"); err != nil {
 		t.Fatal(err)
@@ -116,6 +121,7 @@ func TestNowPlayingHoldsStillWithoutBadge(t *testing.T) {
 	var at []float32
 	for _, st := range []*netease.Stream{{Level: "lossless"}, nil} {
 		a.pl.SetStream(st)
+		a.touch()
 		tt.Frame()
 		tt.Advance(time.Second)
 		tt.Frame()
@@ -148,12 +154,14 @@ func TestCmdNumberChoosesTab(t *testing.T) {
 		a.pl.SetLyrics(nil)
 		a.setNowPlaying(true)
 		tt := ui.NewTester(a.view, 1200, 800)
+		a.touch()
 		tt.Frame()
 		for i, n := range c.keys {
 			if n == 0 {
 				n = len(a.npTabs())
 			}
 			tt.Key(ui.Cmd, ui.Key1+ui.Key(n-1))
+			a.touch()
 			tt.Frame()
 			if a.npPane != c.panes[i] {
 				t.Errorf("%s: ⌘%d chose pane %d, want %d", c.track.Name, n, a.npPane, c.panes[i])
@@ -174,8 +182,10 @@ func TestNowPlayingTabsStayPut(t *testing.T) {
 	a.setNowPlaying(true)
 	tt := ui.NewTester(a.view, 1200, 800)
 	settle := func() {
+		a.touch()
 		tt.Frame()
 		tt.Advance(time.Second)
+		a.touch()
 		tt.Frame()
 	}
 	settle()

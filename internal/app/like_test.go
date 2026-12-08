@@ -30,6 +30,7 @@ func TestLikeFromPlayerBar(t *testing.T) {
 	a.pl.SetLyrics(nil)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Advance(time.Second)
+	a.touch()
 	tt.Frame()
 
 	if err := tt.Click("喜欢"); err != nil {
@@ -75,6 +76,7 @@ func TestLikeEpisode(t *testing.T) {
 	a.pl.Cue([]netease.Track{{ID: 13, Name: "第一期", ProgramID: 3, PodcastID: 5, Duration: 600000}})
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Advance(time.Second)
+	a.touch()
 	tt.Frame()
 	if ids := wait(t, asked, "whether the episode is liked"); !slices.Equal(ids, []int64{3}) {
 		t.Fatalf("asked of %v", ids)
@@ -142,6 +144,7 @@ func TestLikeEpisodeRow(t *testing.T) {
 	a.setProgramLiked(40, true)
 	a.open(route{page: pagePodcast, id: 5})
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if _, ok := tt.Find("取消喜欢"); !ok {
 		t.Fatal("the liked episode shows no heart")
@@ -180,6 +183,7 @@ func TestLikeBurstFrames(t *testing.T) {
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.SetDark(true)
 	tt.Advance(time.Second)
+	a.touch()
 	tt.Frame()
 	r, ok := tt.Find("喜欢")
 	if !ok {
@@ -195,6 +199,7 @@ func TestLikeBurstFrames(t *testing.T) {
 	for i, m := range moments {
 		tt.Advance(m*time.Millisecond - at)
 		at = m * time.Millisecond
+		a.touch()
 		tt.Frame()
 		img := tt.Image()
 		cx, cy := int((r.X+r.W/2)*scale), int((r.Y+r.H/2)*scale)
@@ -232,7 +237,7 @@ func stageFrames(t *testing.T, style, path string) {
 		`[13010,4780](13010,660,0)从(13670,670,0)不(14340,30,0) (14370,480,0)主(14850,610,0)动(15460,30,0) (15490,330,0)示(15820,1070,0)弱
 [17790,1770](17790,170,0)我(17960,450,0)们(18410,290,0)的(18700,470,0)过(19170,390,0)去
 [30560,6580](30560,220,0)曾(30780,430,0)经(31210,340,0)的(31550,350,0)那(31900,470,0)些(32370,400,0)发(32770,320,0)生(33090,470,0)过(33560,30,0) (33590,210,0)的(33800,550,0)开(34350,250,0)心(34600,360,0)和(34960,640,0)难(35600,1500,0)过`, ""))
-	a.nowPlaying, a.npPane = true, paneStage
+	a.setNowPlaying(true); a.setPane(paneStage)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.SetDark(true)
 	tt.Advance(time.Second)
@@ -336,6 +341,7 @@ func TestSmokeFrames(t *testing.T) {
 		tt := ui.NewTester(a.view, 1000, 680)
 		tt.SetDark(dark)
 		tt.Advance(2 * time.Second)
+		a.touch()
 		tt.Frame()
 		r, ok := tt.Find("播放进度")
 		if !ok {
@@ -410,6 +416,7 @@ func TestVolumePopoverFrames(t *testing.T) {
 		a.volume.Set(0.63)
 		tt := ui.NewTester(a.view, 1000, 600)
 		tt.SetDark(dark)
+		a.touch()
 		tt.Frame()
 		r, ok := tt.Find("音量")
 		if !ok {
@@ -451,6 +458,7 @@ func TestSegmentedFrames(t *testing.T) {
 		tt := ui.NewTester(a.settingsView, 560, 640)
 		tt.SetScale(2)
 		tt.SetDark(dark)
+		a.touch()
 		tt.Frame()
 		r, ok := tt.Find("跟随系统")
 		if !ok {

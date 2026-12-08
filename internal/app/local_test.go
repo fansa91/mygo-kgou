@@ -65,6 +65,7 @@ func TestLocalPagePlaysTheFiles(t *testing.T) {
 	a.setLocal(tracks, skipped)
 	a.route = route{page: pageLocal}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 
 	if !tt.HasText("晴天") || !tt.HasText("江南") {
@@ -114,9 +115,11 @@ func TestLocalPageFilters(t *testing.T) {
 	a.setLocal(tracks, skipped)
 	a.route = route{page: pageLocal}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 
 	a.localFilter.Set("林俊杰")
+	a.touch()
 	tt.Frame()
 	if tt.HasText("晴天") {
 		t.Error("the filter kept a song by another artist")
@@ -174,6 +177,7 @@ func TestLocalSongHasNoCommentsTab(t *testing.T) {
 	a.npPane = paneComments
 	tt := ui.NewTester(a.view, 1200, 800)
 	a.setNowPlaying(true)
+	a.touch()
 	tt.Frame()
 	if a.npPane == paneComments {
 		t.Error("Now Playing kept the comments of a file")
@@ -318,6 +322,7 @@ func TestPhoneLocalAddsSongs(t *testing.T) {
 	a.localTracks = []netease.Track{{ID: 1, Name: "晴天", Path: song}}
 	a.route = route{page: pageLocal}
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("添加歌曲") {
 		t.Fatalf("the phone's local page has no way to add songs: %v", tt.Texts())
@@ -375,6 +380,7 @@ func TestPhoneLocalAddsSongsWithItsPicker(t *testing.T) {
 	a.localScanned, a.localScannedDir = time.Now(), a.settings.LocalDir
 	a.route = route{page: pageLocal}
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("添加歌曲"); err != nil {
 		t.Fatalf("the phone's local page has no way to add songs: %v", err)
@@ -404,6 +410,7 @@ func TestDesktopLocalPicksAFolder(t *testing.T) {
 	a.localScanned, a.localScannedDir = time.Now(), a.settings.LocalDir
 	a.route = route{page: pageLocal}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("选择文件夹") || tt.HasText("添加歌曲") {
 		t.Errorf("the desktop's local page does not pick a folder: %v", tt.Texts())
@@ -440,6 +447,7 @@ func TestPhoneLocalReadsAFolderInPlace(t *testing.T) {
 	a.settings = defaultSettings()
 	a.route = route{page: pageLocal}
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("选择文件夹") {
 		t.Fatalf("the phone's local page does not pick a folder: %v", tt.Texts())
@@ -524,6 +532,7 @@ func TestPhoneLocalLostTheFolder(t *testing.T) {
 	}
 	a.route = route{page: pageLocal}
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("重新选择") {
 		t.Errorf("the page does not ask for the folder again: %v", tt.Texts())

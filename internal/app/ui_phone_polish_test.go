@@ -23,8 +23,10 @@ func TestPhoneSearchKeepsTypingAfterTheFirstFind(t *testing.T) {
 	a.searches = map[route]*searchData{}
 	a.route = route{page: pageHome}
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	a.phoneSelectTab(1)
+	a.touch()
 	tt.Frame()
 
 	if err := tt.Click("搜索"); err != nil {
@@ -61,11 +63,14 @@ func TestPhoneBackFromResultsReturnsToDiscover(t *testing.T) {
 	a.searches = map[route]*searchData{}
 	a.route = route{page: pageHome}
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	a.phoneSelectTab(1)
+	a.touch()
 	tt.Frame()
 	a.live.draft.Set("晴天")
 	a.liveSearch("晴天")
+	a.touch()
 	tt.Frame()
 	if a.route.query != "晴天" {
 		t.Fatalf("没有搜：%+v", a.route)
@@ -130,6 +135,7 @@ func TestSheetKeepsToItsShareOfTheWindow(t *testing.T) {
 	}
 	a.songSheet.track = tr
 	a.songSheet.open.Set(true)
+	a.touch()
 	tt.Frame()
 	settleSheet(tt)
 
@@ -165,11 +171,13 @@ func TestSheetOpensTheCopyChoicesInASecondSheet(t *testing.T) {
 	tr := a.daily[0]
 	a.songSheet.track = tr
 	a.songSheet.open.Set(true)
+	a.touch()
 	tt.Frame()
 	settleSheet(tt)
 	if err := tt.Click("复制…"); err != nil {
 		t.Fatalf("点不到复制：%v", err)
 	}
+	a.touch()
 	tt.Frame()
 	settleSheet(tt)
 	if !a.songSheet.subOpen.Get() || a.songSheet.open.Get() {
@@ -191,6 +199,7 @@ func TestPhoneMineKeepsThePlaylistControlAtTheTop(t *testing.T) {
 	}
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.SetInsets(44, 0, 34, 0)
+	a.touch()
 	tt.Frame()
 	before, ok := tt.Find("歌单")
 	if !ok {
@@ -279,6 +288,7 @@ func TestPhoneQueueScrollsInItsSheet(t *testing.T) {
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.SetInsets(44, 0, 34, 0)
 	a.setNowPlaying(true)
+	a.touch()
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -347,6 +357,7 @@ func TestPhonePlayerHidesTheSystemBars(t *testing.T) {
 	a.route = route{page: pageHome}
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.SetInsets(44, 0, 34, 0)
+	a.touch()
 	tt.Frame()
 	if len(calls) != 0 {
 		t.Fatalf("还没打开播放页就动过系统栏：%+v", calls)
@@ -390,6 +401,7 @@ func TestPhonePlayerTakesAwayTheNativeTitleBar(t *testing.T) {
 	a.route = route{page: pageHome}
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.SetInsets(44, 0, 34, 0)
+	a.touch()
 	tt.Frame()
 	if len(calls) != 0 {
 		t.Fatalf("还没打开播放页就动过原生标题栏：%v", calls)
@@ -423,6 +435,7 @@ func TestPhoneChoosingAWordLeavesTheKeyboardDown(t *testing.T) {
 	a.live.reset("")
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.SetInsets(44, 0, 34, 0)
+	a.touch()
 	tt.Frame()
 
 	// The listener tapped the field first, as someone about to type does:

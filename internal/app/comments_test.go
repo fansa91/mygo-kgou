@@ -17,14 +17,17 @@ import (
 func TestCommentCountHoldsWhileLoading(t *testing.T) {
 	a, tt, _ := coverApp(t)
 	a.comments = commentState{track: 2, hot: commentPage{loaded: true, total: 128}}
+	a.touch()
 	tt.Frame()
 	a.pl.Next()
 	a.comments = commentState{track: 3, hot: commentPage{loading: true}}
+	a.touch()
 	tt.Frame()
 	if _, ok := tt.Find("评论 128"); !ok {
 		t.Fatal("the count went as the next song's loads")
 	}
 	a.comments.hot.loading, a.comments.hot.loaded, a.comments.hot.total = false, true, 96
+	a.touch()
 	tt.Frame()
 	if _, ok := tt.Find("评论 96"); !ok {
 		t.Error("the count did not change once loaded")
@@ -32,6 +35,7 @@ func TestCommentCountHoldsWhileLoading(t *testing.T) {
 	a.pl.Next()
 	a.comments = commentState{track: 1, hot: commentPage{loaded: true}}
 	tt.Advance(time.Second)
+	a.touch()
 	tt.Frame()
 	if _, ok := tt.Find("评论"); !ok {
 		t.Error("a song without comments shows a count")
@@ -55,6 +59,7 @@ func TestEpisodeComments(t *testing.T) {
 	a.setNowPlaying(true)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Advance(time.Second)
+	a.touch()
 	tt.Frame()
 	if thread := wait(t, asked, "the comments"); thread != "A_DJ_1_3" {
 		t.Fatalf("asked for the comments of %s", thread)
@@ -95,6 +100,7 @@ func TestLikeComment(t *testing.T) {
 		latest: commentPage{list: []netease.Comment{cm}},
 	}
 	a.npPane = paneComments
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("赞"); err != nil {
 		t.Fatal(err)
@@ -162,6 +168,7 @@ func TestCommentsShowWhatKuGouServes(t *testing.T) {
 	}
 	a.npPane = paneComments
 	tt.Advance(time.Second)
+	a.touch()
 	tt.Frame()
 
 	// The 精彩 page shows its own comments, and only those.
@@ -226,8 +233,10 @@ func TestWriteComment(t *testing.T) {
 		hot: commentPage{loaded: true, total: 1, list: []netease.Comment{{ID: 5, Content: "好听"}}},
 	}
 	a.npPane = paneComments
+	a.touch()
 	tt.Frame()
 	a.commentDraft().Set("循环了一整晚")
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("发送"); err != nil {
 		t.Fatal(err)
@@ -275,10 +284,12 @@ func TestReplyToComment(t *testing.T) {
 		hot: commentPage{loaded: true, total: 1, list: []netease.Comment{cm}},
 	}
 	a.npPane = paneComments
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("回复"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if !a.comments.answering || a.comments.answer.ID != 5 {
 		t.Fatalf("answering %+v", a.comments.answer)

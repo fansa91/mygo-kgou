@@ -29,7 +29,7 @@ func wallApp(t *testing.T, n, at int) (*app, *ui.Tester) {
 		a.pl.Jump(at)
 	}
 	a.pl.SetLyrics(nil)
-	a.nowPlaying, a.npPane = true, paneWall
+	a.setNowPlaying(true); a.setPane(paneWall)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	tt.Advance(time.Second)
@@ -88,6 +88,7 @@ func TestWallPlaysTheCoverSwaying(t *testing.T) {
 			x = r.X + r.W - 4
 		}
 		tt.ClickAt(ui.Point{X: x, Y: r.Y+r.H/2})
+		a.touch()
 		tt.Frame()
 		if got := a.pl.Current().Name; got != "歌005" {
 			t.Fatalf("clicked at its edge, swayed %v, played %s", sway, got)
@@ -166,6 +167,7 @@ func TestWallFrames(t *testing.T) {
 			a.art.art[netease.Sized(url, 240)] = &artwork{bmp: solidBitmap(colors[i%len(colors)]), tint: colors[i%len(colors)]}
 		}
 		tt.Advance(time.Second)
+		a.touch()
 		tt.Frame()
 		save := func(name string) {
 			f, _ := os.Create(filepath.Join(dir, name))

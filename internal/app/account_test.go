@@ -21,11 +21,13 @@ func TestAccountMenu(t *testing.T) {
 	a.settings = defaultSettings()
 	a.profile = &netease.Profile{UserID: 1, Nickname: "小明"}
 	tt := ui.NewTester(a.view, 1000, 700)
+	a.touch()
 	tt.Frame()
 
 	if err := tt.Click("小明"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if !a.accountOpen.Get() || !tt.HasText("退出登录") {
 		t.Fatalf("menu not open: %v", a.accountOpen)
@@ -66,12 +68,15 @@ func TestAccountMenuOpensOwnPage(t *testing.T) {
 	a.settings = defaultSettings()
 	a.profile = &netease.Profile{UserID: 42, Nickname: "小明"}
 	tt := ui.NewTester(a.view, 1000, 700)
+	a.touch()
 	tt.Frame()
 	tt.Click("小明")
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("我的主页"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if a.route.page != pageUser || a.route.id != 42 {
 		t.Fatalf("route = %+v, want the page of user 42", a.route)
@@ -140,6 +145,7 @@ func TestOthersPageHidesFollows(t *testing.T) {
 	a.profile = &netease.Profile{UserID: 1}
 	a.open(route{page: pageUser, id: 9})
 	tt := ui.NewTester(a.view, 1200, 1200)
+	a.touch()
 	tt.Frame()
 	if len(asked) > 0 {
 		t.Fatal("asked for what the listener follows")
@@ -201,9 +207,11 @@ func TestAccountMenuFrames(t *testing.T) {
 		a.profile = &netease.Profile{UserID: 1, Nickname: "小明"}
 		tt := ui.NewTester(a.view, 1000, 600)
 		tt.SetDark(dark)
+		a.touch()
 		tt.Frame()
 		tt.Click("小明")
 		tt.Advance(time.Second)
+		a.touch()
 		tt.Frame()
 		img := tt.Image()
 		s := float32(img.Bounds().Dx()) / 1000

@@ -31,6 +31,7 @@ func TestPhoneUserPageReadable(t *testing.T) {
 	a.route = route{page: pageUser, id: 9}
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.SetInsets(44, 0, 34, 0)
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("听歌的人") || !tt.HasText("12 关注 · 24 粉丝") {
 		t.Fatalf("the header is missing: %v", tt.Texts())
@@ -58,6 +59,7 @@ func TestPhoneSettingsAccountFits(t *testing.T) {
 	a.open(route{page: pageSettings}) // settings is pushed from the account home
 	phoneFits(t, a, 390, 844)
 	tt := ui.NewTester(a.view, 390, 2400) // tall enough to build every group
+	a.touch()
 	tt.Frame()
 	for _, s := range []string{"账号", "听歌的人", "已登录酷狗音乐", "退出登录", "外观"} {
 		if !tt.HasText(s) {

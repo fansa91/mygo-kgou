@@ -25,6 +25,7 @@ func TestSongMenuCopies(t *testing.T) {
 	a.setNowPlaying(true)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Advance(time.Second)
+	a.touch()
 	tt.Frame()
 
 	for _, c := range []struct{ item, want string }{
@@ -59,6 +60,7 @@ func TestSongMenuOnRightClick(t *testing.T) {
 	}}
 	a.route = route{page: pagePlaylist, id: 42}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 
 	if err := tt.RightClick("宝船"); err != nil {
@@ -93,6 +95,7 @@ func TestSongMenuShares(t *testing.T) {
 	}}
 	a.route = route{page: pagePlaylist, id: 42}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 
 	if err := tt.RightClick("宝船"); err != nil {
@@ -121,6 +124,7 @@ func TestSongMenuSelectsList(t *testing.T) {
 	}}
 	a.route = route{page: pagePlaylist, id: 42}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 
 	if err := tt.RightClick("宝船"); err != nil {

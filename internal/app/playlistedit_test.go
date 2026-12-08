@@ -43,6 +43,7 @@ func TestAddSongToPlaylist(t *testing.T) {
 
 	a := editTestApp()
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if err := tt.RightClick("宝船"); err != nil {
 		t.Fatal(err)
@@ -99,6 +100,7 @@ func TestNoRemovingFromSavedPlaylist(t *testing.T) {
 	a.playlists[20] = &netease.Playlist{ID: 20, Name: "飙升榜", Tracks: a.playlists[10].Tracks}
 	a.route = route{page: pagePlaylist, id: 20}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if err := tt.RightClick("宝船"); err != nil {
 		t.Fatal(err)
@@ -167,6 +169,7 @@ func TestRenamePlaylist(t *testing.T) {
 	a.route = route{page: pageHome}
 	a.homeLoading = true
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if err := tt.RightClick("睡前"); err != nil {
 		t.Fatal(err)
@@ -199,6 +202,7 @@ func TestNoRenamingLikedSongs(t *testing.T) {
 	a.route = route{page: pageHome}
 	a.homeLoading = true
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	tt.RightClick("小明喜欢的音乐")
 	if err := tt.ChooseMenuItem("重命名…"); err == nil {
@@ -218,6 +222,7 @@ func TestDeletePlaylist(t *testing.T) {
 	a.route = route{page: pageCharts}
 	a.open(route{page: pagePlaylist, id: 10})
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("更多"); err != nil {
 		t.Fatal(err)
@@ -256,6 +261,7 @@ func TestCancelDeletingPlaylist(t *testing.T) {
 	a.route = route{page: pageHome}
 	a.homeLoading = true
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if err := tt.RightClick("睡前"); err != nil {
 		t.Fatal(err)

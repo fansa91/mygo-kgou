@@ -40,10 +40,12 @@ func TestSavePlaylist(t *testing.T) {
 	a.playlists[30] = pl
 	a.route = route{page: pagePlaylist, id: 30}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("收藏"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if got := nextSave(t, calls); got != (saveCall{30, true}) {
 		t.Errorf("asked NetEase for %+v, want playlist 30 saved", got)
@@ -75,6 +77,7 @@ func TestUnsavePlaylistFromSidebar(t *testing.T) {
 	a.saved[0].Subscribed = true
 	a.playlists[20] = &netease.Playlist{ID: 20, Name: "飙升榜", Subscribed: true}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if err := tt.RightClick("飙升榜"); err != nil {
 		t.Fatal(err)

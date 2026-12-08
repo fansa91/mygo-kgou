@@ -26,8 +26,10 @@ func TestArtistNameOpensTheirPage(t *testing.T) {
 	}}
 	tt := ui.NewTester(a.view, 1200, 800)
 	a.setNowPlaying(true)
+	a.touch()
 	tt.Frame()
 	tt.Advance(time.Second)
+	a.touch()
 	tt.Frame()
 
 	// The second of two artists credited.
@@ -75,11 +77,13 @@ func TestArtistSongsByLatest(t *testing.T) {
 	a.artists[12] = d
 	a.open(route{page: pageArtist, id: 12})
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 
 	if err := tt.Click("最新"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	select {
 	case id := <-asked:

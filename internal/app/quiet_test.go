@@ -79,7 +79,7 @@ func TestQuietComment(t *testing.T) {
 func TestQuietCard(t *testing.T) {
 	for _, pane := range []int{paneLyrics, paneStage} {
 		a, _, _ := quietApp(5 * time.Second)
-		a.nowPlaying, a.npPane = true, pane
+		a.setNowPlaying(true); a.setPane(pane)
 		tt := ui.NewTester(a.view, 1000, 640)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 		tt.Frame()

@@ -41,6 +41,7 @@ func TestMobileNativeStackSearchCardsOpen(t *testing.T) {
 			a.searches[a.route] = d
 			a.live.reset("测试")
 			tt := ui.NewTester(a.view, 390, 844)
+			a.touch()
 			tt.Frame()
 			tt.Advance(0)
 			var label string
@@ -53,6 +54,7 @@ func TestMobileNativeStackSearchCardsOpen(t *testing.T) {
 				label = "测试歌单"
 			}
 			tapText(t, tt, label)
+			a.touch()
 			tt.Frame()
 			if a.route.page != tc.want {
 				t.Fatalf("点击 %s 后页面 = %v，期望 %v；文本 %v", label, a.route.page, tc.want, tt.Texts())
@@ -67,14 +69,17 @@ func TestMobileNativeStackSystemBackSyncsRoute(t *testing.T) {
 	t.Cleanup(func() { systemStackOS = old })
 	a := phoneApp(t)
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	a.open(route{page: pageSearch, query: "测试", kind: netease.SearchArtists})
 	d := &searchData{}
 	d.page.loaded = true
 	a.searches[a.route] = d
 	a.live.reset("测试")
+	a.touch()
 	tt.Frame()
 	a.stack.Go(-1)
+	a.touch()
 	tt.Frame()
 	if a.route.page != pageHome || len(a.history) != 0 || len(a.forward) != 1 {
 		t.Fatalf("系统返回后状态不同步：route=%+v history=%v forward=%v", a.route, a.history, a.forward)
@@ -91,9 +96,11 @@ func TestMobileNativeStackMyPlaylistOpens(t *testing.T) {
 	a.profile = &netease.Profile{UserID: 42, Nickname: "听歌的人"}
 	a.mine, a.mineLoaded = []netease.Playlist{{ID: 13, Name: "我的测试歌单"}}, true
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	scrollMineToPlaylist(t, tt)
 	tapText(t, tt, "我的测试歌单")
+	a.touch()
 	tt.Frame()
 	if a.route.page != pagePlaylist || a.route.id != 13 {
 		t.Fatalf("点击我的歌单后路由 = %+v；文本 %v", a.route, tt.Texts())

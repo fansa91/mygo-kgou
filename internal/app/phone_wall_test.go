@@ -22,7 +22,7 @@ func phoneWallApp(t *testing.T, n int) (*app, *ui.Tester) {
 	}
 	a.pl.Cue(tracks)
 	a.pl.SetLyrics(nil)
-	a.nowPlaying, a.npPane = true, paneWall
+	a.setNowPlaying(true); a.setPane(paneWall)
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.SetInsets(44, 0, 34, 0)
 	tt.Frame()

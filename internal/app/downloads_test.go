@@ -29,11 +29,13 @@ func TestDownloadsPage(t *testing.T) {
 	}
 	a.route = route{page: pageDownloads}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 
 	if err := tt.Click("打开文件夹"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if opened != dir {
 		t.Errorf("opened %q, want the download folder %q", opened, dir)

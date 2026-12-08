@@ -17,7 +17,13 @@ type descSheet struct {
 
 // showDesc asks to see a description in full.
 func (a *app) showDesc(title, body string) {
-	a.desc = descSheet{open: ui.NewSignal(true), title: title, body: body}
+	// The dialog the view holds is opened, not replaced: the 1.0 view runs
+	// once, and a signal it does not follow shows nothing.
+	if a.desc.open == nil {
+		a.desc.open = ui.NewSignal(false)
+	}
+	a.desc.title, a.desc.body = title, body
+	a.desc.open.Set(true)
 }
 
 // descDialog is the dialog a phone shows a description in.

@@ -38,10 +38,12 @@ func TestExitHeartMode(t *testing.T) {
 	a.pl.AttachRadio(heartRadio, func(got func([]netease.Track)) {})
 	a.route = route{page: pageFM}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("退出心动模式"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if a.pl.Radio() != "" || a.pl.Current().ID != 1 || len(a.pl.Queue()) != 1 {
 		t.Fatalf("radio %q, current %v, queue %d", a.pl.Radio(), a.pl.Current(), len(a.pl.Queue()))

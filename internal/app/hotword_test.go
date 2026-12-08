@@ -17,11 +17,13 @@ func TestHotWordsSearchFromTheField(t *testing.T) {
 	a, asked := liveSearchApp(t, map[string][]string{"富士山下": {"富士山下"}})
 	a.hot = []string{"晴天", "富士山下", "春泥"}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 
 	if err := tt.Click("搜索"); err != nil {
 		t.Fatalf("the search field cannot be focused: %v", err)
 	}
+	a.touch()
 	tt.Frame()
 	if _, ok := tt.Find("晴天"); !ok {
 		t.Fatal("the empty field's popup does not list the day's searches")

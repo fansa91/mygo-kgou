@@ -47,10 +47,12 @@ func TestPhoneTabsOpenPages(t *testing.T) {
 	a := phoneApp(t)
 	a.profile = &netease.Profile{UserID: 42, Nickname: "听歌的人"}
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("乐库"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if a.phoneTab != 2 || a.route.page != pageLocal {
 		t.Fatalf("after 乐库: tab %d, page %v", a.phoneTab, a.route.page)
@@ -107,10 +109,12 @@ func TestPhoneKeepsPageStatePerRoute(t *testing.T) {
 	before := a.pageStates[a.route]
 	a.open(route{page: pageCharts})
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("返回"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if got := a.pageStates[a.route]; got.trackList != before.trackList || got.trackList.Y() != before.trackList.Y() {
 		t.Errorf("back lost the list state: %+v, want %+v", got, before)
@@ -153,10 +157,12 @@ func TestPhoneDiscoverShowsSearchHistory(t *testing.T) {
 	a.settings.SearchHistory = []string{"周杰伦", "富士山下"}
 	a.featured = []netease.Playlist{{ID: 7, Name: "不该出现在发现页"}}
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("发现"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	for _, want := range []string{"搜索历史", "周杰伦", "富士山下"} {
 		if !tt.HasText(want) {
@@ -178,10 +184,12 @@ func TestPhoneDiscoverShowsSearchHistory(t *testing.T) {
 	}
 
 	a.settings.SearchHistory = []string{"周杰伦", "富士山下"}
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("富士山下"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if a.route.page != pageSearch || a.route.query != "富士山下" {
 		t.Fatalf("a history chip did not search: %v", a.route)
@@ -230,10 +238,12 @@ func TestPhonePageTapDoesNotBounceBackToTheTab(t *testing.T) {
 	a := phoneApp(t)
 	a.profile = &netease.Profile{UserID: 42, Nickname: "听歌的人"}
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("我的"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("排行榜"); err != nil {
 		t.Fatal(err)
@@ -271,6 +281,7 @@ func TestPhoneSearchKindPillsWork(t *testing.T) {
 	d.res.Songs = []netease.Track{{ID: 1, Name: "晴天"}}
 	a.searches[r] = d
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	for _, c := range []struct {
 		label string
@@ -310,10 +321,12 @@ func TestPhoneAlbumFromSearchStaysOpen(t *testing.T) {
 	a.open(r)
 
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("测试专辑"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	tt.Frame()
 	if a.route != (route{page: pageAlbum, id: 99}) {
@@ -370,10 +383,12 @@ func TestPhoneMineEntriesOpenTheirPages(t *testing.T) {
 			a.profile = &netease.Profile{UserID: 42, Nickname: "听歌的人"}
 			a.liked = map[int64]bool{1: true}
 			tt := ui.NewTester(a.view, 390, 844)
+			a.touch()
 			tt.Frame()
 			if err := tt.Click("我的"); err != nil {
 				t.Fatal(err)
 			}
+			a.touch()
 			tt.Frame()
 			if err := tt.Click(c.label); err != nil {
 				t.Fatal(err)

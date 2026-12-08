@@ -28,12 +28,14 @@ func TestPhoneLogin(t *testing.T) {
 	a.settings = defaultSettings()
 	a.login = loginState{open: ui.NewSignal(true), gen: 3, mode: 1}
 	tt := ui.NewTester(a.view, 1000, 700)
+	a.touch()
 	tt.Frame()
 
 	if !tt.HasText("手机号") || !tt.HasText("获取验证码") {
 		t.Fatalf("the phone form is not showing: %v", tt.Texts())
 	}
 	tt.Type("13800000000")
+	a.touch()
 	tt.Frame()
 	if a.login.phone.Get() != "13800000000" {
 		t.Fatalf("the number typed became %q", a.login.phone)

@@ -95,6 +95,7 @@ func (a *app) syncPane() {
 type npKey struct {
 	phase npPhase
 	pane  int
+	v     int // what the panes show, as it arrives
 }
 
 // npState reports whether Now Playing is open and whether it has come to
@@ -192,7 +193,7 @@ func (a *app) settleNowPlaying() {
 // chevron and the transport keep clear of the bars by reading SafeArea.
 func (a *app) nowPlayingLayer() {
 	ui.Overlay(func() {
-		ui.DynamicOn(func() npKey { return npKey{a.npSig.Get(), a.npPaneSig.Get()} }, func(npKey) {
+		ui.DynamicOn(func() npKey { return npKey{a.npSig.Get(), a.npPaneSig.Get(), a.dataSig.Get()} }, func(npKey) {
 			open, settled := a.npState()
 			layer := ui.Box().Key("now-playing-layer").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0))
 			// It rises from below as it opens, and sinks back as it closes: the

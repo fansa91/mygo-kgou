@@ -52,12 +52,14 @@ func TestSearchKinds(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("搜索"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("春日影")
 	tt.Key(0, ui.KeyEnter)
+	a.touch()
 	tt.Frame()
 	if got := wait(t, asked, "the search"); got != (searchRequest{"春日影", netease.SearchSongs, 0}) {
 		t.Fatalf("searched %+v", got)
@@ -125,10 +127,12 @@ func TestSearchPlaylists(t *testing.T) {
 		page: paged{loaded: true},
 	}
 	a.playlists[42] = &netease.Playlist{ID: 42, Name: "迷途人偶"} // so its page loads nothing
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("迷途人偶"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if a.route != (route{page: pagePlaylist, id: 42}) {
 		t.Errorf("clicked through to %+v", a.route)
@@ -148,7 +152,9 @@ func TestSearchLoadsMore(t *testing.T) {
 	}
 	a.open(r)
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
+	a.touch()
 	tt.Frame()
 	if got := wait(t, asked, "the next page"); got != (searchRequest{"春日影", netease.SearchUsers, 2}) {
 		t.Fatalf("asked for %+v", got)
@@ -169,10 +175,12 @@ func TestSearchHistoryChoice(t *testing.T) {
 		a.settings = defaultSettings()
 		a.settings.SearchHistory = []string{"春日影", "迷星叫"}
 		tt := ui.NewTester(a.view, 1200, 800)
+		a.touch()
 		tt.Frame()
 		if err := tt.Click("搜索"); err != nil {
 			t.Fatal(err)
 		}
+		a.touch()
 		tt.Frame()
 		if keys {
 			tt.Key(0, ui.KeyDown)
@@ -200,9 +208,11 @@ func TestSuggestionOpensPage(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	tt.Click("搜索")
 	tt.Type("迷跡")
+	a.touch()
 	tt.Frame()
 	if q := wait(t, asked, "suggestions"); q != "迷跡" {
 		t.Fatalf("suggestions for %q", q)
@@ -213,10 +223,12 @@ func TestSuggestionOpensPage(t *testing.T) {
 		Albums: []netease.AlbumProfile{{Album: netease.Album{ID: 8, Name: "迷跡波"}, Artists: []netease.Artist{{Name: "MyGO!!!!!"}}}},
 		Order:  []string{"albums"},
 	})
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("专辑：迷跡波"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if a.route != (route{page: pageAlbum, id: 8}) || !slices.Equal(a.settings.SearchHistory, []string{"迷跡"}) {
 		t.Fatalf("opened %+v, history %q", a.route, a.settings.SearchHistory)
@@ -245,17 +257,20 @@ func TestArtistAlbumsAndEvents(t *testing.T) {
 	a.artists[12] = d
 	a.open(route{page: pageArtist, id: 12})
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 
 	if err := tt.Click("专辑"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if offset := wait(t, albums, "the albums"); offset != 0 {
 		t.Fatalf("albums from %d", offset)
 	}
 	d.albums = []netease.AlbumProfile{{Album: netease.Album{ID: 8, Name: "迷跡波"}}}
 	d.albumsPage = paged{loaded: true}
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("迷跡波"); err != nil {
 		t.Fatal(err)
@@ -290,10 +305,12 @@ func TestFollowArtist(t *testing.T) {
 	a.artists[12] = &artistData{profile: &netease.ArtistProfile{Artist: netease.Artist{ID: 12, Name: "乙"}}}
 	a.open(route{page: pageArtist, id: 12})
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("关注"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if !a.artists[12].profile.Followed || !wait(t, asked, "the follow") {
 		t.Fatal("not followed")
@@ -318,6 +335,7 @@ func TestPlayEpisode(t *testing.T) {
 	a.podcasts[5] = &podcastData{podcast: pod, programs: []netease.Program{ep(1, 11, "第三期"), ep(2, 0, "第二期"), ep(3, 13, "第一期")}, page: paged{loaded: true}}
 	a.open(route{page: pagePodcast, id: 5})
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("第一期"); err != nil {
 		t.Fatal(err)
@@ -348,7 +366,7 @@ func TestEpisodeOpensPodcast(t *testing.T) {
 	d := a.podcasts[5]
 	a.playProgram(d, 0)
 	a.pl.SetLyrics(nil)
-	a.nowPlaying, a.npPane = true, paneProgram
+	a.setNowPlaying(true); a.setPane(paneProgram)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -377,10 +395,12 @@ func TestPodcastsTabLoads(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("听书"); err != nil {
 		t.Fatal(err)
 	}
+	a.touch()
 	tt.Frame()
 	if a.route.page != pagePodcasts {
 		t.Fatalf("opened %+v", a.route)
@@ -453,6 +473,7 @@ func TestAlbumLinkInRow(t *testing.T) {
 	a.artists[13] = &artistData{profile: &netease.ArtistProfile{Artist: netease.Artist{ID: 13, Name: "丙"}, Songs: []netease.Track{song}}}
 	a.open(route{page: pageArtist, id: 13})
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	// Its name, at the start of the column it fills.
 	r, ok := tt.Find("迷跡波")
@@ -559,6 +580,7 @@ func TestCatalogFrames(t *testing.T) {
 			tt := ui.NewTester(a.view, 1200, 800)
 			tt.SetDark(dark)
 			tt.Advance(time.Second)
+			a.touch()
 			tt.Frame()
 			name := s.name
 			if dark {
@@ -580,6 +602,7 @@ func TestCatalogFrameBudget(t *testing.T) {
 		a.open(s.r)
 		tt := ui.NewTester(a.view, 1200, 800)
 		tt.Advance(time.Second)
+		a.touch()
 		tt.Frame()
 		tt.Advance(time.Second)
 		if tt.FrameRequested() {

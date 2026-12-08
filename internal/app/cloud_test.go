@@ -30,6 +30,7 @@ func TestCloudPageListsWhatTheCloudHolds(t *testing.T) {
 	}, 2, nil)
 	a.open(route{page: pageCloud})
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("音乐云盘") {
 		t.Fatal("the page is not the cloud's")
@@ -56,6 +57,7 @@ func TestCloudPageAsksForALogin(t *testing.T) {
 	a.settings = defaultSettings()
 	a.open(route{page: pageCloud})
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("登录后可以听云盘里的歌") {
 		t.Fatal("the page does not ask for a login")

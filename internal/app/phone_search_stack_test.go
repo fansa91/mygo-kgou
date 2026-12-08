@@ -26,8 +26,10 @@ func TestPhoneLiveSearchKeepsTheRouteOnTheSystemStack(t *testing.T) {
 	a.route = route{page: pageHome}
 	a.initStack()
 	tt := ui.NewTester(a.view, 390, 844)
+	a.touch()
 	tt.Frame()
 	a.phoneSelectTab(1)
+	a.touch()
 	tt.Frame()
 
 	if err := tt.Click("搜索"); err != nil {

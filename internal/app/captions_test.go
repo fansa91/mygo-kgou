@@ -104,6 +104,7 @@ func TestDownloadModelFromCaptions(t *testing.T) {
 		return ctx.Err()
 	}
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
 	tt.Frame()
 	if a.npPane != paneProgram {
@@ -142,7 +143,9 @@ func TestCaptionClickSeeks(t *testing.T) {
 	a.captions.tr = &transcript{Model: speech.ModelName, Segments: segs, Spans: []span{{0, 20 * sec}}}
 	a.captions.lines = speech.Lines(segs)
 	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
 	tt.Frame()
+	a.touch()
 	tt.Frame()
 	if a.npPane != paneCaptions {
 		t.Fatalf("pane %d: an episode with captions opens on 字幕", a.npPane)
@@ -173,7 +176,9 @@ func TestCaptionsOnTheirWay(t *testing.T) {
 	} {
 		a.captions = c.state
 		a.captions.model = modelState{checked: true, installed: true}
+		a.touch()
 		tt.Frame()
+		a.touch()
 		tt.Frame()
 		if !tt.HasText("正在识别…") || tt.HasText("上一期") || tt.HasText("这期节目没有识别到语音") || tt.HasText("字幕生成失败") {
 			t.Errorf("%s: %q", c.name, tt.Texts())
@@ -181,6 +186,7 @@ func TestCaptionsOnTheirWay(t *testing.T) {
 	}
 	// Written down whole, with nothing said, there is no speech.
 	a.captions = captionState{program: 42, tr: &transcript{Spans: []span{{0, 600 * sec}}}, model: modelState{checked: true, installed: true}}
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("这期节目没有识别到语音") {
 		t.Errorf("written down whole: %q", tt.Texts())
