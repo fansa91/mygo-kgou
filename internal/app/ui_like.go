@@ -219,22 +219,25 @@ func (a *app) likeButton(tr *netease.Track, size float32, color s.Color) ui.Elem
 	}
 	// The burst goes on a wrapper, which the heart's pop does not scale.
 	wrap := ui.Box().Style(s.Align(s.Center), s.Justify(s.Center))
-	var b ui.Element
 	popAnim := ui.Animation{Spring: ui.SpringOptions{Duration: 550 * time.Millisecond, Bounce: 0.55}}
 	pop := ui.NewAnimated(1, popAnim)
 	// The burst is a moment the heart remembers, drawn over it as the
 	// confetti flies: zero while none flies.
 	burst := ui.NewSignal(time.Time{})
-	// The heart is made for whether it is filled, and made again when that
-	// changes: likeSig is read for it, so that a like makes this heart again
-	// and not the page around it. A heart of the same state is left as it is.
-	wrap.Children(func() {
-		ui.DynamicOn(func() bool { return a.likedNow(tr) }, func(liked bool) {
+	// One heart shows at a time, the outline one while the song is not liked
+	// and the filled one while it is. Each is made where it shows, in a Show
+	// of its own that follows the like alone: a like makes one heart and drops
+	// the other, rather than a button added beside it, and the page around is
+	// left as it is.
+	heart := func(liked bool) func() {
+		return func() {
 			icon, label, tint := iconHeart, "喜欢", color
 			if liked {
 				icon, label, tint = iconHeartFill, "取消喜欢", a.pal.accent
 			}
-			wrap.Children(func() { b = iconButton(icon, size, tint, label) })
+			b := iconButton(icon, size, tint, label)
+			// Read as it runs, not once: the pop follows the spring frame by
+			// frame.
 			b.Style(s.Scale(pop.Get))
 			b.OnClick(func() {
 				switch {
@@ -250,7 +253,11 @@ func (a *app) likeButton(tr *netease.Track, size float32, color s.Color) ui.Elem
 				}
 				a.toggleLike(tr)
 			})
-		})
+		}
+	}
+	wrap.Children(func() {
+		ui.Show(func() bool { return !a.likedNow(tr) }, heart(false))
+		ui.Show(func() bool { return a.likedNow(tr) }, heart(true))
 	})
 	wrap.DrawOver(func(p *ui.Painter, r ui.Rect) {
 		start := burst.Peek()

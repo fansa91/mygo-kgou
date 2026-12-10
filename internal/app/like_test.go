@@ -503,3 +503,56 @@ func TestLikeCurrent(t *testing.T) {
 		t.Fatalf("episode liked %v, its audio %v", a.likedPrograms[3], a.liked[13])
 	}
 }
+
+// redPixels counts the pixels of the accent's red in the window: a filled
+// heart, which no other part of these pages draws at that size.
+func redPixels(tt *ui.Tester) int {
+	img := tt.Image()
+	b := img.Bounds()
+	n := 0
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			r, g, bl, _ := img.At(x, y).RGBA()
+			if r>>8 > 180 && g>>8 < 90 && bl>>8 < 110 {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// A heart is one heart: liking, unliking and liking again shows the same one
+// each time, rather than another added beside it. A heart is made where it
+// shows (ui.Show), and the one that no longer does is dropped with it.
+func TestAHeartIsOneHeart(t *testing.T) {
+	a, tt := longPlaylist(t, 20)
+	tr := netease.Track{ID: 1, Name: "第一首"}
+	a.pl.Cue([]netease.Track{tr, {ID: 2, Name: "第二首"}})
+	a.pl.Hold(0)
+	a.liked = map[int64]bool{}
+	a.profile = &netease.Profile{UserID: 1}
+	a.touch()
+	tt.Frame()
+
+	once := 0
+	for i := range 4 {
+		a.setLiked(tr.ID, true)
+		tt.Frame()
+		n := redPixels(tt)
+		if n == 0 {
+			t.Fatal("liking the song shows no filled heart")
+		}
+		if i == 0 {
+			once = n
+			continue
+		}
+		if n != once {
+			t.Errorf("liked %d times: %d red pixels, a heart is %d", i+1, n, once)
+		}
+		a.setLiked(tr.ID, false)
+		tt.Frame()
+		if n := redPixels(tt); n != 0 {
+			t.Errorf("unliked, %d red pixels stay", n)
+		}
+	}
+}
