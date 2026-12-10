@@ -682,10 +682,13 @@ func (a *app) trackRows(tracks []netease.Track, covers bool, header func(), foot
 					case tr.Cloud:
 						// A cloud file keeps no like of KuGou's, and no folder of
 						// the listener's to reveal.
-					case a.liked[tr.ID]:
-						a.likeButton(tr, 15, p.muted)
 					default:
-						ui.Show(hovered, func() { a.likeButton(tr, 15, p.muted) })
+						// A liked song keeps its heart out, the others' shows
+						// under the pointer: follow it as it changes rather
+						// than make the row again.
+						ui.Show(func() bool { return a.likedNow(tr) || hovered.Get() }, func() {
+							a.likeButton(tr, 15, p.muted)
+						})
 					}
 				})
 				ui.Text(clock(tr.Length())).Style(style.FontSize(12.5), style.FontFeatures("tnum"), style.TextColor(p.faint), style.Width(44), style.TextAlign(style.End))

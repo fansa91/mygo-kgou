@@ -106,3 +106,95 @@ func TestBackdropFadeEnds(t *testing.T) {
 		t.Error("the last song's backdrop still fades after the fade")
 	}
 }
+
+// longPlaylist is an app showing a playlist of n songs, and the tester
+// showing it: a page whose list is far longer than the screen.
+func longPlaylist(t *testing.T, n int) (*app, *ui.Tester) {
+	t.Helper()
+	a := newTestApp()
+	a.settings = defaultSettings()
+	songs := make([]netease.Track, n)
+	for i := range songs {
+		songs[i] = netease.Track{ID: int64(i + 1), Name: "第" + count(i+1) + "首", Duration: 200000}
+	}
+	a.playlists[5] = &netease.Playlist{ID: 5, Name: "长歌单", Tracks: songs}
+	a.open(route{page: pagePlaylist, id: 5})
+	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
+	tt.Frame()
+	return a, tt
+}
+
+// A long list is built as it shows, not whole: 2000 songs cost what the few
+// dozen in view cost. A view of 1.0 keeps every element it makes, so a list
+// that made them all would hold thousands of rows for as long as it shows.
+func TestLongListBuildsOnlyItsRows(t *testing.T) {
+	_, tt := longPlaylist(t, 2000)
+	if made := tt.Stats().Made; made > 1500 {
+		t.Errorf("the page made %d nodes for 2000 songs: it makes them all", made)
+	}
+	if !tt.HasText("第1首") {
+		t.Error("the first song does not show")
+	}
+	if tt.HasText("第2000首") {
+		t.Error("the last song is made without being scrolled to")
+	}
+}
+
+// A frame where nothing changed builds nothing and lays nothing out: the view
+// runs once, and only what a signal wakes is made again.
+func TestStillFrameCostsNothing(t *testing.T) {
+	_, tt := longPlaylist(t, 200)
+	before := tt.Stats()
+	tt.Frame()
+	after := tt.Stats()
+	if made := after.Made - before.Made; made != 0 {
+		t.Errorf("a frame with nothing changed made %d nodes", made)
+	}
+	if laid := after.Arranged - before.Arranged; laid != 0 {
+		t.Errorf("a frame with nothing changed laid out %d nodes", laid)
+	}
+	if ran := after.Bindings - before.Bindings; ran != 0 {
+		t.Errorf("a frame with nothing changed ran %d bindings", ran)
+	}
+}
+
+// A change makes the page again, not the list: what a like or a new song
+// costs is the rows in view, whatever the playlist holds.
+func TestAChangeRebuildsThePageNotTheList(t *testing.T) {
+	a, tt := longPlaylist(t, 2000)
+	before := tt.Stats()
+	a.touch()
+	tt.Frame()
+	after := tt.Stats()
+	if made := after.Made - before.Made; made > 600 {
+		t.Errorf("a change made %d nodes: it makes the page again, not the list", made)
+	}
+}
+
+// Liking a song makes the heart, not the page around it: the hearts follow a
+// signal of their own, so a like costs one element whatever the playlist
+// holds.
+func TestALikeMakesTheHeartAlone(t *testing.T) {
+	a, tt := longPlaylist(t, 2000)
+	a.liked = map[int64]bool{}
+	before := tt.Stats()
+	a.setLiked(1, true)
+	tt.Frame()
+	after := tt.Stats()
+	if made := after.Made - before.Made; made > 24 {
+		t.Errorf("a like made %d nodes: it makes the page again", made)
+	}
+	if _, ok := tt.Find("取消喜欢"); !ok {
+		t.Error("the heart does not show as liked")
+	}
+
+	// And back, which is the same one element.
+	before = tt.Stats()
+	a.setLiked(1, false)
+	tt.Frame()
+	after = tt.Stats()
+	if made := after.Made - before.Made; made > 24 {
+		t.Errorf("unliking made %d nodes", made)
+	}
+}

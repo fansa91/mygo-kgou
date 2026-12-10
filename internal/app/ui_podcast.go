@@ -326,17 +326,14 @@ func (a *app) programRow(d *podcastData, i int, cur *netease.Track) {
 		if playing {
 			a.nowPlayingBars()
 		}
-		// A liked episode's heart shows; the others' as the pointer is on them.
+		// A liked episode's heart shows; the others' as the pointer is on
+		// them. It follows the like as it changes, rather than the row being
+		// made again for it.
 		ui.Box().Style(style.Width(32), style.Height(32)).Style(style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-			if a.likedPrograms[pr.ID] {
-				tr := pr.Track(d.podcast)
+			tr := pr.Track(d.podcast)
+			ui.Show(func() bool { return a.likedNow(&tr) || hovered.Get() }, func() {
 				a.likeButton(&tr, 15, p.muted)
-			} else {
-				ui.Show(hovered, func() {
-					tr := pr.Track(d.podcast)
-					a.likeButton(&tr, 15, p.muted)
-				})
-			}
+			})
 		})
 		ui.Text(clock(time.Duration(pr.Duration)*time.Millisecond)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(p.muted))
 	})

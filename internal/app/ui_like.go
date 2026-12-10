@@ -100,6 +100,28 @@ func (a *app) isLiked(tr *netease.Track) bool {
 	return a.liked[tr.ID]
 }
 
+// likedNow is isLiked, read as a heart reads it: it follows likeSig, so that
+// the heart is made again as that state changes and left alone as it does
+// not, rather than every heart following the page's data.
+func (a *app) likedNow(tr *netease.Track) bool {
+	if a.likeSig != nil {
+		a.likeSig.Get()
+	}
+	return a.isLiked(tr)
+}
+
+// likeChanged says a heart changed. The hearts follow likeSig and are the
+// only things made again; a phone's rows are made again too, because the
+// label their swipe shows is made with the row (mobile.SwipeAction).
+func (a *app) likeChanged() {
+	if a.likeSig != nil {
+		a.likeSig.Set(a.likeSig.Peek() + 1)
+	}
+	if a.phone {
+		a.touch()
+	}
+}
+
 // likeCurrent likes the song or episode playing, or unlikes it, from the
 // keyboard (⌘D), which shows no heart: a toast says which it did.
 func (a *app) likeCurrent() {
@@ -129,9 +151,8 @@ func (a *app) setLiked(id int64, like bool) {
 	} else {
 		delete(a.liked, id)
 	}
-	// The hearts are made from these maps as the view is built, once: it is
-	// told the heart changed, or it keeps the one it drew.
-	a.touch()
+	// The hearts are made again for it, and nothing else is.
+	a.likeChanged()
 }
 
 // setProgramLiked says the listener likes an episode, or doesn't, over
@@ -142,7 +163,7 @@ func (a *app) setProgramLiked(id int64, like bool) {
 	}
 	a.likedPrograms[id] = like
 	delete(a.askedPrograms, id)
-	a.touch()
+	a.likeChanged()
 }
 
 // askProgramLikes asks NetEase whether the listener likes the episodes
@@ -204,17 +225,11 @@ func (a *app) likeButton(tr *netease.Track, size float32, color s.Color) ui.Elem
 	// The burst is a moment the heart remembers, drawn over it as the
 	// confetti flies: zero while none flies.
 	burst := ui.NewSignal(time.Time{})
-	// The heart is made for whether it is filled, and made again when the
-	// app's data changes — a like is one of those: the view runs once, and
-	// a heart read as liked keeps its fill.
+	// The heart is made for whether it is filled, and made again when that
+	// changes: likeSig is read for it, so that a like makes this heart again
+	// and not the page around it. A heart of the same state is left as it is.
 	wrap.Children(func() {
-		ui.DynamicOn(func() int {
-			if a.dataSig == nil {
-				return 0
-			}
-			return a.dataSig.Get()
-		}, func(int) {
-			liked := a.isLiked(tr)
+		ui.DynamicOn(func() bool { return a.likedNow(tr) }, func(liked bool) {
 			icon, label, tint := iconHeart, "喜欢", color
 			if liked {
 				icon, label, tint = iconHeartFill, "取消喜欢", a.pal.accent
