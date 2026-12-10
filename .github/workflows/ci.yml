@@ -1,0 +1,40 @@
+# Runs the tests and compiles the app for the three desktop platforms on every
+# push, so a branch knows it still builds before anyone tags a release. This
+# workflow never publishes: releases stay on tags (see release.yml and
+# mobile.yml).
+name: CI
+
+on:
+  push:
+    # The branches this workflow watches. Add a long-lived working branch here
+    # while it is in flight, and drop it once it is merged into main.
+    branches:
+      - main
+      - feature/mygo-1.0
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test ./...
+      # The app draws its own interface through mygo, which binds the system
+      # GUI at run time rather than link time, so every platform compiles from
+      # one Linux runner without the others' SDKs.
+      - name: Build for each desktop platform
+        run: |
+          for target in darwin/arm64 darwin/amd64 windows/amd64 windows/arm64 linux/amd64 linux/arm64; do
+            echo "building ${target}"
+            GOOS="${target%/*}" GOARCH="${target#*/}" CGO_ENABLED=0 go build ./...
+          done
