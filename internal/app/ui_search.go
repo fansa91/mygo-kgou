@@ -63,6 +63,14 @@ type liveSearch struct {
 	keep    *time.Timer        // waiting to keep the query in the history
 	keepFor string             // the query that timer is waiting to keep
 	pending bool               // whether a search for draft is waiting to start
+	// focus is which of the page's fields has the keyboard, by the number
+	// that field was built with, or none. A field made again in its place
+	// keeps the focus by itself, so a search chosen from a list, rather
+	// than typed, takes it away here — which no key of an element does.
+	focus *ui.Signal[int64]
+	// field counts the fields built, each with a number of its own: two of
+	// them may show at once, a page under another on a phone's stack.
+	field int64
 	// quiet says the search about to start was chosen from a list rather
 	// than typed, so the page it opens leaves the field — and a phone's
 	// keyboard — alone.
@@ -91,7 +99,16 @@ func (l *liveSearch) reset(q string) {
 	} else {
 		draft.Set(q)
 	}
-	*l = liveSearch{draft: draft, query: q}
+	// The fields on their way follow the focus of the one before: a new
+	// signal would give it up, and the keyboard with it, as the page they
+	// are built on is not new to the field that takes their place.
+	focus := l.focus
+	if focus == nil {
+		focus = ui.NewSignal(int64(0))
+	} else {
+		focus.Set(0)
+	}
+	*l = liveSearch{draft: draft, focus: focus, query: q}
 }
 
 // liveTyped asks for the results of what the page's field holds, once
@@ -575,10 +592,18 @@ func (a *app) searchLiveKey(results bool) string {
 // search moves from one to the other is the same element, and the focus
 // given back to it when the page under it changed.
 func (a *app) searchLiveField(height float32, results bool) ui.Element {
+	key := a.searchLiveKey(results)
 	in := ui.TextInput(a.live.draft).
 		Placeholder("搜索歌曲、歌手、听书").
 		OnChange(func() { a.liveChanged(results) }).
 		OnSubmit(func() { a.liveSubmit() })
+	// The field holds the focus by number, so that a search chosen from a
+	// list leaves it, keyboard and all: the field of 1.0 that takes the
+	// place of the one that had the focus takes it too.
+	if a.live.focus != nil {
+		a.live.field++
+		in.FocusBind(a.live.focus, a.live.field)
+	}
 	// The page was replaced by this search: the field it is typed in is
 	// new, and a phone would have put its keyboard away with the old one.
 	// A query typed here keeps the focus as the results come in — the page
@@ -588,7 +613,7 @@ func (a *app) searchLiveField(height float32, results bool) ui.Element {
 		in.AutoFocus()
 		a.live.refocus = false
 	}
-	return in.Key(a.searchLiveKey(results)).Label("搜索").Style(style.FontSize(14), style.Height(height))
+	return in.Key(key).Label("搜索").Style(style.FontSize(14), style.Height(height))
 }
 
 // artistCard is an artist's round photo over their name, opening their page.

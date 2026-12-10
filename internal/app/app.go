@@ -459,6 +459,7 @@ func (a *app) initSignals() {
 	a.cloudFilter = ui.NewSignal("")
 	a.searchFilterOpen = ui.NewSignal(false)
 	a.live.draft = ui.NewSignal("")
+	a.live.focus = ui.NewSignal(int64(0))
 	a.query = ui.NewSignal("")
 	a.songSheet.open = ui.NewSignal(false)
 	a.songSheet.askPlaylist = ui.NewSignal(false)

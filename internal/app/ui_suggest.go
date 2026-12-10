@@ -336,9 +336,13 @@ func (a *app) choose(key, q string) {
 	if a.phone {
 		// Chosen, not typed: the results should fill the screen, not the
 		// keyboard. The field on the page that takes its place is a new
-		// element, so the focus — and with it the keyboard — stays behind.
+		// element, but one of 1.0 keeps the focus of the field it replaced:
+		// it is taken away here.
 		a.searchQuiet++
 		a.live.refocus = false
+		if a.live.focus != nil {
+			a.live.focus.Set(0)
+		}
 	}
 	if h, ok := strings.CutPrefix(key, "history:"); ok {
 		a.query.Set(h)
