@@ -337,9 +337,20 @@ func (a *app) phoneTop() {
 	})
 }
 
-// phonePlayer is the small strip above the tab bar: what plays, and the
-// two controls a finger reaches for most. Its whole row opens Now Playing.
+// phonePlayer is the small strip above the tab bar: what plays, its cover,
+// and the two controls a finger reaches for most. Its whole row opens Now
+// Playing.
+//
+// It follows the window's own signal as the desktop bar does: the song it
+// says arrives after the strip is built, and no page it sits over changes
+// with it.
 func (a *app) phonePlayer() {
+	ui.DynamicOn(func() shellKey { return a.shellKey() }, func(shellKey) {
+		a.phonePlayerOf()
+	})
+}
+
+func (a *app) phonePlayerOf() {
 	p := a.pal
 	tr := a.pl.Current()
 	row := ui.ButtonBase().Key("phone-player").Style(s.Width(s.Fill), s.Height(58), s.Padding(0, 12), s.Gap(10), s.Align(s.Center), s.Background(p.sidebar)).FocusRing(false).

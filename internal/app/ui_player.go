@@ -409,7 +409,18 @@ func (a *app) transport(color, dim, on style.Color, size float32) {
 
 // playerBar runs along the foot of the content: what plays, its controls
 // and its progress, and the volume.
+//
+// What it says comes after the window is built — the first song once one is
+// picked, the next as the one before ends — and the page it floats over says
+// nothing of it. So it follows the window's own signal: the view runs once,
+// and a bar built with the window would keep the song it opened with.
 func (a *app) playerBar() {
+	ui.DynamicOn(func() shellKey { return a.shellKey() }, func(shellKey) {
+		a.playerBarOf()
+	})
+}
+
+func (a *app) playerBarOf() {
 	p := a.pal
 	pl := a.pl
 	tr := pl.Current()
