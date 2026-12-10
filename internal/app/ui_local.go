@@ -371,6 +371,8 @@ func (a *app) setLocal(tracks []local.Track, skipped int) {
 	}
 	a.localSkipped, a.localScanned = skipped, time.Now()
 	a.localArtistN, a.localAlbumN = localCounts(a.localTracks)
+	// What the page lists has changed: the view is told, as it is made once.
+	a.touch()
 }
 
 // localCounts returns how many artists and albums a library of songs holds.
@@ -430,6 +432,7 @@ func (a *app) localPicked() (kind int, name, artist string, ok bool) {
 func (a *app) localPick(ref string) {
 	a.localPickRef = ref
 	a.localResetList = true
+	a.touch()
 }
 
 // localInGroup reports whether a song is of the group picked.
@@ -1051,6 +1054,14 @@ func (a *app) localHeader() {
 	}
 }
 
+// localGroupsKey names a list of the library's artists or albums as a list
+// of its own: a page's songs are another, keyed by the page alone, and one
+// key for both would keep the songs where the cards go.
+type localGroupsKey struct {
+	r    route
+	kind int
+}
+
 // localGroupsPage lists the artists of the library, or the albums its songs
 // are on, a row of cards at a time: a library of many builds only the rows
 // the page shows, as its songs do.
@@ -1068,6 +1079,11 @@ func (a *app) localGroupsPage(kind int) {
 	}
 	a.underTop, a.underBottom = true, true
 	rowAt := make([]int, rows+1)
+	// Each row names itself: a list keys its rows by their item, and rows
+	// that all read zero are one row.
+	for i := range rowAt {
+		rowAt[i] = i
+	}
 	ui.List(rowAt, func(i int) int { return i }, func(i int, _ ui.ListRow) {
 		if i == 0 {
 			ui.Column().Children(func() {
@@ -1101,7 +1117,7 @@ func (a *app) localGroupsPage(kind int) {
 				}
 			}
 		})
-	}).Key(a.route).
+	}).Key(localGroupsKey{a.route, kind}).
 		Style(s.Grow(1), s.Padding(top+pageGap, a.listPad(), bottom+32, a.listPad())).ScrollbarInsets(s.Pad(top, 0, bottom, 0))
 }
 

@@ -162,9 +162,19 @@ func (a *app) liveSearch(q string) {
 	// it the focus back, so that typing goes on where it left off — unless
 	// the word was chosen rather than typed.
 	l.refocus = !quiet
+	// The view is made once: the page follows the route only when it is
+	// told, as a live search changes it in place rather than opening one.
+	// Once the data is where the page looks for it, so that the page the
+	// route builds finds it there.
+	show := func() {
+		if a.pageSig.Peek() != r {
+			a.pageSig.Set(r)
+		}
+	}
 	if d := a.searches[r]; d != nil && d.page.loaded {
 		// Searched for before: what it found is still the answer.
 		delete(a.searches, old)
+		show()
 		a.keepSearch(r)
 		return
 	}
@@ -176,6 +186,7 @@ func (a *app) liveSearch(q string) {
 	}
 	delete(a.searches, old)
 	a.searches[r] = d
+	show()
 	a.refreshSearch(r, d)
 	a.keepSearch(r)
 }
@@ -730,13 +741,17 @@ func (a *app) tipsList(q string) {
 // held: the one thing a chip there can be asked to do.
 func (a *app) historySheetView() {
 	s := &a.histSheet
-	if !s.open.Get() {
-		return
-	}
-	word := s.word
-	a.sheetActions(s.open, "搜索历史", a.nowPlaying, []mobile.Action{{
-		Label:       "删除“" + word + "”",
-		Destructive: true,
-		OnTap:       func() { a.forgetSearch(word) },
-	}})
+	// The view is made once: whether the sheet shows, and which word it is
+	// about, are followed as they change.
+	ui.Dynamic(func() {
+		if !s.open.Get() {
+			return
+		}
+		word := s.word
+		a.sheetActions(s.open, "搜索历史", a.nowPlaying, []mobile.Action{{
+			Label:       "删除“" + word + "”",
+			Destructive: true,
+			OnTap:       func() { a.forgetSearch(word) },
+		}})
+	})
 }

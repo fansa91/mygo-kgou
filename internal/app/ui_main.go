@@ -203,9 +203,6 @@ func (a *app) open(r route) {
 func (a *app) show(r route) {
 	was := a.route
 	a.route = r
-	if a.pageSig != nil && a.pageSig.Peek() != r {
-		a.pageSig.Set(r)
-	}
 	if r.page == pageSearch {
 		a.query.Set(r.query)
 		a.searched = r
@@ -219,7 +216,12 @@ func (a *app) show(r route) {
 		a.live.reset("")
 	}
 	a.stackReplaceIfMoved(r)
+	// What the page shows is loaded before the view is told: it is built as
+	// the route is set, and a page built before its data is there has none.
 	a.load(r)
+	if a.pageSig != nil && a.pageSig.Peek() != r {
+		a.pageSig.Set(r)
+	}
 }
 
 // load loads what the page of r shows, unless it has.

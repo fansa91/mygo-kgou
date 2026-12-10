@@ -18,52 +18,56 @@ func (a *app) songSheetView() {
 		return
 	}
 	s := &a.songSheet
-	if s.open.Get() {
-		tr := s.track
-		acts := a.songActions(&tr, s.pid)
-		toSheet := make([]mobile.Action, 0, len(acts))
-		for i := range acts {
-			act := acts[i]
-			if act.label == "" {
-				continue
+	// The view is made once: which of the sheets shows, and what it lists,
+	// follow the signals they are opened with.
+	ui.Dynamic(func() {
+		if s.open.Get() {
+			tr := s.track
+			acts := a.songActions(&tr, s.pid)
+			toSheet := make([]mobile.Action, 0, len(acts))
+			for i := range acts {
+				act := acts[i]
+				if act.label == "" {
+					continue
+				}
+				if act.sub != nil {
+					// A submenu, which a sheet draws as the sheet after it.
+					sub := act.sub
+					toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: func() {
+						s.open.Set(false)
+						if act.pickPlaylist {
+							s.askPlaylist.Set(true)
+							return
+						}
+						s.subTitle = strings.TrimSuffix(act.label, "…")
+						s.subOpen.Set(true)
+						s.subActs = sub
+					}})
+					continue
+				}
+				toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: act.run})
 			}
-			if act.sub != nil {
-				// A submenu, which a sheet draws as the sheet after it.
-				sub := act.sub
-				toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: func() {
-					s.open.Set(false)
-					if act.pickPlaylist {
-						s.askPlaylist.Set(true)
-						return
-					}
-					s.subTitle = strings.TrimSuffix(act.label, "…")
-					s.subOpen.Set(true)
-					s.subActs = sub
-				}})
-				continue
+			a.sheetActions(s.open, s.track.Name, a.nowPlaying, toSheet)
+		}
+		if s.subOpen.Get() {
+			toSheet := make([]mobile.Action, 0, len(s.subActs))
+			for i := range s.subActs {
+				act := s.subActs[i]
+				toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: act.run})
 			}
-			toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: act.run})
+			a.sheetActions(s.subOpen, s.subTitle, a.nowPlaying, toSheet)
 		}
-		a.sheetActions(s.open, s.track.Name, a.nowPlaying, toSheet)
-	}
-	if s.subOpen.Get() {
-		toSheet := make([]mobile.Action, 0, len(s.subActs))
-		for i := range s.subActs {
-			act := s.subActs[i]
-			toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: act.run})
+		if s.askPlaylist.Get() {
+			tr := s.track
+			acts := a.addToPlaylists(&tr, s.pid)
+			toSheet := make([]mobile.Action, 0, len(acts))
+			for i := range acts {
+				act := acts[i]
+				toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: act.run})
+			}
+			a.sheetActions(s.askPlaylist, "添加到歌单", a.nowPlaying, toSheet)
 		}
-		a.sheetActions(s.subOpen, s.subTitle, a.nowPlaying, toSheet)
-	}
-	if s.askPlaylist.Get() {
-		tr := s.track
-		acts := a.addToPlaylists(&tr, s.pid)
-		toSheet := make([]mobile.Action, 0, len(acts))
-		for i := range acts {
-			act := acts[i]
-			toSheet = append(toSheet, mobile.Action{Label: act.label, OnTap: act.run})
-		}
-		a.sheetActions(s.askPlaylist, "添加到歌单", a.nowPlaying, toSheet)
-	}
+	})
 }
 
 // songContext is how a song row asks for its actions: a phone opens the

@@ -125,10 +125,12 @@ func (a *app) stageMenuActions() []mobile.Action {
 
 // stageMenuView shows them over the stage, in the phone's sheet.
 func (a *app) stageMenuView() {
-	if !a.phone || !a.stageMenuOpen.Get() {
-		return
-	}
-	a.sheetActions(a.stageMenuOpen, "律动效果", true, a.stageMenuActions())
+	ui.Dynamic(func() {
+		if !a.phone || !a.stageMenuOpen.Get() {
+			return
+		}
+		a.sheetActions(a.stageMenuOpen, "律动效果", true, a.stageMenuActions())
+	})
 }
 
 // sparkTime is how long a word's sparks fly.

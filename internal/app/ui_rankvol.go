@@ -187,8 +187,10 @@ func (a *app) rankVolSheetView() {
 	if s.open == nil {
 		s.open = ui.NewSignal(false)
 	}
-	if !a.phone || !s.open.Get() {
-		return
-	}
-	a.sheetActions(s.open, s.pl.Name+" · 往期", false, a.rankVolActions(&s.pl))
+	ui.Dynamic(func() {
+		if !a.phone || !s.open.Get() {
+			return
+		}
+		a.sheetActions(s.open, s.pl.Name+" · 往期", false, a.rankVolActions(&s.pl))
+	})
 }

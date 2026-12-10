@@ -76,6 +76,9 @@ type app struct {
 	// navSig counts the listener's playlists as they come and go: the
 	// sidebar's lists follow it, apart from what the pages show.
 	navSig *ui.Signal[int]
+	// suggestSig counts what the search field's popup lists: the words and
+	// pages KuGou offers for the query typed, as they land.
+	suggestSig *ui.Signal[int]
 
 	// stack is the native navigation stack on phones, kept in step with
 	// route/history. It is nil on desktops and in tests, where pages are
@@ -434,6 +437,7 @@ func (a *app) initSignals() {
 	a.pageSig = ui.NewSignal(route{})
 	a.dataSig = ui.NewSignal(0)
 	a.navSig = ui.NewSignal(0)
+	a.suggestSig = ui.NewSignal(0)
 	a.toastSig = ui.NewSignal("")
 	a.npSig = ui.NewSignal(npPhase{settled: true})
 	a.npPaneSig = ui.NewSignal(paneLyrics)

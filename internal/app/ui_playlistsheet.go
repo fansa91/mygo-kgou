@@ -58,8 +58,12 @@ func (a *app) playlistSheetView() {
 	if s.open == nil {
 		s.open = ui.NewSignal(false)
 	}
-	if !a.phone || !s.open.Get() {
-		return
-	}
-	a.sheetActions(s.open, s.pl.Name, false, a.playlistSheetActions(s.pl))
+	// The view is made once: whether the sheet shows, and whose actions it
+	// lists, are followed as they change.
+	ui.Dynamic(func() {
+		if !a.phone || !s.open.Get() {
+			return
+		}
+		a.sheetActions(s.open, s.pl.Name, false, a.playlistSheetActions(s.pl))
+	})
 }
