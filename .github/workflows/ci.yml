@@ -27,8 +27,17 @@ jobs:
           go-version-file: go.mod
       - name: Vet
         run: go vet ./...
+      # The interface tests lay out Chinese text, and the layout they get back
+      # depends on the font that draws it: without a CJK font the lines come out
+      # short and the overflow assertions fail. The runner image has none.
+      - name: Install the fonts the layout tests measure with
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+      # -short skips the golden image tests: their baselines are pixels of the
+      # machine that wrote them, and a runner's fonts and rasterizer are never
+      # that machine. Everything else — layout, interaction, the performance
+      # budgets — runs.
       - name: Test
-        run: go test ./...
+        run: go test -short ./...
       # The app draws its own interface through mygo, which binds the system
       # GUI at run time rather than link time, so every platform compiles from
       # one Linux runner without the others' SDKs.

@@ -20,9 +20,18 @@ import (
 //
 // A small tolerance absorbs antialiasing between driver versions; it does
 // not hide a moved element.
+//
+// Because the pixels depend on the fonts the machine has, a machine other
+// than the one the baselines came from (CI, whose image and font packages
+// change) fails these without anything being wrong. `go test -short` skips
+// them; CI runs that way and leaves the baselines to the machine they were
+// written on.
 var goldenTol = golden.Tolerance{Channel: 12, PerMille: 3}
 
 func TestGoldenPhoneHome(t *testing.T) {
+	if testing.Short() {
+		t.Skip("golden images depend on the machine's fonts")
+	}
 	a := richPhoneApp(t)
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.Frame()
@@ -32,6 +41,9 @@ func TestGoldenPhoneHome(t *testing.T) {
 }
 
 func TestGoldenPhoneSearch(t *testing.T) {
+	if testing.Short() {
+		t.Skip("golden images depend on the machine's fonts")
+	}
 	a := richPhoneApp(t)
 	a.phoneSelectTab(1)
 	a.route = route{page: pageSearch, query: "晴天", kind: netease.SearchSongs}
