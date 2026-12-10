@@ -7,11 +7,15 @@ when the secrets are set, uploads the installers and update files to a release
 of that tag, and then publishes it. Installed apps update to it through the
 `updates.github` of `mygo.json`.
 
-1. Bring `main` up to date and make sure the tests pass:
+1. Bring the branch you are releasing from up to date and make sure the tests
+   pass. Releases normally come from `main`; when the work landed on a working
+   branch first (such as `feature/mygo-1.0`, the mygo 1.0 migration), the tag
+   goes on that branch's commit instead, and the branch is pushed as well so the
+   tag points at a commit `origin` has:
 
    ```bash
-   git pull --rebase origin main
-   go test ./internal/...
+   git switch main && git pull --rebase origin main
+   go test ./...
    ```
 
 2. Add a `## <version>` section at the top of `CHANGELOG.md` describing, in
@@ -22,17 +26,21 @@ of that tag, and then publishes it. Installed apps update to it through the
    Do **not** bump `version` in `mygo.json` by hand — the workflow writes it
    from the tag.
 
-3. Commit the changelog, push `main`, then tag and push the tag:
+3. Commit the changelog, push the branch you are releasing from, then tag and
+   push the tag:
 
    ```bash
-   git push origin main
+   git push origin main        # or: git push origin feature/mygo-1.0
    git tag v0.1
    git push origin v0.1
    ```
 
-   Push `main` first; pushing the tag before `main` is through starts a release
-   build of a commit that isn't on `main`. If a tag went up on the wrong commit,
-   cancel its run, delete the tag and the release it made, then tag again:
+   Push the branch first; pushing the tag before the branch is through starts a
+   release build of a commit that isn't on `origin`. The tag picks the commit, so
+   a release can come off a working branch — but a tag that only exists on a
+   working branch will not be on `main` when the branch is merged, so tag `main`
+   again for later releases. If a tag went up on the wrong commit, cancel its
+   run, delete the tag and the release it made, then tag again:
 
    ```bash
    git push origin :refs/tags/v0.1

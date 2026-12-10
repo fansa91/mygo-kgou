@@ -73,7 +73,7 @@
 
 ## 构建
 
-需要 Go 1.27+。
+需要 Go 1.27+。界面按 mygo 1.0 的写法（一页只搭一次，之后跟着信号重建），依赖版本见 `go.mod`。
 
 ```bash
 go tool mygo dev     # 开发模式运行
@@ -81,7 +81,11 @@ go tool mygo build   # 打包到 build/
 go test ./...        # 运行测试
 ```
 
-手机端由 GitHub Actions 的 `Mobile` 工作流在每次发版标签上构建，也可在 Actions 页手动触发：
+推提交会跑 `CI` 工作流：`go vet` 与 `go test ./...`，再把 darwin / windows / linux 六个目标交叉编译一遍，编不过就红。它盯哪些分支由 `.github/workflows/ci.yml` 顶部的 `branches` 决定，现在是 `main` 与 `feature/mygo-1.0`（mygo 1.0 的迁移分支，合并后从列表里去掉）。CI 只编译、不发版。
+
+发版只由 `v*` 标签触发，构建的就是标签指向的那个提交——也就是说从哪个分支发版，就在那个分支的提交上打标签（流程见 [RELEASING.md](RELEASING.md)）：`Release` 工作流出 macOS / Windows / Linux 的安装包与更新包，`Mobile` 工作流出 iOS 与 Android 的包，都传到该标签的 release 上。
+
+手机端由 `Mobile` 工作流在每次发版标签上构建，也可在 Actions 页手动触发：
 
 - **iOS**：产出**免签名的 `.ipa`**（`-ios-unsigned.ipa`），由模拟器构建的 `.app` 按标准 `Payload` 结构打包而成，无需开发者账号或签名证书。它是真的 `.ipa` 归档，但**只能装模拟器，无法直接装真机**——真机安装需由你用自己的证书重签名。最低支持 iOS 17.0（mygo 宿主用到了仅 iOS 17 才有的系统 API，见上表）。
 - **Android**：产出 `.apk` 与 `.aab`，用上传密钥签名（没配密钥则用调试密钥，Google Play 不接受）。
