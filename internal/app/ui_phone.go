@@ -134,7 +134,11 @@ func (a *app) phoneSelectTab(i int) {
 // rises. It is built instead of the sidebar-and-window layout on phones, and
 // built anew as the page changes or Now Playing covers it.
 func (a *app) phoneView() {
-	ui.DynamicOn(a.npSig.Get, func(npPhase) {
+	c := ui.Current()
+	ui.DynamicOn(func() viewKey {
+		return viewKey{np: a.npSig.Get(), dark: c.Theme().Dark}
+	}, func(viewKey) {
+		a.refreshPalette()
 		// A view dragged down shows the page under it, so it is built while the
 		// finger holds it clear of the top; otherwise, settled over the pages,
 		// it leaves them unbuilt: they keep their scroll and cost nothing per

@@ -82,13 +82,23 @@ func (a *app) settingSwitch(key any, on *bool, label string, off bool, changed f
 
 func (a *app) settingsView() {
 	// The rows are made once, and what one switch leaves another reads:
-	// the whole list is made again as a setting changes.
-	ui.DynamicOn(func() int {
-		if a.dataSig == nil {
-			return 0
+	// the whole list is made again as a setting changes. It follows the
+	// appearance too, which the rows are colored for.
+	c := ui.Current()
+	ui.DynamicOn(func() settingsKey {
+		v := 0
+		if a.dataSig != nil {
+			v = a.dataSig.Get()
 		}
-		return a.dataSig.Get()
-	}, func(int) { a.settingsBody() })
+		return settingsKey{v: v, dark: c.Theme().Dark}
+	}, func(settingsKey) { a.settingsBody() })
+}
+
+// settingsKey is what has the list of settings made again: a setting
+// changed, and the appearance they are drawn in.
+type settingsKey struct {
+	v    int
+	dark bool
 }
 
 // touchSettings says a setting changed, for the list that shows them to be
@@ -99,10 +109,8 @@ func (a *app) touchSettings() {
 
 func (a *app) settingsBody() {
 	c := ui.Current()
-	t := *c.Theme()
-	p := paletteFor(&t)
-	t.Accent, t.AccentText = p.accent, p.onAccent
-	c.SetTheme(&t)
+	a.followAppearance()
+	p := a.refreshPalette()
 	c.Root().Style(style.Background(p.sidebar))
 	if !a.phone {
 		ui.Shortcut(ui.Cmd, ui.KeyW, func() { a.settingsWin.Close() })

@@ -59,6 +59,10 @@ type app struct {
 	art   *artCache
 	pl    *player.Player
 	pal   palette
+	// themes are the app's light and dark themes, made once and given to
+	// each window, which follows the system's appearance with them
+	// (followAppearance). The palette is picked from whichever shows.
+	themes [2]*ui.Theme
 	dl    *downloader // the songs on their way to the download folder
 
 	route   route

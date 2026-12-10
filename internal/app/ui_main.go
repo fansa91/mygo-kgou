@@ -17,17 +17,15 @@ func (a *app) view() {
 	// Decide the content layout once, before any page builds, so rotating
 	// a phone or resizing a window reshapes every page on the same frame.
 	c := ui.Current()
+	// The appearance comes first: the palette, and the accent the window's
+	// own controls draw with, are picked from it.
+	a.followAppearance()
 	a.layoutFromContext()
 	a.syncRoute()
 	a.initStack()
 	a.followStack()
 	a.npCoverState.initSlide()
-	t := *c.Theme()
-	a.pal = paletteFor(&t)
-	p := a.pal
-	t.Accent, t.AccentText = p.accent, p.onAccent
-	t.Selection = p.accent.Alpha(0.3)
-	c.SetTheme(&t)
+	a.refreshPalette()
 
 	a.shortcuts()
 
@@ -119,12 +117,23 @@ func (a *app) syncRoute() {
 	}
 }
 
+// viewKey is what has a window's pages and bars made again: which way Now
+// Playing shows, and which appearance they are colored for. The view is built
+// once, so the palette read while building it would otherwise be the one the
+// window opened in for as long as it runs.
+type viewKey struct {
+	np   npPhase
+	dark bool
+}
+
 // desktopView is the window's sidebar and page, the layout a desktop and a
 // tablet keep. It is built anew as the page changes or Now Playing covers it.
 func (a *app) desktopView() {
 	c := ui.Current()
-	p := a.pal
-	ui.DynamicOn(a.npSig.Get, func(npPhase) {
+	ui.DynamicOn(func() viewKey {
+		return viewKey{np: a.npSig.Get(), dark: c.Theme().Dark}
+	}, func(viewKey) {
+		p := a.refreshPalette()
 		npOpen, npSettled := a.npState()
 		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
 			if npOpen && npSettled {

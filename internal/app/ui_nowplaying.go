@@ -97,6 +97,9 @@ type npKey struct {
 	// build at rest would take a drag of the cover out of the finger
 	pane int
 	v    int // what the panes show, as it arrives
+	// dark is the appearance it is drawn in, which makes it anew: the colors
+	// it reads while building would otherwise be the ones it opened in.
+	dark bool
 }
 
 // npState reports whether Now Playing is open and whether it has come to
@@ -193,9 +196,10 @@ func (a *app) settleNowPlaying() {
 // the Overlay it fills the screen — what a player looks like — while the
 // chevron and the transport keep clear of the bars by reading SafeArea.
 func (a *app) nowPlayingLayer() {
+	c := ui.Current()
 	ui.Overlay(func() {
 		ui.DynamicOn(func() npKey {
-			return npKey{a.npSig.Get().open, a.npPaneSig.Get(), a.dataSig.Get()}
+			return npKey{open: a.npSig.Get().open, pane: a.npPaneSig.Get(), v: a.dataSig.Get(), dark: c.Theme().Dark}
 		}, func(npKey) {
 			a.npState()
 			layer := ui.Box().Key("now-playing-layer").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0),
@@ -236,6 +240,7 @@ func (a *app) nowPlayingLayer() {
 // drift of its own colors, the controls, and lyrics that follow the song.
 func (a *app) nowPlayingView() {
 	c := ui.Current()
+	a.refreshPalette()
 	pl := a.pl
 	tr := pl.Current()
 	size := c.Size().Get()

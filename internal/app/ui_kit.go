@@ -59,6 +59,40 @@ func paletteFor(t *ui.Theme) palette {
 	}
 }
 
+// appThemes returns the app's light and the dark one: mygo's own, with the
+// accent its controls, focus rings, selections and scrollbars draw with, so
+// that the parts the app does not paint match the parts it does.
+func appThemes() (light, dark *ui.Theme) {
+	light, dark = ui.LightTheme(), ui.DarkTheme()
+	for _, t := range []*ui.Theme{light, dark} {
+		p := paletteFor(t)
+		t.Accent, t.AccentText = p.accent, p.onAccent
+		t.Selection = p.accent.Alpha(0.3)
+	}
+	return light, dark
+}
+
+// followAppearance has the window follow the system's light and dark with the
+// app's pair, which is made once and shared by its windows. A view of 1.0 is
+// built once: a window held to one theme (SetTheme) would keep it when the
+// desktop turns, or when the app's own appearance setting does.
+func (a *app) followAppearance() {
+	if a.themes[0] == nil {
+		a.themes[0], a.themes[1] = appThemes()
+	}
+	// The same pair each time, which the window is already showing after the
+	// first: the rest are no-ops, and the settings window gets them too.
+	ui.Current().SetThemes(a.themes[0], a.themes[1])
+}
+
+// refreshPalette picks the colors of the appearance showing now, and returns
+// them. The views that follow the appearance (viewKey) call it as they are
+// made again, which is what turns the page from the light one to the dark.
+func (a *app) refreshPalette() palette {
+	a.pal = paletteFor(ui.Current().Theme())
+	return a.pal
+}
+
 // iconButton is a borderless button showing an icon, which a soft circle
 // marks under the pointer and which gives a little as it is pressed.
 func iconButton(icon *ui.SVG, size float32, color style.Color, label string) ui.Element {
