@@ -44,7 +44,7 @@ func scrollMineToPlaylist(t *testing.T, tt *ui.Tester) {
 	t.Helper()
 	tt.FingerDown(ui.Point{X: 200, Y: 600})
 	for i := 1; i <= 10; i++ {
-		tt.FingerMove(ui.Point{X: 200, Y: 600-float32(i)*18})
+		tt.FingerMove(ui.Point{X: 200, Y: 600 - float32(i)*18})
 		tt.Advance(16 * time.Millisecond)
 		tt.Frame()
 	}

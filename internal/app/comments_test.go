@@ -311,3 +311,37 @@ func TestReplyToComment(t *testing.T) {
 		t.Error("still answering after posting")
 	}
 }
+
+// The comments of a song are made as they show: a song can carry thousands,
+// and a view of 1.0 keeps every element it makes for as long as it shows, so
+// the ones far down the page wait until they come into view.
+func TestCommentsBuildOnlyWhatShows(t *testing.T) {
+	a, tt, _ := coverApp(t)
+	songs := make([]netease.Comment, 0, 400)
+	for i := 1; i <= 400; i++ {
+		songs = append(songs, netease.Comment{ID: int64(i), Content: "第" + count(i) + "首评论"})
+	}
+	a.comments = commentState{
+		track: a.pl.Current().ID, thread: a.pl.Current().Thread(), active: commentTabHot,
+		hot: commentPage{loaded: true, total: len(songs), list: songs},
+	}
+	a.npPane = paneComments
+	tt.Advance(time.Second)
+	a.touch()
+	tt.Frame()
+
+	if !tt.HasText("第1首评论") {
+		t.Fatal("the first comment does not show")
+	}
+	if tt.HasText("第400首评论") {
+		t.Error("the page made every comment, not only the ones in view")
+	}
+
+	// The rest come as the list is scrolled to them.
+	a.comments.hot.scroll.ScrollTo(0, 1e6)
+	tt.Frame()
+	tt.Frame()
+	if !tt.HasText("第400首评论") {
+		t.Error("the last comment never shows, scrolled to the end")
+	}
+}

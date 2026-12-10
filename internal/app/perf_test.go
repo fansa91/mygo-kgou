@@ -66,7 +66,8 @@ func TestNowPlayingFrameBudget(t *testing.T) {
 	// Its rows still, the wall asks for no more than the lyrics beside it
 	// do: it moves only as it is moved.
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
-	a.setNowPlaying(true); a.setPane(paneLyrics)
+	a.setNowPlaying(true)
+	a.setPane(paneLyrics)
 	lyricsFrames := framesAt(a, tt, 12*time.Second)
 	a.npPane = paneWall
 	if n := framesAt(a, tt, 12*time.Second); n > lyricsFrames+3 {

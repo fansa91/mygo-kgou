@@ -22,7 +22,8 @@ func phoneWallApp(t *testing.T, n int) (*app, *ui.Tester) {
 	}
 	a.pl.Cue(tracks)
 	a.pl.SetLyrics(nil)
-	a.setNowPlaying(true); a.setPane(paneWall)
+	a.setNowPlaying(true)
+	a.setPane(paneWall)
 	tt := ui.NewTester(a.view, 390, 844)
 	tt.SetInsets(44, 0, 34, 0)
 	tt.Frame()
@@ -138,7 +139,7 @@ func TestPhoneWallDragScrollsRatherThanCloses(t *testing.T) {
 func flick(tt *ui.Tester, from, to float32) {
 	tt.FingerDown(ui.Point{X: 195, Y: from})
 	for i := 1; i <= 8; i++ {
-		tt.FingerMove(ui.Point{X: 195, Y: from+(to-from)*float32(i)/8})
+		tt.FingerMove(ui.Point{X: 195, Y: from + (to-from)*float32(i)/8})
 		tt.Frame()
 		tt.Advance(16 * time.Millisecond)
 	}

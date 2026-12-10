@@ -41,7 +41,7 @@ func drag(tt *ui.Tester, r ui.Rect, dx float32, hold time.Duration) {
 	if hold > 0 {
 		tt.Advance(hold)
 	}
-	tt.ReleaseButton(ui.Point{X: x+dx, Y: y}, 0)
+	tt.ReleaseButton(ui.Point{X: x + dx, Y: y}, 0)
 	tt.Advance(time.Second)
 	tt.Frame()
 }

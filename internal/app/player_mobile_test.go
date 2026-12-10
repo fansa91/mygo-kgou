@@ -156,7 +156,7 @@ func TestPhonePlayerSwipe(t *testing.T) {
 		tt.FingerDown(ui.Point{X: from, Y: 400})
 		tt.Advance(16 * time.Millisecond)
 		for i := 1; i <= 8; i++ {
-			tt.FingerMove(ui.Point{X: from+(to-from)*float32(i)/8, Y: 400})
+			tt.FingerMove(ui.Point{X: from + (to-from)*float32(i)/8, Y: 400})
 			tt.Frame()
 			tt.Advance(16 * time.Millisecond)
 		}

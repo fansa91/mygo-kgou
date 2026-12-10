@@ -37,9 +37,9 @@ func TestScrubSeeksOnRelease(t *testing.T) {
 
 	tt.PressButton(ui.Point{X: at(0.25), Y: y}, 0, 1)
 	tt.Frame()
-	tt.MoveTo(ui.Point{X: at(0.6), Y: y-40}) // off the bar, above it
+	tt.MoveTo(ui.Point{X: at(0.6), Y: y - 40}) // off the bar, above it
 	tt.Frame()
-	tt.MoveTo(ui.Point{X: at(1)+30, Y: y+30}) // past its end, below it
+	tt.MoveTo(ui.Point{X: at(1) + 30, Y: y + 30}) // past its end, below it
 	tt.Frame()
 	if pos := a.pl.Position(); pos > 10*time.Second {
 		t.Fatalf("seeked to %v while dragging", pos)
@@ -47,9 +47,9 @@ func TestScrubSeeksOnRelease(t *testing.T) {
 	if a.pl.Current().ID != 7 {
 		t.Fatal("went to the next song while dragging")
 	}
-	tt.MoveTo(ui.Point{X: at(0.6), Y: y-40})
+	tt.MoveTo(ui.Point{X: at(0.6), Y: y - 40})
 	tt.Frame()
-	tt.ReleaseButton(ui.Point{X: at(0.6), Y: y-40}, 0)
+	tt.ReleaseButton(ui.Point{X: at(0.6), Y: y - 40}, 0)
 	tt.Frame()
 	tt.Frame()
 	if pos := a.pl.Position(); pos < 110*time.Second || pos > 130*time.Second {

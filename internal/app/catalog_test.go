@@ -366,7 +366,8 @@ func TestEpisodeOpensPodcast(t *testing.T) {
 	d := a.podcasts[5]
 	a.playProgram(d, 0)
 	a.pl.SetLyrics(nil)
-	a.setNowPlaying(true); a.setPane(paneProgram)
+	a.setNowPlaying(true)
+	a.setPane(paneProgram)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -375,7 +376,7 @@ func TestEpisodeOpensPodcast(t *testing.T) {
 	if !ok {
 		t.Fatal("no host")
 	}
-	tt.ClickAt(ui.Point{X: r.X+4, Y: r.Y+r.H/2})
+	tt.ClickAt(ui.Point{X: r.X + 4, Y: r.Y + r.H/2})
 	tt.Frame()
 	if a.nowPlaying || a.route != (route{page: pagePodcast, id: 5}) {
 		t.Fatalf("Now Playing open %v over %+v", a.nowPlaying, a.route)
@@ -432,7 +433,7 @@ func TestPodcastCard(t *testing.T) {
 	if cur := a.pl.Current(); cur == nil || cur.ProgramID != 40 || a.route.page != pagePodcasts {
 		t.Fatalf("playing %+v on %+v", cur, a.route)
 	}
-	tt.ClickAt(ui.Point{X: r.X+r.W/2, Y: r.Y+r.W/2})
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.W/2})
 	tt.Frame()
 	if a.route != (route{page: pagePodcast, id: 5}) {
 		t.Fatalf("opened %+v", a.route)
@@ -480,7 +481,7 @@ func TestAlbumLinkInRow(t *testing.T) {
 	if !ok {
 		t.Fatal("no album")
 	}
-	tt.ClickAt(ui.Point{X: r.X+8, Y: r.Y+r.H/2})
+	tt.ClickAt(ui.Point{X: r.X + 8, Y: r.Y + r.H/2})
 	tt.Frame()
 	if a.route != (route{page: pageAlbum, id: 8}) || a.pl.Current() != nil {
 		t.Fatalf("opened %+v, playing %+v", a.route, a.pl.Current())

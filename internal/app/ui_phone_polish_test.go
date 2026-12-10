@@ -210,7 +210,7 @@ func TestPhoneMineKeepsThePlaylistControlAtTheTop(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		tt.FingerDown(ui.Point{X: 200, Y: 600})
 		for j := 1; j <= 12; j++ {
-			tt.FingerMove(ui.Point{X: 200, Y: 600-float32(j)*40})
+			tt.FingerMove(ui.Point{X: 200, Y: 600 - float32(j)*40})
 			tt.Advance(16 * time.Millisecond)
 			tt.Frame()
 		}
@@ -306,7 +306,7 @@ func TestPhoneQueueScrollsInItsSheet(t *testing.T) {
 	// Drag up through the rows, and let go.
 	tt.FingerDown(ui.Point{X: 200, Y: 600})
 	for i := 1; i <= 10; i++ {
-		tt.FingerMove(ui.Point{X: 200, Y: 600-float32(i)*20})
+		tt.FingerMove(ui.Point{X: 200, Y: 600 - float32(i)*20})
 		tt.Advance(16 * time.Millisecond)
 		tt.Frame()
 	}
@@ -322,7 +322,7 @@ func TestPhoneQueueScrollsInItsSheet(t *testing.T) {
 	for i := 0; i < 6; i++ {
 		tt.FingerDown(ui.Point{X: 200, Y: 700})
 		for j := 1; j <= 10; j++ {
-			tt.FingerMove(ui.Point{X: 200, Y: 700-float32(j)*40})
+			tt.FingerMove(ui.Point{X: 200, Y: 700 - float32(j)*40})
 			tt.Advance(16 * time.Millisecond)
 			tt.Frame()
 		}

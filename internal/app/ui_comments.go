@@ -369,10 +369,23 @@ func (a *app) commentPages(cs *commentState, cp *commentPage) {
 	if cp.scroll == nil {
 		cp.scroll = ui.NewScrollState()
 	}
-	scroll := ui.ScrollView().Key("comments").Style(style.Grow(1), style.Padding(4, 8, 48, 0)).TrackScroll(cp.scroll)
-	var end ui.Rect
-	scroll.Children(func() {
-		ui.Column().Style(style.Gap(2)).Children(func() {
+	// The heading, the comments, a bone or two of the page on its way, and
+	// the foot are the rows of one list, which builds only the ones in view:
+	// a song can carry thousands of comments, and a view of 1.0 keeps every
+	// element it makes for as long as it shows.
+	n := len(cp.list)
+	bones := 0
+	if cp.loading {
+		bones = 2
+	}
+	rows := n + 1 + bones + 1
+	rowAt := make([]int, rows)
+	for i := range rowAt {
+		rowAt[i] = i
+	}
+	list := ui.List(rowAt, func(i int) int { return i }, func(i int, _ ui.ListRow) {
+		switch {
+		case i == 0:
 			switch {
 			case cs.word != "":
 				commentHeading("含「" + cs.word + "」的评论 " + count(cp.total))
@@ -381,12 +394,11 @@ func (a *app) commentPages(cs *commentState, cp *commentPage) {
 			default:
 				commentHeading(commentTabNew + "评论 " + count(cp.total))
 			}
-			for i := range cp.list {
-				a.commentRow(&cp.list[i], now)
-			}
-			if cp.loading {
-				commentSkeleton(npShimmer(), 2)
-			}
+		case i <= n:
+			a.commentRow(&cp.list[i-1], now)
+		case i < rows-1:
+			commentSkeleton(npShimmer(), 1)
+		default:
 			ui.Row().Key("foot").Style(style.Height(56), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 				switch {
 				case cp.loading:
@@ -402,12 +414,18 @@ func (a *app) commentPages(cs *commentState, cp *commentPage) {
 					ui.Text("没有更多评论了").Style(style.FontSize(12), style.TextColor(white.Alpha(0.35)))
 				}
 			})
-			end = ui.Box().Key("end").Style(style.Height(0)).Bounds()
-		})
+		}
 	})
-	// The next page, once the foot is within a screen of coming into view.
-	if box := scroll.Bounds(); cp.more && !cp.loading && cp.err == "" && end.W > 0 && end.Y < box.Y+box.H*2 {
-		a.loadComments()
+	list.Key("comments").Style(style.Grow(1), style.Padding(4, 8, 48, 0))
+	list.TrackScroll(cp.scroll)
+	// The next page, once the foot has come into view: a list builds its last
+	// rows as it nears its end, and says when it shows it.
+	if cp.more && !cp.loading && cp.err == "" {
+		ui.Watch(list.AtEnd, func(atEnd, _ bool) {
+			if atEnd {
+				a.loadComments()
+			}
+		})
 	}
 }
 

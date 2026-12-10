@@ -197,8 +197,8 @@ func TestSearchHistoryPopupStaysInTheWindow(t *testing.T) {
 	if r, ok := tt.Find("第20首"); ok && r.Y < panel.Y+panel.H {
 		t.Errorf("the oldest row shows at %v, inside the room the popup has", r)
 	}
-	tt.MoveTo(ui.Point{X: panel.X+panel.W/2, Y: panel.Y+panel.H/2})
-	tt.Scroll(ui.Point{X: panel.X+panel.W/2, Y: panel.Y+panel.H/2}, 0, 600)
+	tt.MoveTo(ui.Point{X: panel.X + panel.W/2, Y: panel.Y + panel.H/2})
+	tt.Scroll(ui.Point{X: panel.X + panel.W/2, Y: panel.Y + panel.H/2}, 0, 600)
 	tt.Frame()
 	r, ok := tt.Find("第20首")
 	if !ok || r.H < 30 {

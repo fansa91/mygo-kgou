@@ -54,7 +54,8 @@ func TestQueueStaysAsATrackIsPlayed(t *testing.T) {
 		tracks = append(tracks, netease.Track{ID: int64(i + 1), Name: fmt.Sprintf("歌%02d", i), Duration: 200000})
 	}
 	a.pl.Cue(tracks)
-	a.setNowPlaying(true); a.setPane(paneQueue)
+	a.setNowPlaying(true)
+	a.setPane(paneQueue)
 	tt := ui.NewTester(a.view, 1200, 800)
 	a.touch()
 	tt.Frame()

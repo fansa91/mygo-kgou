@@ -29,7 +29,8 @@ func wallApp(t *testing.T, n, at int) (*app, *ui.Tester) {
 		a.pl.Jump(at)
 	}
 	a.pl.SetLyrics(nil)
-	a.setNowPlaying(true); a.setPane(paneWall)
+	a.setNowPlaying(true)
+	a.setPane(paneWall)
 	tt := ui.NewTester(a.view, 1200, 800)
 	tt.Frame()
 	tt.Advance(time.Second)
@@ -89,7 +90,7 @@ func TestWallPlaysTheCoverSwaying(t *testing.T) {
 		if sway > 0 {
 			x = r.X + r.W - 4
 		}
-		tt.ClickAt(ui.Point{X: x, Y: r.Y+r.H/2})
+		tt.ClickAt(ui.Point{X: x, Y: r.Y + r.H/2})
 		a.touch()
 		tt.Frame()
 		if got := a.pl.Current().Name; got != "歌005" {
@@ -126,7 +127,7 @@ func TestWallGlidesAndStops(t *testing.T) {
 func TestWallFollowsTheTrackpad(t *testing.T) {
 	_, tt := wallApp(t, 300, 0)
 	r := find(t, tt, "歌003")
-	tt.Scroll(ui.Point{X: r.X+r.W/2, Y: r.Y+r.H/2}, 180, 60)
+	tt.Scroll(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 180, 60)
 	tt.Frame()
 	moved := find(t, tt, "歌003")
 	if dx, dy := moved.X-r.X, moved.Y-r.Y; dx > -170 || dx < -190 || dy > -50 || dy < -70 {

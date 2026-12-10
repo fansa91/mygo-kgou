@@ -14,8 +14,8 @@ func tapText(t *testing.T, tt *ui.Tester, label string) {
 	if !ok {
 		t.Fatalf("找不到 %q：%v", label, tt.Texts())
 	}
-	tt.FingerDown(ui.Point{X: r.X+r.W/2, Y: r.Y+r.H/2})
-	tt.FingerUp(ui.Point{X: r.X+r.W/2, Y: r.Y+r.H/2})
+	tt.FingerDown(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
+	tt.FingerUp(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 }
 
 func TestMobileNativeStackSearchCardsOpen(t *testing.T) {

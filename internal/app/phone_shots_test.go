@@ -261,7 +261,7 @@ func TestPhoneShots(t *testing.T) {
 	tt4b.FingerDown(ui.Point{X: 320, Y: 400})
 	tt4b.Advance(16 * time.Millisecond)
 	for i := 1; i <= 8; i++ {
-		tt4b.FingerMove(ui.Point{X: 320-float32(i)*32, Y: 400})
+		tt4b.FingerMove(ui.Point{X: 320 - float32(i)*32, Y: 400})
 		tt4b.Frame()
 		tt4b.Advance(16 * time.Millisecond)
 	}
