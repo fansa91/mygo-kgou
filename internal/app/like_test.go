@@ -504,14 +504,16 @@ func TestLikeCurrent(t *testing.T) {
 	}
 }
 
-// redPixels counts the pixels of the accent's red in the window: a filled
-// heart, which no other part of these pages draws at that size.
+// redPixels counts the pixels of the accent's red along the right of the songs
+// listed, where a filled heart sits. The page draws accent of its own — the
+// "播放" button, the "歌单" tag, the row picked — which no like changes, so a
+// count over the whole window would take theirs for the heart's.
 func redPixels(tt *ui.Tester) int {
 	img := tt.Image()
 	b := img.Bounds()
 	n := 0
-	for y := b.Min.Y; y < b.Max.Y; y++ {
-		for x := b.Min.X; x < b.Max.X; x++ {
+	for y := 240; y < 700; y++ {
+		for x := b.Max.X - 200; x < b.Max.X; x++ {
 			r, g, bl, _ := img.At(x, y).RGBA()
 			if r>>8 > 180 && g>>8 < 90 && bl>>8 < 110 {
 				n++

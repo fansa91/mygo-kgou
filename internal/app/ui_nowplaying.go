@@ -41,10 +41,19 @@ type npPhase struct {
 // setNowPlaying opens or closes Now Playing. The 1.0 view runs once, so the
 // layer over the pages and the pages it covers are built in a ui.DynamicOn
 // that follows npSig: the field alone would leave the last of them showing.
+//
+// Closing one that is already closed takes settled back to false, which on its
+// own reads as "on its way out": the layer builds and shows the whole of Now
+// Playing until a spring says otherwise. Every page opened closes it first, so
+// that was a player rising over each page. npOpened is what the layer goes by
+// instead — one that never opened is invisible whatever settled says.
 func (a *app) setNowPlaying(on bool) {
 	a.nowPlaying = on
 	if a.npSig == nil {
 		return
+	}
+	if on {
+		a.npOpened = true
 	}
 	phase := npPhase{open: on}
 	if a.npSig.Peek() == phase {
@@ -203,10 +212,10 @@ func (a *app) nowPlayingLayer() {
 		}, func(npKey) {
 			a.npState()
 			layer := ui.Box().Key("now-playing-layer").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0),
-				// Closed and at rest: nothing to paint, the window under it
-				// showing through.
+				// Closed and at rest, or never opened at all: nothing to
+				// paint, the window under it showing through.
 				mygostyle.Dynamic(func() mygostyle.Attr {
-					if ph := a.npSig.Get(); !ph.open && ph.settled {
+					if ph := a.npSig.Get(); !ph.open && (ph.settled || !a.npOpened) {
 						return mygostyle.Of(mygostyle.Invisible(true))
 					}
 					return mygostyle.Of()
@@ -222,7 +231,7 @@ func (a *app) nowPlayingLayer() {
 			// again as they do.
 			ui.Show(func() bool {
 				ph := a.npSig.Get()
-				return (ph.open || !ph.settled) && a.pl.Current() != nil
+				return (ph.open || (!ph.settled && a.npOpened)) && a.pl.Current() != nil
 			}, func() { a.nowPlayingView() })
 			ui.Watch(func() bool {
 				ph := a.npSig.Get()

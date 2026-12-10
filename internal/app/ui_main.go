@@ -340,10 +340,16 @@ func (a *app) sidebar() {
 		})
 
 		// What plays, as a card at the foot of the sidebar, over who listens.
-		if tr := a.pl.Current(); tr != nil {
-			a.sidebarNowPlaying(tr)
-		}
-		a.accountRow()
+		// Both say what came after the sidebar was made — the account once the
+		// session is back, the song once something starts — and both sit
+		// outside the page, so they follow the window's own signal rather
+		// than the page's.
+		ui.DynamicOn(func() shellKey { return a.shellKey() }, func(shellKey) {
+			if tr := a.pl.Current(); tr != nil {
+				a.sidebarNowPlaying(tr)
+			}
+			a.accountRow()
+		})
 	})
 }
 

@@ -78,6 +78,11 @@ type app struct {
 	// network, a tab switched, a filter typed. The 1.0 view runs once, so the
 	// page's body follows this and is built anew when it moves.
 	dataSig *ui.Signal[int]
+	// shellSig counts what the window shows around the page: who is signed in,
+	// and what plays. The sidebar's foot and the bar along the bottom follow
+	// it, apart from the page, so that an account arriving after the window
+	// opened still shows (touchShell).
+	shellSig *ui.Signal[int]
 	// likeSig counts the hearts as they change: the hearts follow it on their
 	// own, so that a like makes them again and not the page around them.
 	likeSig *ui.Signal[int]
@@ -103,12 +108,15 @@ type app struct {
 	savingPl     map[int64]bool     // the playlists whose saving or its end is on its way
 	recPlaylists []netease.Playlist // the day's playlists picked for the listener
 	login        loginState
-	accountOpen  *ui.Signal[bool] // the dropdown of the account row shows
-	naming       nameDialog       // the name of a playlist asked for
-	deleting     deleteDialog     // whether to delete a playlist, asked
-	desc         descSheet        // the description of a page, asked for
-	navDir       int              // which way the page came: 1 forward, -1 back, 0 a tab
-	liked        map[int64]bool   // the songs the listener likes
+	// npOpened says Now Playing has shown at least once: a layer that never
+	// opened is not on its way out, whatever the phase says (setNowPlaying).
+	npOpened    bool
+	accountOpen *ui.Signal[bool] // the dropdown of the account row shows
+	naming      nameDialog       // the name of a playlist asked for
+	deleting    deleteDialog     // whether to delete a playlist, asked
+	desc        descSheet        // the description of a page, asked for
+	navDir      int              // which way the page came: 1 forward, -1 back, 0 a tab
+	liked       map[int64]bool   // the songs the listener likes
 	// likedWhenReady says a page asked for the liked songs before the
 	// listener's lists were read: the page opens once they arrive.
 	likedWhenReady bool
@@ -413,6 +421,24 @@ func (a *app) touch() {
 	a.dataSig.Set(a.dataSig.Peek() + 1)
 }
 
+// shellKey is what the window's own parts are built for: who is signed in, and
+// what plays.
+type shellKey struct{ shell int }
+
+func (a *app) shellKey() shellKey { return shellKey{a.shellSig.Get()} }
+
+// touchShell says what the window holds outside the page has changed: who is
+// signed in, or what plays. The sidebar's foot builds again to show it. It sits
+// outside the page, so touch — which builds the page again — leaves it as it
+// was: the account that arrives a moment after the window opened was the one
+// thing missing from a sidebar already built for nobody.
+func (a *app) touchShell() {
+	if a.shellSig == nil {
+		return
+	}
+	a.shellSig.Set(a.shellSig.Peek() + 1)
+}
+
 func (a *app) redraw() {
 	// The player tells nobody when its state changes: the app reads it
 	// whenever it draws, and the views follow the copy here.
@@ -455,6 +481,7 @@ func (a *app) initSignals() {
 	a.refresh = ui.NewSignal(false)
 	a.pageSig = ui.NewSignal(route{})
 	a.dataSig = ui.NewSignal(0)
+	a.shellSig = ui.NewSignal(0)
 	// likeSig says a heart's state changed, for the hearts to be made again
 	// rather than the page around them (likedNow, likeChanged).
 	a.likeSig = ui.NewSignal(0)
@@ -530,6 +557,9 @@ func Run() error {
 			a.keepSession()
 			a.syncCaptions()
 			a.notePlay()
+			// The bar along the bottom and the sidebar's card say what plays:
+			// they are outside the page, so only this tells them.
+			a.touchShell()
 		}
 		a.volume.Set(a.settings.Volume)
 		a.pl.SetVolume(a.settings.Volume)

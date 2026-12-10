@@ -161,6 +161,9 @@ func (a *app) boot() {
 func (a *app) signedIn(prof *netease.Profile) {
 	debugLog("signedIn %+v", prof)
 	a.profile = prof
+	// The sidebar was built before this answer came back, and it is outside
+	// the page touch builds again: it has to be told the listener arrived.
+	a.touchShell()
 	// If there is a profile, sync the 概念版 flag with the actual account
 	// type so the UI button reflects whether this account is a 概念版 account,
 	// without requiring the user to manually toggle the switch every time.
