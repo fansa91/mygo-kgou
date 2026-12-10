@@ -36,8 +36,7 @@ func drag(tt *ui.Tester, r ui.Rect, dx float32, hold time.Duration) {
 	x, y := r.X+r.W/2, r.Y+r.H/2
 	tt.PressButton(ui.Point{X: x, Y: y}, 0, 1)
 	for i := 1; i <= 6; i++ {
-		tt.Advance(16 * time.Millisecond)
-		tt.MoveTo(ui.Point{X: x+dx*float32(i)/6, Y: y})
+		tt.MoveTo(ui.Point{X: x + dx*float32(i)/6, Y: y})
 	}
 	if hold > 0 {
 		tt.Advance(hold)
@@ -107,6 +106,9 @@ func TestCoverSlidesWithTheSong(t *testing.T) {
 		dir  float32
 	}{{"next", a.pl.Next, 3, 1}, {"prev", a.pl.Prev, 2, -1}} {
 		step.play()
+		// The player tells the app what plays, and the app tells its views:
+		// they are made once, and follow what they are told.
+		a.touch()
 		tt.Frame()
 		tt.Advance(60 * time.Millisecond)
 		tt.Frame()

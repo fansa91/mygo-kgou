@@ -95,6 +95,7 @@ func TestArtistSongsByLatest(t *testing.T) {
 	}
 	// As the answer lands, which post drops without a window.
 	d.latest, d.latestLoading = []netease.Track{song(2, "新歌"), song(3, "更新的歌")}, false
+	a.touch()
 	tt.Frame()
 	if err := tt.Click("新歌"); err != nil {
 		t.Fatal(err)

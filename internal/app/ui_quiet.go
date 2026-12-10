@@ -88,8 +88,9 @@ func (a *app) quietComment(tr *netease.Track, lines []lyrics.Line, loaded bool, 
 
 // quietShown returns how far a hot comment has come in on el, the
 // lyrics, from 0 to 1, keeping it to show as it goes, and whether one
-// shows now.
-func (a *app) quietShown(_ ui.Element, tr *netease.Track, lines []lyrics.Line, loaded bool) (float32, bool) {
+// shows now. It is the animation itself, not where it was when the view
+// was made: the comment rises in over 600 ms, and the view runs once.
+func (a *app) quietShown(_ ui.Element, tr *netease.Track, lines []lyrics.Line, loaded bool) (*ui.Animated, bool) {
 	c := ui.Current()
 	pl := a.pl
 	cm, next := a.quietComment(tr, lines, loaded, pl.Position())
@@ -111,7 +112,7 @@ func (a *app) quietShown(_ ui.Element, tr *netease.Track, lines []lyrics.Line, l
 	if cm != nil {
 		a.quiet.cm = cm
 	}
-	return a.quiet.dim.Peek(), cm != nil
+	return a.quiet.dim, cm != nil
 }
 
 // quietFaded is how much of the lyrics shows under a hot comment.
@@ -119,39 +120,58 @@ const quietFaded = 0.06
 
 // quietUnder fades e, the lyrics, under a hot comment as far in as dim,
 // and hides it once the comment is all in.
-func quietUnder(e ui.Element, dim float32) ui.Element {
-	if dim > 0.98 {
-		e.Style(s.Invisible(true))
-	} else if dim > 0.01 {
-		e.Style(ui.LiveOpacity(1 - (1-quietFaded)*dim))
+func quietUnder(e ui.Element, dim *ui.Animated) ui.Element {
+	if dim == nil {
+		return e
 	}
+	e.Style(
+		ui.LiveOpacity(func() float32 {
+			if d := dim.Get(); d > 0.01 {
+				return 1 - (1-quietFaded)*d
+			}
+			return 1
+		}),
+		s.Dynamic(func() s.Attr {
+			if dim.Get() > 0.98 {
+				return s.Of(s.Invisible(true))
+			}
+			return s.Of()
+		}),
+	)
 	return e
 }
 
 // quietCard shows the hot comment kept, top down the pane, as far in as
 // dim.
-func (a *app) quietCard(dim, top float32) {
+func (a *app) quietCard(dim *ui.Animated, top float32) {
 	a.hotCard(dim, 22, func(card ui.Element) { card.Style(s.Position(s.Absolute), s.Top(top), s.Left(0), s.Right(24)) })
 }
 
 // stageQuiet shows the hot comment kept in the middle of the stage, w
 // wide, its lines sung at f, as far in as dim.
-func (a *app) stageQuiet(dim, f, w float32) {
-	if dim <= 0.01 || a.quiet.cm == nil {
+func (a *app) stageQuiet(dim *ui.Animated, f, w float32) {
+	if dim == nil {
 		return
 	}
-	ui.Column().Key("quiet-stage").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Align(s.Center), s.Justify(s.Center)).PassThrough(true).Children(func() {
-		a.hotCard(dim, min(34, max(24, f*0.55)), func(card ui.Element) { card.Style(s.Width(min(760, w*0.6))) })
+	ui.Show(func() bool { return dim.Get() > 0.01 && a.quiet.cm != nil }, func() {
+		ui.Column().Key("quiet-stage").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Align(s.Center), s.Justify(s.Center)).PassThrough(true).Children(func() {
+			a.hotCard(dim, min(34, max(24, f*0.55)), func(card ui.Element) { card.Style(s.Width(min(760, w*0.6))) })
+		})
 	})
 }
 
 // hotCard shows the hot comment kept, its words at size, as far in as dim;
 // place puts it where it goes.
-func (a *app) hotCard(dim, size float32, place func(ui.Element)) {
-	cm := a.quiet.cm
-	if dim <= 0.01 || cm == nil {
+func (a *app) hotCard(dim *ui.Animated, size float32, place func(ui.Element)) {
+	if dim == nil {
 		return
 	}
+	ui.Show(func() bool { return dim.Get() > 0.01 && a.quiet.cm != nil }, func() { a.hotCardBody(dim, size, place) })
+}
+
+// hotCardBody is the card hotCard shows, made once the comment is in.
+func (a *app) hotCardBody(dim *ui.Animated, size float32, place func(ui.Element)) {
+	cm := a.quiet.cm
 	card := ui.ButtonBase().Key("quiet").Style(s.Direction(s.Vertical), s.Align(s.Start), s.Padding(16, 12), s.Gap(14), s.Radius(14)).FocusRing(false).Label("查看评论")
 	place(card)
 	// Each comment rises in on its own as it takes the last one's place:
@@ -160,7 +180,7 @@ func (a *app) hotCard(dim, size float32, place func(ui.Element)) {
 	in := ui.NewAnimated(0, rise)
 	in.Animate(1, rise)
 	card.Style(
-		s.Opacity(func() float32 { return min(dim, max(0, in.Get())) }),
+		s.Opacity(func() float32 { return min(dim.Get(), max(0, in.Get())) }),
 		s.Y(func() float32 { return (1 - in.Get()) * 16 }),
 		s.Hover(s.Background(white.Alpha(0.06))),
 	)

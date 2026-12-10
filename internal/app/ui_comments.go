@@ -164,6 +164,7 @@ func (a *app) loadComments() {
 			cp.loading = false
 			if err != nil {
 				cp.err = "评论加载失败"
+				a.touch()
 				return
 			}
 			cp.loaded = true
@@ -189,6 +190,7 @@ func (a *app) loadComments() {
 				cp.page = 1
 			}
 			cp.page++
+			a.touch()
 		})
 	}()
 }
@@ -217,8 +219,8 @@ func (a *app) commentCount() int {
 
 // rollState is a count as it rolls from one value to another.
 type rollState struct {
-	n    int
-	up   bool // whether it went up, last it changed
+	n  int
+	up bool // whether it went up, last it changed
 	// exitY is where the characters shown go as it changes.
 	exitY float32
 }
@@ -433,6 +435,9 @@ func (a *app) commentTab(name string, chosen bool) {
 		if cs.active != name {
 			cs.active = name
 			a.loadComments()
+			// The page shows what it holds, made once: the tab lights, and
+			// the comments come as they arrive.
+			a.touch()
 		}
 	})
 }
@@ -485,6 +490,8 @@ func (a *app) commentReply(cm *netease.Comment) {
 	b.OnClick(func() {
 		cs := &a.comments
 		cs.answer, cs.answering = *cm, true
+		// The composer says whose comment it answers: it is built again.
+		a.touch()
 	})
 }
 
@@ -520,13 +527,17 @@ func (a *app) commentComposer() {
 			}).Key("draft").Label("评论").
 				Style(style.FontSize(13), style.Height(36), style.Padding(0, 14, 0, 14), style.Radius(999), style.Background(white.Alpha(0.08)), style.TextColor(white), style.Grow(1), style.MinWidth(0))
 			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
-			send := pillButton(nil, "发送", a.pal.accent, a.pal.onAccent)
-			if strings.TrimSpace(draft.Peek()) == "" || cs.sending {
-				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-				send.Disabled(true).Style(ui.LiveOpacity(0.4))
-			}
-			send.OnClick(func() {
-				a.submitComment()
+			// What is typed decides whether it may be sent, and the field
+			// is a signal: the button is made again with it.
+			ui.DynamicOn(func() bool { return strings.TrimSpace(draft.Get()) == "" }, func(empty bool) {
+				send := pillButton(nil, "发送", a.pal.accent, a.pal.onAccent)
+				if empty || cs.sending {
+					// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+					send.Disabled(true).Style(ui.LiveOpacity(0.4))
+				}
+				send.OnClick(func() {
+					a.submitComment()
+				})
 			})
 		})
 	})
@@ -642,11 +653,15 @@ func (a *app) toggleCommentLike(id int64) {
 		like = !cm.Liked
 	}
 	cs.setLiked(id, like)
+	// The rows are made from the state as it is, once: the count and the
+	// thumb turn over when the view is told the pane has changed.
+	a.touch()
 	go func() {
 		err := likeComment(thread, id, like)
 		a.post(func() {
 			if err != nil && cs.thread == thread {
 				cs.setLiked(id, !like)
+				a.touch()
 				a.toast = "操作失败，请稍后再试"
 				a.showToast()
 			}

@@ -190,9 +190,12 @@ func TestSearchHistoryPopupStaysInTheWindow(t *testing.T) {
 	if bottom := panel.Y + panel.H; bottom > h {
 		t.Errorf("the popup reaches %v, past the window's %v: its oldest searches are unreachable", bottom, h)
 	}
-	// What does not fit is a wheel away, and comes into the popup whole.
-	if r, ok := tt.Find("第20首"); ok && r.H > 0 {
-		t.Errorf("the oldest row shows at %v, past the room the popup has", r)
+	// What does not fit is a wheel away: out of sight under the popup's foot
+	// until then, and inside the popup once scrolled. A row rolled out of a
+	// scrolled box keeps the place the layout gave it, so what tells the two
+	// apart is where it lies rather than whether it is there.
+	if r, ok := tt.Find("第20首"); ok && r.Y < panel.Y+panel.H {
+		t.Errorf("the oldest row shows at %v, inside the room the popup has", r)
 	}
 	tt.MoveTo(ui.Point{X: panel.X+panel.W/2, Y: panel.Y+panel.H/2})
 	tt.Scroll(ui.Point{X: panel.X+panel.W/2, Y: panel.Y+panel.H/2}, 0, 600)

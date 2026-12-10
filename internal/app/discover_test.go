@@ -409,7 +409,7 @@ func TestMovingAPlaylistAsksTheService(t *testing.T) {
 	}
 	// The refusal lands, which post drops without a window.
 	a.toast = "排序失败，请稍后再试"
-	a.touch()
+	a.showToast()
 	tt.Frame()
 	if !tt.HasText("排序失败") {
 		t.Error("a refused move says nothing")

@@ -21,6 +21,10 @@ type scrubState struct {
 	// has gone since: a press may leave the bar, which is thin.
 	drag  *ui.Signal[bool]
 	level barState
+	// woke is whether the bar's watch has run its first time: it runs as
+	// the bar is made, at the value the bar was made with, and a seek to
+	// that would take a track already playing back to its start.
+	woke bool
 }
 
 func secs(s float64) time.Duration { return time.Duration(s * float64(time.Second)) }
@@ -56,7 +60,12 @@ func (a *app) scrubber(st *scrubState, track, fill style.Color, height float32, 
 			}
 		}
 	})
+	st.woke = false
 	ui.Watch(st.v.Get, func(v, _ float64) {
+		if !st.woke {
+			st.woke = true
+			return
+		}
 		if !st.drag.Peek() {
 			seek(v)
 		}
@@ -419,7 +428,8 @@ func (a *app) playerBar() {
 	edge := ui.Box().Key("bottom-edge").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(playerBarHeight)).
 		Material(glass.ScrollEdge{Hard: true, Bottom: true, Background: p.bg})
 	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-	edge.Style(ui.LiveOpacity(edgeShown(a.underBottom)))
+	edge.Style(ui.LiveOpacity(edgeShown(a.edgeBottom)))
+	edge.Draw(func(*ui.Painter, ui.Rect) { a.markEdges() })
 	// The controls keep the middle, between sides that share what is left:
 	// narrower, the middle gives up to 140 DIPs, and what plays keeps room
 	// for its cover, some of its title and its heart.

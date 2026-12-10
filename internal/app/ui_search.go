@@ -58,11 +58,11 @@ const searchKeepDelay = 2 * time.Second
 // typed: what it holds, what the page shows, and the pauses between them.
 type liveSearch struct {
 	draft   *ui.Signal[string] // what the field holds
-	query   string      // what the page's results are for
-	timer   *time.Timer // waiting for typing to pause
-	keep    *time.Timer // waiting to keep the query in the history
-	keepFor string      // the query that timer is waiting to keep
-	pending bool        // whether a search for draft is waiting to start
+	query   string             // what the page's results are for
+	timer   *time.Timer        // waiting for typing to pause
+	keep    *time.Timer        // waiting to keep the query in the history
+	keepFor string             // the query that timer is waiting to keep
+	pending bool               // whether a search for draft is waiting to start
 	// quiet says the search about to start was chosen from a list rather
 	// than typed, so the page it opens leaves the field — and a phone's
 	// keyboard — alone.
@@ -260,10 +260,14 @@ func (a *app) liveSearched(d *searchData, gen int, res netease.SearchResult, err
 		// goes to what it found, none, with the reason at its foot.
 		d.res, d.page.loaded = netease.SearchResult{}, false
 		d.page.err = "搜索失败，请稍后再试"
+		a.touch()
 		return
 	}
 	d.res = res
 	d.page.loaded, d.page.more = true, res.Len() > 0 && res.Len() < res.Total
+	// The page is made from what the search found as it is built: it shows
+	// them when it is told they came.
+	a.touch()
 }
 
 // keepSearch remembers r's query once it has stayed on the page a while,
@@ -343,11 +347,15 @@ func (a *app) moreResults(r route, d *searchData) {
 			d.page.loading = false
 			if err != nil {
 				d.page.err = "搜索失败，请稍后再试"
+				a.touch()
 				return
 			}
 			d.res.Append(res)
 			// A server can claim more while sending none.
 			d.page.loaded, d.page.more = true, res.Len() > 0 && d.res.Len() < d.res.Total
+			// The page is made from these as it is built: it shows the
+			// results when it is told they came.
+			a.touch()
 		})
 	}()
 }
@@ -391,6 +399,8 @@ func (a *app) forgetSearch(q string) {
 	if a.live.keepFor == q {
 		a.dropKeep()
 	}
+	// The chips are made from the history as it was: the page is built again.
+	a.touch()
 }
 
 // clearSearchHistory empties the history of searches.
@@ -400,6 +410,8 @@ func (a *app) clearSearchHistory() {
 	// The search on the page would otherwise be kept again a moment later,
 	// as if the history had not just been emptied.
 	a.dropKeep()
+	// The chips are made from the history as it was: the page is built again.
+	a.touch()
 }
 
 // dropKeep gives up the search waiting to be kept, if one is.
@@ -567,10 +579,12 @@ func (a *app) searchLiveField(height float32, results bool) ui.Element {
 		Placeholder("搜索歌曲、歌手、听书").
 		OnChange(func() { a.liveChanged(results) }).
 		OnSubmit(func() { a.liveSubmit() })
-	if a.live.refocus {
-		// The page was replaced by this search: the field it is typed in
-		// is new, and a phone would have put its keyboard away with the
-		// old one.
+	// The page was replaced by this search: the field it is typed in is
+	// new, and a phone would have put its keyboard away with the old one.
+	// A query typed here keeps the focus as the results come in — the page
+	// is built again for each of them — while a word chosen from a list
+	// leaves it be.
+	if a.live.refocus || (results && a.searchQuiet == 0) {
 		in.AutoFocus()
 		a.live.refocus = false
 	}

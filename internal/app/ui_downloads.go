@@ -19,6 +19,11 @@ func (a *app) downloadsPage() {
 	// The rows are numbered: the header, then the downloads newest first,
 	// the last one marking where the page ends.
 	rowAt := make([]int, rows)
+	// Each row names itself: a list keys its rows by their item, and rows
+	// that all read zero are one row.
+	for i := range rowAt {
+		rowAt[i] = i
+	}
 	ui.List(rowAt, func(i int) int { return i }, func(i int, _ ui.ListRow) {
 		if i == 0 {
 			ui.Column().Children(func() {

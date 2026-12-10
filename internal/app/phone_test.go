@@ -256,6 +256,13 @@ func TestPhonePageTapDoesNotBounceBackToTheTab(t *testing.T) {
 	// A playlist card of the same page opens its playlist, not the tab.
 	a.phoneSelectTab(3)
 	a.mine, a.mineLoaded = []netease.Playlist{{ID: 7, Name: "我的歌单"}}, true
+	// The playlists came after the page was built: it is told of them, as a
+	// page of 1.0 reads what it shows once.
+	a.touch()
+	tt.Frame()
+	// The card sits at the foot of the page, where the player and the bar lie
+	// over it: the finger scrolls it up to tap it.
+	tt.Scroll(ui.Point{X: 200, Y: 400}, 0, 200)
 	tt.Frame()
 	if err := tt.Click("我的歌单"); err != nil {
 		t.Fatal(err)

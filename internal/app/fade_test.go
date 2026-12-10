@@ -8,31 +8,23 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// A cover that loads while its place shows fades in; one ready as its
-// place first shows is there at once.
+// A cover is all there as its place is made, the fade being the element's
+// own Enter: artImage comes in over the placeholder rather than blinking
+// into it, so a cover that lands later is built then and fades in. While
+// it loads, there is nothing to show.
 func TestArtFadesIn(t *testing.T) {
-	var bmp *ui.Bitmap
 	var in float32
-	tt := ui.NewTester(func() { in = artIn(ui.Box().Style(style.Width(40), style.Height(40)), bmp) }, 100, 100)
-	tt.Frame()
+	loading := ui.NewTester(func() { in = artIn(ui.Box().Style(style.Width(40), style.Height(40)), nil) }, 100, 100)
+	loading.Frame()
 	if in != 0 {
 		t.Fatalf("shown %v while loading", in)
 	}
-	bmp = ui.NewBitmap(image.NewRGBA(image.Rect(0, 0, 4, 4)))
-	tt.Frame()
-	tt.Advance(artFade.Duration / 3)
-	if in <= 0 || in >= 1 {
-		t.Errorf("shown %v a third of the way", in)
-	}
-	tt.Advance(artFade.Duration)
-	if in != 1 {
-		t.Errorf("shown %v once faded in", in)
-	}
 
+	bmp := ui.NewBitmap(image.NewRGBA(image.Rect(0, 0, 4, 4)))
 	in = 0
 	ready := ui.NewTester(func() { in = artIn(ui.Box().Style(style.Width(40), style.Height(40)), bmp) }, 100, 100)
 	ready.Frame()
 	if in != 1 {
-		t.Errorf("a cover ready at once shown %v", in)
+		t.Errorf("a cover that landed shown %v, want 1", in)
 	}
 }

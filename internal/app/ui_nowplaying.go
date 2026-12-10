@@ -93,9 +93,10 @@ func (a *app) syncPane() {
 // npKey is what Now Playing's layer is built for: whether it is open, and
 // which pane it shows.
 type npKey struct {
-	phase npPhase
-	pane  int
-	v     int // what the panes show, as it arrives
+	open bool // whether it is open, not whether it has come to rest: a
+	// build at rest would take a drag of the cover out of the finger
+	pane int
+	v    int // what the panes show, as it arrives
 }
 
 // npState reports whether Now Playing is open and whether it has come to
@@ -193,26 +194,40 @@ func (a *app) settleNowPlaying() {
 // chevron and the transport keep clear of the bars by reading SafeArea.
 func (a *app) nowPlayingLayer() {
 	ui.Overlay(func() {
-		ui.DynamicOn(func() npKey { return npKey{a.npSig.Get(), a.npPaneSig.Get(), a.dataSig.Get()} }, func(npKey) {
-			open, settled := a.npState()
-			layer := ui.Box().Key("now-playing-layer").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0))
+		ui.DynamicOn(func() npKey {
+			return npKey{a.npSig.Get().open, a.npPaneSig.Get(), a.dataSig.Get()}
+		}, func(npKey) {
+			a.npState()
+			layer := ui.Box().Key("now-playing-layer").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0),
+				// Closed and at rest: nothing to paint, the window under it
+				// showing through.
+				mygostyle.Dynamic(func() mygostyle.Attr {
+					if ph := a.npSig.Get(); !ph.open && ph.settled {
+						return mygostyle.Of(mygostyle.Invisible(true))
+					}
+					return mygostyle.Of()
+				}))
 			// It rises from below as it opens, and sinks back as it closes: the
 			// pose it starts and leaves at, so that a layer made again plays it.
 			away := mygostyle.Pose(mygostyle.Transform{Y: 60})
 			layer.Style(mygostyle.Enter(away), mygostyle.Exit(away), ui.Animate(&ui.Transition{Pose: true, Animation: npSpring}))
-			if !open && settled || a.pl.Current() == nil {
-				// Closed: nothing to paint or click, and the window under it
-				// takes the clicks.
-				layer.Style(mygostyle.Invisible(true))
-				layer.PassThrough(true)
-				a.queueAt, a.wallState.track = -1, 0
-				return
-			}
-			if !open {
-				// On its way out, the window under it takes the clicks.
-				layer.PassThrough(true)
-			}
-			layer.Children(func() { a.nowPlayingView() })
+			// Open, or on its way out: the window under it takes the clicks.
+			layer.PassThrough(func() bool { return !a.npSig.Get().open })
+			// Its view is built while it shows or moves, and not once it has
+			// gone: it would cost each frame of the pages under it as much
+			// again as they do.
+			ui.Show(func() bool {
+				ph := a.npSig.Get()
+				return (ph.open || !ph.settled) && a.pl.Current() != nil
+			}, func() { a.nowPlayingView() })
+			ui.Watch(func() bool {
+				ph := a.npSig.Get()
+				return !ph.open && ph.settled
+			}, func(closed, _ bool) {
+				if closed {
+					a.queueAt, a.wallState.track = -1, 0
+				}
+			})
 		})
 	})
 }
@@ -541,14 +556,13 @@ func (a *app) npPhonePages(tr *netease.Track, art *artwork, accent mygostyle.Col
 				a.npPhoneCoverPage(tr, art, accent, w, h)
 				return
 			}
-			if !a.npRest {
-				// The second page is the lyrics, which costs the whole song
-				// to build; while the player is still rising it would stutter
-				// the slide for a page no one has swiped to yet. It builds on
-				// the frame the player settles, before a thumb can reach it.
-				return
-			}
-			a.npPhonePanePage(tr, h)
+			// The second page is the lyrics, which costs the whole song to
+			// build; while the player is still rising it would stutter the
+			// slide for a page no one has swiped to yet. It builds on the
+			// frame the player settles, before a thumb can reach it — a Show
+			// follows that, where a plain field read would have been read
+			// once, as the page was first built empty.
+			ui.Show(func() bool { return a.npSig.Get().settled }, func() { a.npPhonePanePage(tr, h) })
 		}).Style(mygostyle.Grow(1)).Style(mygostyle.Basis(0))
 		// Two pages, but nothing said a second one existed: the dots follow
 		// the swipe so the lyrics page is discoverable.
@@ -676,6 +690,10 @@ func (a *app) npCoverControls(tr *netease.Track, accent mygostyle.Color) {
 }
 
 func (a *app) npPhoneCoverPage(tr *netease.Track, art *artwork, accent mygostyle.Color, w, h float32) {
+	safeLayout(func() { a.npPhoneCoverPageBody(tr, art, accent, w, h) })
+}
+
+func (a *app) npPhoneCoverPageBody(tr *netease.Track, art *artwork, accent mygostyle.Color, w, h float32) {
 	padX := a.npSideX(w)
 	// Full screen: the backdrop runs under the home indicator, and the
 	// transport keeps clear of it, as the top clears the status bar.
@@ -1158,10 +1176,8 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) {
 
 	scroll := ui.ScrollView().Key("lyrics").Style(mygostyle.Grow(1), mygostyle.Padding(0, 8, h*0.5, 0)).TrackScroll(a.lyricScroll)
 	dim, quiet := a.quietShown(scroll, tr, lines, loaded)
-	if dim > 0.98 {
-		// Under the hot comment, gone, not drawn faint.
-		scroll.Style(mygostyle.Invisible(true))
-	}
+	// Under the hot comment it is gone, not drawn faint.
+	scroll = quietUnder(scroll, dim)
 	defer a.quietCard(dim, h*0.18)
 	// The phone's lyrics have the page to themselves, the cover a swipe
 	// away, so the type takes the room the page has: sized to the column it

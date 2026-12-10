@@ -33,15 +33,17 @@ type coverState struct {
 	enter float32
 	// A trackpad's swipe: how far it has gone, when it last moved, and
 	// whether it was decided, the momentum after it swallowed.
-	swipe   float32
-	swipeAt time.Time
-	decided bool
+	swipe    float32
+	swipeAt  time.Time
+	decided  bool
+	swipeGen int // counts the scrolls of a swipe, to find its end
 	// The song the cover shows, where it is in the play order, and where
 	// the cover of the song before goes as another comes (exit).
 	track int64
 	at    int
 	exit  bool
 	exitX float32
+
 	// pos is where the pointer is over the cover, over whether it is, and
 	// drag whether it is dragged: the cover leans toward the pointer, and
 	// its glare follows it.
@@ -51,6 +53,28 @@ type coverState struct {
 	// The lean, the glare and how the cover breathes, each made once so
 	// that it goes on from where it was as the pointer moves.
 	rx, ry, shine, gx, gy, scale *ui.Animated
+	// slide is how far the cover of a song coming in still is from its
+	// place, from the side the play order went. Made with the window's
+	// first view, never made again, so that it outlives the pages that
+	// move it.
+	slide *ui.Animated
+}
+
+// initSlide makes the cover's slide, once: a value made by a page would stop
+// with it, as the pages of 1.0 are made and dropped.
+func (cs *coverState) initSlide() {
+	if cs.slide == nil {
+		cs.slide = ui.NewAnimated(0, coverSlide)
+	}
+}
+
+// zoom is how much smaller the cover is while it is still on its way in,
+// as one coming from further off.
+func (cs *coverState) zoom(size float32) float32 {
+	if cs.slide == nil {
+		return 1
+	}
+	return 1 - 0.08*min(1, float32(math.Abs(float64(cs.slide.Get())))/(size*0.5))
 }
 
 type coverKey struct {
@@ -142,14 +166,29 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32, draggable b
 		cs.exit = false
 	}
 	// It slides off as the song changes, and the next comes in from the
-	// side the play order went.
+	// side the play order went: put there in the frame it changes, with no
+	// transition to carry it there from its place.
 	wrap.Style(ui.Animate(&ui.Transition{Pose: true, Opacity: true, Animation: coverSlide}))
 	if cs.exit {
 		wrap.Style(s.Exit(s.X(cs.exitX), s.Scale(0.92), s.Opacity(0)))
 	}
+	// The cover comes in from the side the play order went: it is put there
+	// as the song changes, and slides to its place on the frames after. An
+	// Enter would not play it: the element is made anew in a page the view
+	// builds as a whole, not inserted into one already laid out.
 	if enterX != 0 {
-		wrap.Style(s.Enter(s.X(enterX), s.Scale(0.92)))
+		cs.initSlide()
+		cs.slide.Jump(enterX)
+		cs.slide.Set(0)
 	}
+	// Its coming in moves the cover itself, which is what is clicked, dragged
+	// and found.
+	wrap.Style(ui.LivePose(func() s.Transform {
+		if cs.slide == nil {
+			return s.Transform{}
+		}
+		return s.Transform{X: cs.slide.Get()}
+	}))
 	if draggable {
 		wrap.Draggable(cs.off, ui.DraggableOptions{
 			Axis: s.Horizontal,
@@ -188,21 +227,23 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32, draggable b
 			cs.swipe -= ev.DX
 			cs.swipeAt = c.Now()
 			cs.off.Set(ui.Point{X: rubber(cs.swipe, size)})
-			a.redraw()
+			// A swipe is a run of scrolls: it is let go once they stop.
+			a.letSwipeGoSoon(c, size, fling)
 			return true
 		})
 		if cs.swipe != 0 {
-			if c.Now().Sub(cs.swipeAt) >= swipeRest {
-				a.letSwipeGo(size, fling)
-			} else {
-				c.After(swipeRest, func() { a.redraw() })
-			}
+			a.letSwipeGoSoon(c, size, fling)
 		}
 	}
 
 	at := cs.off.Peek()
-	if cs.flung != 0 && math.Abs(float64(at.X)) >= float64(far)*0.97 {
-		// Gone: the next cover comes in from the other side.
+	// Gone: the next cover comes in from the other side, and the song
+	// changes with it. The view is made once, so the cover watches where
+	// it was flung to rather than being built again to see it.
+	ui.Watch(cs.off.Get, func(p, _ ui.Point) {
+		if cs.flung == 0 || math.Abs(float64(p.X)) < float64(far)*0.97 {
+			return
+		}
 		dir := cs.flung
 		cs.flung, cs.gen, cs.enter = 0, cs.gen+1, float32(dir)*far
 		if dir > 0 {
@@ -210,7 +251,8 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32, draggable b
 		} else {
 			pl.Prev()
 		}
-	}
+		a.touch()
+	})
 
 	// It tilts toward the pointer, and swings as it is dragged.
 	wrap.OnPointerMove(func(x, y float32) { cs.pos.Set(ui.Point{X: x, Y: y}) })
@@ -276,7 +318,7 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32, draggable b
 			s.Shadow(s.BoxShadow{X: 0, Y: 30, Blur: 60, Spread: -12, Color: s.RGBA(0, 0, 0, 0.55)}),
 			// In depth only while tilted: flat, it draws as an image does.
 			ui.LivePose(func() s.Transform {
-				return s.Transform{Scale: cs.scale.Get(), RotateX: cs.rx.Get(), RotateY: cs.ry.Get(), Perspective: 900}
+				return s.Transform{Scale: cs.scale.Get() * cs.zoom(size), RotateX: cs.rx.Get(), RotateY: cs.ry.Get(), Perspective: 900}
 			}),
 		)
 		in := artIn(box, bitmap(art))
@@ -301,6 +343,21 @@ func (a *app) npCover(tr *netease.Track, art *artwork, size float32, draggable b
 				p.RepaintNext()
 			})
 		})
+	})
+}
+
+// letSwipeGoSoon lets a trackpad's swipe go once no more of it comes, a
+// swipe being a run of scrolls whose end is their silence. Later scrolls
+// push it back, by counting: only the last one's wait is the end.
+func (a *app) letSwipeGoSoon(c *ui.Context, size float32, fling func(int)) {
+	cs := &a.npCoverState
+	cs.swipeGen++
+	gen := cs.swipeGen
+	c.After(swipeRest, func() {
+		if cs.swipeGen != gen || cs.swipe == 0 {
+			return
+		}
+		a.letSwipeGo(size, fling)
 	})
 }
 

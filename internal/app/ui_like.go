@@ -129,6 +129,9 @@ func (a *app) setLiked(id int64, like bool) {
 	} else {
 		delete(a.liked, id)
 	}
+	// The hearts are made from these maps as the view is built, once: it is
+	// told the heart changed, or it keeps the one it drew.
+	a.touch()
 }
 
 // setProgramLiked says the listener likes an episode, or doesn't, over
@@ -139,6 +142,7 @@ func (a *app) setProgramLiked(id int64, like bool) {
 	}
 	a.likedPrograms[id] = like
 	delete(a.askedPrograms, id)
+	a.touch()
 }
 
 // askProgramLikes asks NetEase whether the listener likes the episodes
@@ -192,34 +196,46 @@ func (a *app) likeButton(tr *netease.Track, size float32, color s.Color) ui.Elem
 	if tr.ProgramID != 0 {
 		a.askProgramLikes([]int64{tr.ProgramID})
 	}
-	liked := a.isLiked(tr)
-	icon, label := iconHeart, "喜欢"
-	if liked {
-		icon, color, label = iconHeartFill, a.pal.accent, "取消喜欢"
-	}
 	// The burst goes on a wrapper, which the heart's pop does not scale.
 	wrap := ui.Box().Style(s.Align(s.Center), s.Justify(s.Center))
 	var b ui.Element
-	wrap.Children(func() { b = iconButton(icon, size, color, label) })
 	popAnim := ui.Animation{Spring: ui.SpringOptions{Duration: 550 * time.Millisecond, Bounce: 0.55}}
 	pop := ui.NewAnimated(1, popAnim)
-	b.Style(s.Scale(pop.Get))
 	// The burst is a moment the heart remembers, drawn over it as the
 	// confetti flies: zero while none flies.
 	burst := ui.NewSignal(time.Time{})
-	b.OnClick(func() {
-		switch {
-		case a.profile == nil:
-		case liked:
-			pop.Jump(0.8)
-			pop.Animate(1, popAnim)
-		default:
-			pop.Jump(0.2)
-			pop.Animate(1, popAnim)
-			burst.Set(c.Now())
-			wrap.Repaint()
-		}
-		a.toggleLike(tr)
+	// The heart is made for whether it is filled, and made again when the
+	// app's data changes — a like is one of those: the view runs once, and
+	// a heart read as liked keeps its fill.
+	wrap.Children(func() {
+		ui.DynamicOn(func() int {
+			if a.dataSig == nil {
+				return 0
+			}
+			return a.dataSig.Get()
+		}, func(int) {
+			liked := a.isLiked(tr)
+			icon, label, tint := iconHeart, "喜欢", color
+			if liked {
+				icon, label, tint = iconHeartFill, "取消喜欢", a.pal.accent
+			}
+			wrap.Children(func() { b = iconButton(icon, size, tint, label) })
+			b.Style(s.Scale(pop.Get))
+			b.OnClick(func() {
+				switch {
+				case a.profile == nil:
+				case liked:
+					pop.Jump(0.8)
+					pop.Animate(1, popAnim)
+				default:
+					pop.Jump(0.2)
+					pop.Animate(1, popAnim)
+					burst.Set(c.Now())
+					wrap.Repaint()
+				}
+				a.toggleLike(tr)
+			})
+		})
 	})
 	wrap.DrawOver(func(p *ui.Painter, r ui.Rect) {
 		start := burst.Peek()

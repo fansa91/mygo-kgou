@@ -30,10 +30,16 @@ func TestCoveredPageKeepsItsPlace(t *testing.T) {
 		a.open(r)
 		a.touch()
 		tt.Frame()
+		// The page as it first draws, which a second view of the same app
+		// used to be needed for: made once now, it is read here.
+		first := shown(tt)
 		tt.Scroll(ui.Point{X: 700, Y: 400}, 0, 2400)
 		tt.Advance(time.Second)
 		tt.Frame()
 		before := shown(tt)
+		if before == first {
+			t.Fatalf("%+v: the wheel did not scroll it", r)
+		}
 
 		a.setNowPlaying(true)
 		tt.Frame()
@@ -50,9 +56,6 @@ func TestCoveredPageKeepsItsPlace(t *testing.T) {
 		if after := shown(tt); after != before {
 			t.Errorf("%+v: shows\n%s\nafter Now Playing, was\n%s", r, after, before)
 		}
-		if before == firstShown(a) {
-			t.Errorf("%+v: the wheel did not scroll it", r)
-		}
 	}
 }
 
@@ -65,15 +68,4 @@ func shown(tt *ui.Tester) string {
 		}
 	}
 	return s
-}
-
-// firstShown returns what a's page shows unscrolled.
-func firstShown(a *app) string {
-	b := *a
-	// A copy of the app with no list and no scroll: what it shows is the
-	// page as first drawn, as a build makes it.
-	b.trackList, b.pageScroll = nil, ui.NewScrollState()
-	tt := ui.NewTester(b.view, 1200, 800)
-	tt.Frame()
-	return shown(tt)
 }

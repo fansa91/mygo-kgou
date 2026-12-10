@@ -75,11 +75,13 @@ func TestWallPlaysTheCoverClicked(t *testing.T) {
 func TestWallPlaysTheCoverSwaying(t *testing.T) {
 	a, tt := wallApp(t, 300, 0)
 	a.pl.Hold(0) // playing
+	// The player tells nobody: the view is told, and sways from then on.
+	a.touch()
 	for range 8 {
 		tt.Advance(time.Second)
 		tt.Frame()
 		r := find(t, tt, "歌005")
-		sway := r.X - (a.wallState.shown.X + a.wallState.pan.X + 5*wallPitch)
+		sway := r.X - (a.wallState.shown.X + a.wallState.pan.Peek().X + 5*wallPitch)
 		if sway > -12 && sway < 12 {
 			continue
 		}
@@ -144,6 +146,8 @@ func TestWallShowsTheSongPlaying(t *testing.T) {
 		t.Fatal("the wall opened away from the song playing")
 	}
 	a.pl.Jump(20)
+	// The player tells nobody what it plays: the view is told.
+	a.touch()
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	tt.Frame()

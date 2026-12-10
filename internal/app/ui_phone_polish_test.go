@@ -238,9 +238,11 @@ func TestPhoneMineKeepsThePlaylistControlAtTheTop(t *testing.T) {
 		t.Errorf("切换控件没有跟住标题：标题 %v，控件 %+v", after, r)
 	}
 	// What scrolls under it passes behind, not over: no cover is drawn in
-	// the band the heading holds. A card scrolled out of the page comes
-	// back as an empty rect, so only one still on the page counts.
-	if r, ok := tt.Find("我的测试歌单"); ok && r.W > 0 && r.Y < after.Y+40 {
+	// the band the heading holds. A card scrolled out of the page keeps the
+	// place the layout gave it, above the page's top, so only one still on
+	// the page counts.
+	const pageTop = 44 // the room the status bar takes
+	if r, ok := tt.Find("我的测试歌单"); ok && r.Y+r.H > pageTop && r.Y < after.Y+40 {
 		t.Errorf("卡片画在吸顶的标题上了：%+v，标题 %+v", r, after)
 	}
 }
@@ -328,7 +330,9 @@ func TestPhoneQueueScrollsInItsSheet(t *testing.T) {
 		advanceFrames(tt, 200*time.Millisecond)
 		tt.Frame()
 	}
-	if _, last := a.queueList.Visible(); last != len(songs)-1 {
+	// Visible reports the rows it showed from first up to last, that one not
+	// included, so the end of the queue is the count itself.
+	if _, last := a.queueList.Visible(); last != len(songs) {
 		t.Errorf("清单滚不到最后一行：%d，共 %d 首", last, len(songs))
 	}
 	if !a.queueList.AtEnd() {

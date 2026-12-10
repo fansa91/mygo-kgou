@@ -84,6 +84,11 @@ type app struct {
 	// route/history. It is nil on desktops and in tests, where pages are
 	// drawn by the app as before. See ui_systemstack.go.
 	stack *ui.Router
+	// stackAt is where the app last left the stack itself: a stack found
+	// anywhere else was moved by the system, and the route follows it.
+	stackAt string
+	// stackBusy says the app is moving the stack now, in stackMoving.
+	stackBusy bool
 
 	profile      *netease.Profile
 	mine, saved  []netease.Playlist // the listener's playlists: made, and saved
@@ -91,11 +96,11 @@ type app struct {
 	recPlaylists []netease.Playlist // the day's playlists picked for the listener
 	login        loginState
 	accountOpen  *ui.Signal[bool] // the dropdown of the account row shows
-	naming       nameDialog     // the name of a playlist asked for
-	deleting     deleteDialog   // whether to delete a playlist, asked
-	desc         descSheet      // the description of a page, asked for
-	navDir       int            // which way the page came: 1 forward, -1 back, 0 a tab
-	liked        map[int64]bool // the songs the listener likes
+	naming       nameDialog       // the name of a playlist asked for
+	deleting     deleteDialog     // whether to delete a playlist, asked
+	desc         descSheet        // the description of a page, asked for
+	navDir       int              // which way the page came: 1 forward, -1 back, 0 a tab
+	liked        map[int64]bool   // the songs the listener likes
 	// likedWhenReady says a page asked for the liked songs before the
 	// listener's lists were read: the page opens once they arrive.
 	likedWhenReady bool
@@ -103,10 +108,10 @@ type app struct {
 	// the player reports now, so that one song heard is one entry.
 	recent    []netease.Track
 	recentAt  int64
-	recentDue bool     // a write of them is due
-	toast     string   // a message to show once
+	recentDue bool               // a write of them is due
+	toast     string             // a message to show once
 	toastSig  *ui.Signal[string] // the message as the view shows it
-	picked    pickedUp // the song a login picked up, waiting to play
+	picked    pickedUp           // the song a login picked up, waiting to play
 
 	// The episodes the listener likes, and doesn't, as far as NetEase has
 	// answered, and those asked about: see ui_like.go.
@@ -276,8 +281,8 @@ type app struct {
 	searchFilterOpen *ui.Signal[bool]      // the phone's side drawer of search kinds shows
 
 	nowPlaying     bool
-	npSig          *ui.Signal[npPhase] // Now Playing opens or closes: the layer and the pages follow it
-	npOpen         bool                // Now Playing as it last showed: open or not
+	npSig          *ui.Signal[npPhase]     // Now Playing opens or closes: the layer and the pages follow it
+	npOpen         bool                    // Now Playing as it last showed: open or not
 	npRest         bool                    // whether its open/close animation has come to rest
 	navHidden      bool                    // whether a tab's own page hides the system title bar
 	navRoute       route                   // the route that state was last set for
@@ -334,8 +339,12 @@ type app struct {
 
 	rowBars barState
 	// underTop and underBottom say whether the page has content under its
-	// bars, which show their scroll edges then.
+	// bars, which show their scroll edges then. The edges follow the two
+	// signals, which follow the marks as the page scrolls: a page scrolled
+	// builds nothing to read them again.
 	underTop, underBottom bool
+	edgeTop, edgeBottom   *ui.Signal[bool]
+	navFocus              string // the playlist header to keep the focus on, as the sidebar builds again
 	barScrub              scrubState
 	npScrub               scrubState
 	backdropCache         backdropCache // the backdrop of Now Playing, as last painted
@@ -439,6 +448,7 @@ func (a *app) initSignals() {
 	a.navSig = ui.NewSignal(0)
 	a.suggestSig = ui.NewSignal(0)
 	a.toastSig = ui.NewSignal("")
+	a.edgeTop, a.edgeBottom = ui.NewSignal(false), ui.NewSignal(false)
 	a.npSig = ui.NewSignal(npPhase{settled: true})
 	a.npPaneSig = ui.NewSignal(paneLyrics)
 	a.npPager = ui.NewSignal(0)

@@ -67,13 +67,32 @@ func (a *app) initStack() {
 	}
 	a.stack = ui.NewRouter(routePath(a.route))
 	a.stack.SystemStack = true
+	a.stackAt = a.stack.Location()
+}
+
+// followStack watches where the stack is. A router's View runs once for each
+// page it shows, not once a frame as 0.x did, so the builder below only hears
+// a page it never made: a page that comes back from the history is already
+// built, and the app would keep showing the page the system left.
+func (a *app) followStack() {
+	if a.stack == nil {
+		return
+	}
+	ui.Watch(func() string { return a.stack.Location() }, func(string, string) { a.followStackRoute() })
 }
 
 // followStackRoute keeps the app's route and history in step when the system
 // moves the stack itself (edge swipe or hardware back), without going through
 // the app's back/open functions.
 func (a *app) followStackRoute() {
-	want := parseRoutePath(a.stack.Location())
+	loc := a.stack.Location()
+	if a.stackBusy || loc == a.stackAt {
+		// The app put it there itself, going back or forward through its
+		// own history: it has done what this would do.
+		return
+	}
+	a.stackAt = loc
+	want := parseRoutePath(loc)
 	if want == a.route {
 		return
 	}
@@ -99,6 +118,11 @@ func (a *app) followStackRoute() {
 		}
 	}
 	a.load(want)
+	// The pages follow the route through its signal: a page built once does
+	// not read the field again.
+	if a.pageSig != nil && a.pageSig.Peek() != want {
+		a.pageSig.Set(want)
+	}
 }
 
 // stackPush/stackBack/stackForward keep the router's history in step with
@@ -108,23 +132,35 @@ func (a *app) stackPush(r route, replace bool) {
 		return
 	}
 	p := routePath(r)
-	if replace {
-		a.stack.Replace(p)
-	} else {
-		a.stack.Push(p)
-	}
+	a.stackMoving(func() {
+		if replace {
+			a.stack.Replace(p)
+		} else {
+			a.stack.Push(p)
+		}
+	})
 }
 
 func (a *app) stackBack() {
 	if a.systemStackActive() {
-		a.stack.Back()
+		a.stackMoving(a.stack.Back)
 	}
 }
 
 func (a *app) stackForward() {
 	if a.systemStackActive() {
-		a.stack.Forward()
+		a.stackMoving(a.stack.Forward)
 	}
+}
+
+// stackMoving runs fn, which moves the stack, and remembers where it took it:
+// the watcher of followStack hears the move as it happens, and would read it
+// as the system's.
+func (a *app) stackMoving(fn func()) {
+	a.stackBusy = true
+	defer func() { a.stackBusy = false }()
+	fn()
+	a.stackAt = a.stack.Location()
 }
 
 // stackReplaceIfMoved is a fallback for the few places that call show
@@ -132,7 +168,7 @@ func (a *app) stackForward() {
 // router on the page that is shown without adding history.
 func (a *app) stackReplaceIfMoved(r route) {
 	if a.systemStackActive() && a.stack.Location() != routePath(r) {
-		a.stack.Replace(routePath(r))
+		a.stackMoving(func() { a.stack.Replace(routePath(r)) })
 	}
 }
 

@@ -20,6 +20,8 @@ func (a *app) view() {
 	a.layoutFromContext()
 	a.syncRoute()
 	a.initStack()
+	a.followStack()
+	a.npCoverState.initSlide()
 	t := *c.Theme()
 	a.pal = paletteFor(&t)
 	p := a.pal
@@ -32,6 +34,19 @@ func (a *app) view() {
 	if c.Vibrancy().Get() {
 		c.Root().Style(s.Background(s.Transparent))
 	}
+	// The marks a page puts at its top and its end are read again as it
+	// scrolls, or as its content is laid out under it: a page scrolled builds
+	// nothing, and its edges would keep what the frame that made it found.
+	ui.Watch(func() pagePlace {
+		var p pagePlace
+		if a.pageScroll != nil {
+			p.y, p.max = a.pageScroll.Y(), a.pageScroll.MaxY()
+		}
+		if a.trackList != nil {
+			p.listY, p.listMax = a.trackList.Y(), a.trackList.MaxY()
+		}
+		return p
+	}, func(_, _ pagePlace) { a.markEdges() })
 	root := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
 	// TODO(mygo 1.0): c.Focused(h) is gone: el.Focused() in a binding, or .OnFocus(fn), on the ui.Element itself
 	if !a.searchBox.Focused() {
@@ -438,22 +453,64 @@ func (a *app) startMark() {
 // endMark marks where a page's content ends, last in what scrolls: while it
 // is below the top of the player, content is under the player.
 func (a *app) endMark() {
-	c := ui.Current()
-	b := ui.Box().Key("end-mark").Style(s.Height(0)).Bounds()
+	mark := ui.Box().Key("end-mark").Style(s.Height(0))
+	b := mark.Bounds()
 	if b.W > 0 {
-		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-		size := c.Size().Get()
-		h := size.Height
-		_, bottom := a.insets()
-		a.underBottom = b.Y > h-bottom+0.5
+		a.underBottom = a.belowBar(b)
+	}
+}
+
+// belowBar reports whether b, a mark at the end of a page's content, is
+// below the top of the player: content is under it then.
+func (a *app) belowBar(b ui.Rect) bool {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
+	h := c.Size().Get().Height
+	_, bottom := a.insets()
+	return b.Y > h-bottom+0.5
+}
+
+// pagePlace is where a page is scrolled to, and how far it can go: the two
+// edges read it, and are marked again when either changes.
+type pagePlace struct {
+	y, max         float32 // the page
+	listY, listMax float32 // the list inside it, if it has one
+}
+
+// markEdges reads how far the page has scrolled, for the edges: content
+// is under the bar at its top once it has moved, and under the player
+// until its end comes into view. A page scrolled builds nothing, so the
+// edges would keep what the frame that made it found.
+func (a *app) markEdges() {
+	sc := a.pageScroll
+	if sc == nil {
+		return
+	}
+	y, max := sc.Y(), sc.MaxY()
+	a.setEdges(y > 0.5, y < max-0.5)
+}
+
+// setEdges says whether the page has content under the bars at its top and
+// its foot, for the edges that frost them.
+func (a *app) setEdges(top, bottom bool) {
+	a.underTop, a.underBottom = top, bottom
+	if a.edgeTop != nil {
+		a.edgeTop.Set(top)
+	}
+	if a.edgeBottom != nil {
+		a.edgeBottom.Set(bottom)
 	}
 }
 
 // edgeShown returns how much of a scroll edge shows over el: fully while
 // content is under its bar, and none at rest, as AppKit shows its edges.
-func edgeShown(under bool) *ui.Animated {
-	target := b2f(under)
-	return ui.AnimateTo(func() float32 { return target }, ui.Animation{Duration: 180 * time.Millisecond})
+func edgeShown(under *ui.Signal[bool]) *ui.Animated {
+	return ui.AnimateTo(func() float32 {
+		if under.Get() {
+			return 1
+		}
+		return 0
+	}, ui.Animation{Duration: 180 * time.Millisecond})
 }
 
 // pageTop is the strip over the top of a page, frosting what scrolls under
@@ -465,7 +522,10 @@ func (a *app) pageTop() {
 	edge := ui.Box().Key("top-edge").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(top)).DragWindow().
 		Material(glass.ScrollEdge{Hard: true, Background: a.pal.bg})
 	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-	edge.Style(ui.LiveOpacity(edgeShown(a.underTop)))
+	edge.Style(ui.LiveOpacity(edgeShown(a.edgeTop)))
+	// The marks are laid out with the frame that made them, and a page
+	// scrolled makes none: the edges read them here, each frame they paint.
+	edge.Draw(func(*ui.Painter, ui.Rect) { a.markEdges() })
 	// The buttons follow what there is to go back to, which changes as pages
 	// are opened: the view itself is made once.
 	ui.DynamicOn(func() navKey { return navKey{len(a.history), len(a.forward)} }, func(n navKey) {
@@ -495,8 +555,8 @@ func (a *app) pageTop() {
 // navListKey is what the sidebar's lists are built for: the playlists as they
 // change, and the page, which one of them lights.
 type navListKey struct {
-	v     int
-	page  route
+	v      int
+	page   route
 	npOpen bool
 }
 

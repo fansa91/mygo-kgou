@@ -146,6 +146,8 @@ func (a *app) playFM() {
 		return
 	}
 	a.radioStarting = name
+	// The card says it is being prepared, made from this as it is built.
+	a.touch()
 	feed := a.radioFeed(name)
 	feed(func(tracks []netease.Track) {
 		if a.radioStarting != name {
@@ -179,6 +181,8 @@ func (a *app) playSimilar(tr *netease.Track) {
 		return
 	}
 	a.radioStarting = name
+	// The card says it is being prepared, made from this as it is built.
+	a.touch()
 	feed := a.radioFeed(name)
 	feed(func(more []netease.Track) {
 		if a.radioStarting != name {
@@ -212,6 +216,8 @@ func (a *app) playScene(s netease.Scene) {
 		return
 	}
 	a.radioStarting = name
+	// The card says it is being prepared, made from this as it is built.
+	a.touch()
 	// One feed, read once for the first songs and then kept by the radio:
 	// a scene's feed counts the pages it has read.
 	feed := a.radioFeed(name)

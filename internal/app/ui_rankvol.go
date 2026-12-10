@@ -98,6 +98,9 @@ func (a *app) closeRankVol(pl *netease.Playlist) {
 	a.initRankVols()
 	delete(a.rankVolPl, pl.ID)
 	delete(a.rankVolAt, pl.ID)
+	// The page lists what these hold, made once: it is built again to show
+	// the chart as it stands.
+	a.touch()
 }
 
 // rankVolItems offers a chart's recent numbers, the one shown marked.

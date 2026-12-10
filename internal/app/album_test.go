@@ -90,6 +90,7 @@ func TestAlbumPageAsksAgainWhenItFails(t *testing.T) {
 	}
 	// As the refusal lands, which post drops without a window.
 	a.albums[9].loading, a.albums[9].err = false, "专辑加载失败"
+	a.touch()
 	tt.Frame()
 	if !tt.HasText("专辑加载失败") {
 		t.Error("the page does not say the album failed to load")

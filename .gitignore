@@ -7,3 +7,4 @@ mygo_windows_*.syso
 /kgtest.exe
 *.test.exe
 /internal/app/testdata/frames/
+*.got.png

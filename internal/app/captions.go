@@ -142,6 +142,8 @@ func (a *app) startModelDownload() {
 	ctx, cancel := context.WithCancel(context.Background())
 	m.downloading, m.err, m.cancel = true, "", cancel
 	m.done, m.total = 0, speech.ModelSize()
+	// What the card shows has changed: the view is made once.
+	a.touch()
 	go func() {
 		// Shown in steps of a megabyte: the download reads far smaller
 		// pieces.

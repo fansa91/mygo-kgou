@@ -67,6 +67,20 @@ type loginState struct {
 	sending   bool
 	countdown int
 	trying    bool
+
+	// v is the login's own state as the dialog follows it: the view runs
+	// once, so what the dialog holds — the wait, a refusal, the code — is
+	// built again when this counts up.
+	v *ui.Signal[int]
+}
+
+// touchLogin says the login's state changed, for the dialog to build again.
+func (a *app) touchLogin() {
+	l := &a.login
+	if l.v == nil {
+		return
+	}
+	l.v.Set(l.v.Peek() + 1)
 }
 
 // These sign in with a code KuGou texts; tests replace them.
@@ -215,9 +229,11 @@ func (a *app) openLogin() {
 			}
 			if err != nil {
 				a.login.err = "无法获取二维码，请检查网络"
+				a.touchLogin()
 				return
 			}
 			a.login.key, a.login.code, a.login.status = key, code, netease.QRWaiting
+			a.touchLogin()
 			a.pollLogin(gen, key)
 		})
 	}()
@@ -272,6 +288,7 @@ func (a *app) pollLogin(gen int, key string) {
 						l.err = "登录失败，请稍后再试"
 					}
 				}
+				a.touchLogin()
 				done <- l.status == netease.QRExpired || l.finished || l.err != "" || l.mode != 0
 			})
 			if <-done {
@@ -313,6 +330,9 @@ func (a *app) loginDialog() {
 	if l.sms == nil {
 		l.sms = ui.NewSignal("")
 	}
+	if l.v == nil {
+		l.v = ui.NewSignal(0)
+	}
 	ui.DialogBase(l.open, func(backdrop, panel ui.Element) {
 		backdrop.Style(style.Background(style.RGBA(0, 0, 0, 0.35)))
 		panel.Style(style.Width(dialogWidth(340)), style.Padding(28, 28, 26, 28), style.Radius(22), style.Gap(6),
@@ -321,85 +341,95 @@ func (a *app) loginDialog() {
 			style.Enter(style.Scale(0.94)), style.Exit(style.Scale(0.96)),
 			ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy}),
 		).Key("login")
-		title, sub := "扫码登录", "打开酷狗音乐 App，扫一扫登录"
-		if netease.Concept() {
-			// The mode decides whose token the login hands back, and only
-			// that token may play what the 概念版 sells, so the dialog says
-			// which one it is asking for.
-			title, sub = "概念版登录", "以酷狗概念版的身份登录，会员歌曲可听标准音质"
-		}
-		if l.mode == 1 {
-			sub = "用手机号接收验证码登录"
-		}
-		switch {
-		case l.finished:
-			title, sub = "登录成功", "欢迎回来，"+a.profileName()
-		case l.err != "":
-			sub = l.err
-		case l.mode == 0 && l.status == netease.QRScanned:
-			title, sub = "扫描成功", "请在手机上确认登录"
-		case l.mode == 0 && l.status == netease.QRExpired:
-			sub = "二维码已失效"
-		}
-		ui.Text(title).Style(style.FontSize(20), style.FontWeight(700))
-		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(sub).Style(style.FontSize(13), style.TextColor(p.muted), style.TextAlign(style.Center), style.LineHeight(1.4), style.Margin(0, 0, 12, 0))
-
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if !l.finished {
-			ui.Row().Style(style.Gap(4), style.Margin(0, 0, 12, 0)).Children(func() {
-				a.loginTab(0, "扫码登录")
-				a.loginTab(1, "手机号登录")
-			})
-		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if l.mode == 1 && !l.finished {
-			a.phoneLoginBox()
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text("登录后，我喜欢与歌单会同步到你的酷狗账号").Style(style.FontSize(11.5), style.TextColor(p.faint), style.Margin(14, 0, 0, 0))
-			return
-		}
-
-		// TODO(mygo 1.0): .Border(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Style(style.Width(212), style.Height(212)).Style(style.Radius(16), style.Background(style.RGB(255, 255, 255)), style.BorderWidth(1), style.BorderColor(p.hairline)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if l.code != nil {
-				code := l.code
-				opacity := float32(1)
-				if l.status == netease.QRScanned || l.status == netease.QRExpired || l.finished || l.err != "" {
-					opacity = 0.12
-				}
-				ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Opacity(opacity)).
-					Draw(func(pt *ui.Painter, r ui.Rect) { drawQR(pt, r, code, 14) })
-			} else if l.err == "" {
-				// On white whatever the appearance, as the code is.
-				s := shimmer{base: style.RGBA(0, 0, 0, 0.08), sheen: style.RGBA(0, 0, 0, 0.03)}.in()
-				qrSkeleton(s, 14).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0))
-			}
-			ui.Column().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center), style.Gap(10)).Children(func() {
-				// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				switch {
-				case l.finished || l.status == netease.QRScanned:
-					if bmp := bitmap(a.art.get(netease.Sized(l.avatar, 160), false)); bmp != nil {
-						pic := ui.Box().Style(style.Width(72), style.Height(72)).Style(style.Radius(36), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 16, Spread: -4, Color: style.RGBA(0, 0, 0, 0.3)}))
-						in := artIn(pic, bmp)
-						pic.Children(func() { artImage(bmp, 36, in) })
-					}
-					if l.scanner != "" {
-						ui.Text(l.scanner).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(style.Hex("#1d1d1f")))
-					}
-				case l.status == netease.QRExpired || l.err != "":
-					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
-					pillButton(iconRepeat, "刷新二维码", p.accent, p.onAccent).OnClick(func() {
-						a.openLogin()
-					})
-				}
-			})
-		})
-		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text("登录后，每日推荐与歌单将根据你的口味生成").Style(style.FontSize(11.5), style.TextColor(p.faint), style.Margin(16, 0, 0, 0))
+		// The dialog is made once, as the view runs once: what it holds —
+		// the wait, a refusal, the code — is built again as the login says
+		// its state has changed.
+		ui.DynamicOn(func() int { return l.v.Get() }, func(int) { a.loginBody() })
 	})
+}
 
+// loginBody is what the login dialog holds: the code to scan, or the number
+// and the code KuGou texts to it.
+func (a *app) loginBody() {
+	p := a.pal
+	l := &a.login
+	title, sub := "扫码登录", "打开酷狗音乐 App，扫一扫登录"
+	if netease.Concept() {
+		// The mode decides whose token the login hands back, and only
+		// that token may play what the 概念版 sells, so the dialog says
+		// which one it is asking for.
+		title, sub = "概念版登录", "以酷狗概念版的身份登录，会员歌曲可听标准音质"
+	}
+	if l.mode == 1 {
+		sub = "用手机号接收验证码登录"
+	}
+	switch {
+	case l.finished:
+		title, sub = "登录成功", "欢迎回来，"+a.profileName()
+	case l.err != "":
+		sub = l.err
+	case l.mode == 0 && l.status == netease.QRScanned:
+		title, sub = "扫描成功", "请在手机上确认登录"
+	case l.mode == 0 && l.status == netease.QRExpired:
+		sub = "二维码已失效"
+	}
+	ui.Text(title).Style(style.FontSize(20), style.FontWeight(700))
+	// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Text(sub).Style(style.FontSize(13), style.TextColor(p.muted), style.TextAlign(style.Center), style.LineHeight(1.4), style.Margin(0, 0, 12, 0))
+
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+	if !l.finished {
+		ui.Row().Style(style.Gap(4), style.Margin(0, 0, 12, 0)).Children(func() {
+			a.loginTab(0, "扫码登录")
+			a.loginTab(1, "手机号登录")
+		})
+	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+	if l.mode == 1 && !l.finished {
+		a.phoneLoginBox()
+		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text("登录后，我喜欢与歌单会同步到你的酷狗账号").Style(style.FontSize(11.5), style.TextColor(p.faint), style.Margin(14, 0, 0, 0))
+		return
+	}
+
+	// TODO(mygo 1.0): .Border(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Style(style.Width(212), style.Height(212)).Style(style.Radius(16), style.Background(style.RGB(255, 255, 255)), style.BorderWidth(1), style.BorderColor(p.hairline)).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if l.code != nil {
+			code := l.code
+			opacity := float32(1)
+			if l.status == netease.QRScanned || l.status == netease.QRExpired || l.finished || l.err != "" {
+				opacity = 0.12
+			}
+			ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Opacity(opacity)).
+				Draw(func(pt *ui.Painter, r ui.Rect) { drawQR(pt, r, code, 14) })
+		} else if l.err == "" {
+			// On white whatever the appearance, as the code is.
+			s := shimmer{base: style.RGBA(0, 0, 0, 0.08), sheen: style.RGBA(0, 0, 0, 0.03)}.in()
+			qrSkeleton(s, 14).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0))
+		}
+		ui.Column().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center), style.Gap(10)).Children(func() {
+			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			switch {
+			case l.finished || l.status == netease.QRScanned:
+				if bmp := bitmap(a.art.get(netease.Sized(l.avatar, 160), false)); bmp != nil {
+					pic := ui.Box().Style(style.Width(72), style.Height(72)).Style(style.Radius(36), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 16, Spread: -4, Color: style.RGBA(0, 0, 0, 0.3)}))
+					in := artIn(pic, bmp)
+					pic.Children(func() { artImage(bmp, 36, in) })
+				}
+				if l.scanner != "" {
+					ui.Text(l.scanner).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(style.Hex("#1d1d1f")))
+				}
+			case l.status == netease.QRExpired || l.err != "":
+				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
+				pillButton(iconRepeat, "刷新二维码", p.accent, p.onAccent).OnClick(func() {
+					a.openLogin()
+				})
+			}
+		})
+	})
+	// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Text("登录后，每日推荐与歌单将根据你的口味生成").Style(style.FontSize(11.5), style.TextColor(p.faint), style.Margin(16, 0, 0, 0))
 }
 
 // loginTab switches the dialog between the QR code and the phone number.
@@ -424,6 +454,7 @@ func (a *app) loginTab(mode int, label string) {
 		} else {
 			l.polling = false
 		}
+		a.touchLogin()
 	})
 }
 
@@ -432,6 +463,22 @@ func (a *app) phoneLoginBox() {
 	p := a.pal
 	l := &a.login
 	ui.TextInput(l.phone).Placeholder("手机号").Key("phone").Label("手机号").Style(style.FontSize(14)).AutoFocus()
+	// The buttons under them are made enabled or not from what is typed, so
+	// the dialog follows both fields. A watch runs once as it is made, at
+	// the value it finds, and only what comes after that is a change: a
+	// build for that first call would make the next one, for ever.
+	watched := func() func(string, string) {
+		first := true
+		return func(string, string) {
+			if first {
+				first = false
+				return
+			}
+			a.touchLogin()
+		}
+	}
+	ui.Watch(l.phone.Get, watched())
+	ui.Watch(l.sms.Get, watched())
 	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 		ui.TextInput(l.sms).Placeholder("验证码").OnSubmit(func() {
 			a.submitCode()
@@ -480,9 +527,11 @@ func (a *app) sendCode() {
 	phone := strings.TrimSpace(l.phone.Peek())
 	if !phoneOK(phone) {
 		l.err = "请输入 11 位手机号"
+		a.touchLogin()
 		return
 	}
 	l.err, l.sending = "", true
+	a.touchLogin()
 	gen := l.gen
 	debugLog("asking for a code for %s", phone)
 	go func() {
@@ -501,9 +550,11 @@ func (a *app) codeSent(gen int, err error) {
 	l.sending = false
 	if err != nil {
 		l.err = loginError(err)
+		a.touchLogin()
 		return
 	}
 	l.countdown = 60
+	a.touchLogin()
 	a.countDown(gen)
 }
 
@@ -515,6 +566,7 @@ func (a *app) submitCode() {
 		return
 	}
 	l.err, l.trying = "", true
+	a.touchLogin()
 	gen := l.gen
 	debugLog("submitting %s with a %d digit code (gen %d)", phone, len(sms), gen)
 	go func() {
@@ -533,9 +585,11 @@ func (a *app) codeTried(gen int, prof *netease.Profile, err error) {
 	l.trying = false
 	if err != nil {
 		l.err = loginError(err)
+		a.touchLogin()
 		return
 	}
 	l.finished = true
+	a.touchLogin()
 	a.signedIn(prof)
 	if prof != nil {
 		a.pickUp(prof.UserID)
@@ -557,6 +611,7 @@ func (a *app) countDown(gen int) {
 				}
 				if l.countdown > 0 {
 					l.countdown--
+					a.touchLogin()
 				}
 				done <- l.countdown == 0
 			})
@@ -741,10 +796,17 @@ func (a *app) myPlaylists(title string, lists []netease.Playlist, mine bool, col
 		// TODO(mygo 1.0): this handler changes *collapsed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		b.OnClick(func() {
 			*collapsed = !*collapsed
+			// The list is made again with the rows, and the button with
+			// it: the keyboard stays on it, for Enter to open them again.
+			a.navFocus = title
 			a.touchNav()
 		})
 		b.Expanded(!*collapsed)
 		b.Style(style.Hover(style.Background(p.hover)))
+		if a.navFocus == title {
+			a.navFocus = ""
+			b.Focus()
+		}
 		b.Children(func() {
 			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(title).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(p.faint), style.Grow(1))

@@ -409,6 +409,9 @@ func (a *app) removeFrom(pid int64, tr *netease.Track) {
 		// A new list: the player may be playing the old one.
 		before = pl.Tracks
 		pl.Tracks = slices.DeleteFunc(slices.Clone(before), func(t netease.Track) bool { return t.ID == id })
+		// The row goes at once, rather than when the service answers: the
+		// page lists the songs as it is built.
+		a.touch()
 	}
 	go func() {
 		err := removeFromPlaylist(pid, id)

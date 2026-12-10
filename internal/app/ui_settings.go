@@ -76,10 +76,28 @@ func (a *app) settingSwitch(key any, on *bool, label string, off bool, changed f
 		if changed != nil {
 			changed()
 		}
+		a.touchSettings()
 	})
 }
 
 func (a *app) settingsView() {
+	// The rows are made once, and what one switch leaves another reads:
+	// the whole list is made again as a setting changes.
+	ui.DynamicOn(func() int {
+		if a.dataSig == nil {
+			return 0
+		}
+		return a.dataSig.Get()
+	}, func(int) { a.settingsBody() })
+}
+
+// touchSettings says a setting changed, for the list that shows them to be
+// made again.
+func (a *app) touchSettings() {
+	a.touch()
+}
+
+func (a *app) settingsBody() {
 	c := ui.Current()
 	t := *c.Theme()
 	p := paletteFor(&t)

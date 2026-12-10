@@ -33,13 +33,18 @@ var wallGlide = ui.Animation{Spring: ui.SpringOptions{Duration: 800 * time.Milli
 // wallState is the wall as the pointer and the trackpad move it.
 type wallState struct {
 	off   *ui.Signal[ui.Point] // where Draggable rests it
-	pan   ui.Point             // where the trackpad moved it, besides
+	pan   *ui.Signal[ui.Point] // where the trackpad moved it, besides
 	shown ui.Point             // where Draggable rests it, as the rows are laid out
 	// pos is where the pointer is over the plane, and over whether it is,
 	// which say what cover it is on; drag whether a drag is on.
-	pos  *ui.Signal[ui.Point]
-	over *ui.Signal[bool]
-	drag *ui.Signal[bool]
+	pos   *ui.Signal[ui.Point]
+	over  *ui.Signal[bool]
+	drag  *ui.Signal[bool]
+	hover *ui.Signal[int] // the cover under the pointer, -1 for none
+	// sway counts the rows turning for the other side, and turnAt is when
+	// the next turn is due, zero for none asked for.
+	sway   *ui.Signal[int]
+	turnAt time.Time
 	// The song the wall last brought into view, 0 until it shows.
 	track int64
 }
@@ -207,10 +212,17 @@ func (a *app) wall(y, w, h, top, foot, frost float32) {
 	pl, ws := a.pl, &a.wallState
 	if ws.off == nil {
 		ws.off = ui.NewSignal(ui.Point{})
+		ws.pan = ui.NewSignal(ui.Point{})
 		ws.pos = ui.NewSignal(ui.Point{})
 		ws.over = ui.NewSignal(false)
 		ws.drag = ui.NewSignal(false)
+		ws.hover = ui.NewSignal(-1)
+		ws.sway = ui.NewSignal(0)
 	}
+	// Where the wall rests is moved by a drag and by a glide, neither of
+	// which builds anything: it is kept here as it moves, for the covers
+	// the pointer finds and the way the trackpad carries it on.
+	ui.Watch(func() ui.Point { return ws.off.Get() }, func(p, _ ui.Point) { ws.shown = p })
 	queue := pl.Queue()
 	l := layWall(len(queue), w, h, top, foot)
 	playing := -1
@@ -221,10 +233,10 @@ func (a *app) wall(y, w, h, top, foot, frost float32) {
 	// glides to the next as little as shows it, unless held.
 	if tr := pl.Current(); tr != nil && tr.ID != ws.track && playing >= 0 {
 		if ws.track == 0 {
-			ws.pan = ui.Point{}
+			ws.pan.Set(ui.Point{})
 			ws.off.Set(l.centre(playing, w, h, top, foot))
-		} else if !l.shows(playing, addPoint(ws.shown, ws.pan), w, h, top, foot) {
-			ws.off.Set(subPoint(l.centre(playing, w, h, top, foot), ws.pan))
+		} else if !l.shows(playing, addPoint(ws.shown, ws.pan.Peek()), w, h, top, foot) {
+			ws.off.Set(subPoint(l.centre(playing, w, h, top, foot), ws.pan.Peek()))
 		}
 		ws.track = tr.ID
 	}
@@ -237,9 +249,10 @@ func (a *app) wall(y, w, h, top, foot, frost float32) {
 	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 	area.OnScroll(func(ev ui.ScrollEvent) bool {
 		ws.off.Set(ws.shown) // a glide stops where it shows
-		at := addPoint(ws.shown, ws.pan)
-		ws.pan = subPoint(l.clamp(ui.Point{X: at.X - ev.DX, Y: at.Y - ev.DY}), ws.shown)
-		a.redraw()
+		at := addPoint(ws.shown, ws.pan.Peek())
+		// The plane follows this as a binding follows a signal: the view is
+		// made once, and asked for no frame to move it.
+		ws.pan.Set(subPoint(l.clamp(ui.Point{X: at.X - ev.DX, Y: at.Y - ev.DY}), ws.shown))
 		return true
 	})
 	area.Children(func() {
@@ -247,42 +260,69 @@ func (a *app) wall(y, w, h, top, foot, frost float32) {
 		// them, and as the rows sway: both decide what they show, down to
 		// the cover under the pointer and the ring around it.
 		ui.Dynamic(func() {
+			// Only what moves the plane or the cover under the pointer makes
+			// it again: made again as the pointer moves, it would drop a drag
+			// of the wall at every move, the drag living in the element.
+			pan := ws.pan.Get()
+			ws.sway.Get()
+			hover := ws.hover.Peek()
 			bounds := l.bounds
-			bounds.X -= ws.pan.X
-			bounds.Y -= ws.pan.Y
+			bounds.X -= pan.X
+			bounds.Y -= pan.Y
 			plane := ui.Box().Key("wall-plane").Style(s.Position(s.Absolute), s.Top(0), s.Left(0),
 				s.Width(float32(l.cols)*wallPitch), s.Height(float32(l.rows)*wallPitch),
-				s.X(ws.pan.X), s.Y(ws.pan.Y)).
-				Draggable(ws.off, ui.DraggableOptions{Bounds: &bounds, Snap: func(p ui.Point) ui.Point { return p }, Animation: wallGlide, Dragging: ws.drag})
-			// Where the pointer is over it, and the press on it, come from
-			// its own events: the covers take no press of their own.
-			plane.OnPointerMove(func(x, y float32) { ws.pos.Set(ui.Point{X: x, Y: y}) })
-			plane.OnHover(ws.over.Set)
-			held, _ := pointerHolder(plane), ws.drag
+				s.X(pan.X), s.Y(pan.Y))
 			ws.shown = ws.off.Peek()
-			at := addPoint(ws.shown, ws.pan)
+			at := addPoint(ws.shown, pan)
+			// The covers take no press of their own, which would keep it from
+			// dragging the wall: the wall finds the one under the pointer as
+			// it moves, in the row under it, where the pointer is in the
+			// window rather than in a plane the drag moves under it.
+			plane.OnPointer(func(ev ui.PointerEvent) {
+				if ev.Kind != ui.PointerMove && ev.Kind != ui.PointerPress {
+					return
+				}
+				ws.pos.Set(ui.Point{X: ev.X, Y: ev.Y})
+				if ws.drag.Peek() {
+					ws.hover.Set(-1)
+					return
+				}
+				ws.shown = ws.off.Peek()
+				// Where the pointer is on the wall: the window's, less
+				// where the wall rests and what the trackpad moved it by.
+				at := addPoint(ws.shown, pan)
+				ws.hover.Set(wallHoverAt(ev.Window.X-at.X, ev.Window.Y-y-at.Y, l, w, h, frost, foot, func(r int) float32 {
+					if !pl.Playing() || c.Preferences().ReduceMotion {
+						return 0
+					}
+					to, _ := rowSwayTarget(r, c.Now())
+					return to
+				}))
+			})
+			plane.OnHover(func(in bool) {
+				ws.over.Set(in)
+				if !in {
+					ws.hover.Set(-1)
+				}
+			})
+			// The drag is given last, so that its own pointer handling
+			// comes with the moves' rather than in place of them.
+			plane.Draggable(ws.off, ui.DraggableOptions{Bounds: &bounds, Snap: func(p ui.Point) ui.Point { return p }, Animation: wallGlide, Dragging: ws.drag})
 			// The rows sway while the song plays, and settle while it is
 			// paused: each turn makes them again.
 			swaying := pl.Playing() && !c.Preferences().ReduceMotion
 			now := c.Now()
-			if swaying {
+			// The rows turn as the clock does: the turn makes them again,
+			// the view being made once.
+			if swaying && ws.turnAt.IsZero() {
 				_, turn := rowSwayTarget(0, now)
-				c.After(turn, func() { a.redraw() })
+				ws.turnAt = now.Add(turn)
+				c.After(turn, func() {
+					ws.turnAt = time.Time{}
+					ws.sway.Set(ws.sway.Peek() + 1)
+				})
 			}
-			// The covers take no press of their own, which would keep it from
-			// dragging the wall: the wall finds the one under the pointer, in
-			// the row under it, where that row showed in the last frame. Not
-			// one under the controls, nor deep in the frost, nor one a control
-			// over it takes the pointer from.
-			pointRow, pointX := -1, float32(0)
-			pos := ws.pos.Get()
-			if ws.over.Get() && !ws.drag.Get() && pos.X >= 0 && pos.Y >= 0 &&
-				at.Y+pos.Y > frost/2 && at.Y+pos.Y < h-foot && pos.Y-float32(int(pos.Y/wallPitch))*wallPitch < wallTile {
-				pointRow, pointX = int(pos.Y/wallPitch), pos.X
-			}
-			planeX := plane.Bounds().X
-			hover := -1
-			pressed := held.Get()
+
 			// Only the covers in view, or nearly, as far as the rows sway.
 			c0 := max(0, int(math.Floor(float64((-at.X-wallSway)/wallPitch))))
 			c1 := min(l.cols-1, int(math.Floor(float64((w-at.X+wallSway)/wallPitch))))
@@ -301,16 +341,6 @@ func (a *app) wall(y, w, h, top, foot, frost float32) {
 						to, _ := rowSwayTarget(r, now)
 						row.Style(s.Pose(s.Transform{X: to}))
 					}
-					if r == pointRow {
-						x := pointX
-						if b := row.Shown(); b.W > 0 {
-							x -= b.X - planeX // how far it had swayed
-						}
-						col := int(math.Floor(float64(x / wallPitch)))
-						if i := r*l.cols + col; x >= 0 && col < l.cols && i < len(queue) && x-float32(col)*wallPitch < wallTile {
-							hover = i
-						}
-					}
 					row.Children(func() {
 						for col := c0; col <= c1; col++ {
 							i := r*l.cols + col
@@ -318,15 +348,11 @@ func (a *app) wall(y, w, h, top, foot, frost float32) {
 								break
 							}
 							lift := float32(1)
-							switch {
-							case i == playing:
+							if i == playing {
 								lift = 1.08
-							case i == hover && pressed:
-								lift = 0.96
-							case i == hover:
-								lift = 1.04
 							}
-							a.wallTile(&queue[i], i, float32(col)*wallPitch, i == playing, i == hover, lift)
+							at := i
+							a.wallTile(&queue[at], at, float32(col)*wallPitch, at == playing, func() bool { return ws.hover.Get() == at }, lift)
 						}
 					})
 				}
@@ -335,12 +361,38 @@ func (a *app) wall(y, w, h, top, foot, frost float32) {
 				plane.Style(s.Cursor(s.CursorPointer))
 			}
 			plane.OnClick(func() {
-				if hover >= 0 && hover != playing && queue[hover].Playable() {
-					pl.Jump(hover)
+				// Read as the click lands: where the pointer was when the
+				// wall was built is not where it clicked.
+				at := ws.hover.Peek()
+				if at >= 0 && at < len(queue) && at != playing && queue[at].Playable() {
+					pl.Jump(at)
 				}
 			})
 		})
 	})
+}
+
+// wallHoverAt returns the cover under the pointer at x, y in the wall's
+// area, or -1 for none: not one under the controls, nor deep in the frost,
+// nor between two covers.
+func wallHoverAt(x, y float32, l wallLayout, w, h, frost, foot float32, sway func(int) float32) int {
+	if x < 0 || y < 0 || y <= frost/2 || y >= h-foot {
+		return -1
+	}
+	row := int(y / wallPitch)
+	if row >= l.rows || y-float32(row)*wallPitch >= wallTile {
+		return -1
+	}
+	// A row swayed carries its covers with it: the pointer is over them
+	// where it is, less the way the row leans.
+	if sway != nil {
+		x -= sway(row)
+	}
+	col := int(x / wallPitch)
+	if col >= l.cols || x-float32(col)*wallPitch >= wallTile {
+		return -1
+	}
+	return row*l.cols + col
 }
 
 // wallRow keys a row of the wall.
@@ -368,10 +420,25 @@ func rowSwayTarget(r int, now time.Time) (float32, time.Duration) {
 // wallTile is the cover of the i-th song of the queue, tr, x along its
 // row, scaled to lift: the song playing stands out,
 // ringed, and the one under the pointer says what it is.
-func (a *app) wallTile(tr *netease.Track, i int, x float32, playing, hovered bool, lift float32) {
+func (a *app) wallTile(tr *netease.Track, i int, x float32, playing bool, hovered func() bool, lift float32) {
 	tile := ui.Box().Key(i).Style(s.Position(s.Absolute), s.Left(x), s.Top(0), s.Radius(12)).Style(s.Width(wallTile), s.Height(wallTile)).Label(tr.Name)
 	a.songContext(tile, tr, 0)
-	tile.Style(s.Scale(lift), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 400 * time.Millisecond, Bounce: 0.2}}}))
+	// The wall takes the presses, and finds the cover under the pointer
+	// itself: a cover taking them would stop the wall it is on from being
+	// dragged by a finger that starts on it.
+	tile.PassThrough(true)
+	// Under the pointer it lifts, and presses down as it is dragged: read
+	// as it paints, so that the pointer moving over the wall rebuilds
+	// nothing of it, a drag with it.
+	tile.Style(s.Scale(func() float32 {
+		if hovered() {
+			if a.wallState.drag.Get() {
+				return 0.96
+			}
+			return 1.04
+		}
+		return lift
+	}), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 400 * time.Millisecond, Bounce: 0.2}}}))
 	if !tr.Playable() {
 		tile.Style(s.Opacity(0.4))
 	}
@@ -380,7 +447,7 @@ func (a *app) wallTile(tr *netease.Track, i int, x float32, playing, hovered boo
 	}
 	tile.Children(func() {
 		a.cover(tr.Album.PicURL, 240, wallTile, 12)
-		if hovered {
+		ui.Show(hovered, func() {
 			// Its name and artists over a shade along its foot, on the
 			// cover, so that they move with it.
 			ui.Column().Key("caption").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(12), s.Padding(8), s.Gap(1), s.Justify(s.End), s.TextColor(white), ui.GradientFill(ui.LinearGradient{From: s.RGBA(0, 0, 0, 0.78), To: s.Transparent, Angle: 0})).PassThrough(true).
@@ -391,7 +458,7 @@ func (a *app) wallTile(tr *netease.Track, i int, x float32, playing, hovered boo
 						ui.Text(names).Style(s.FontSize(10.5), s.TextColor(white.Alpha(0.7)), s.SingleLine(true))
 					}
 				})
-		}
+		})
 		if playing {
 			ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(12), s.BorderWidth(2), s.BorderColor(white.Alpha(0.9))).PassThrough(true)
 		}
@@ -441,7 +508,7 @@ func (a *app) npPhoneWall(tr *netease.Track, art *artwork, accent s.Color, w, h 
 		a.npPhoneWallSong(tr, art)
 	}
 	// TODO(mygo 1.0): .Padding(padX) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.ScrollView().Key("np-wall").Style(s.Grow(1), s.Basis(0), s.Overflow(s.Clip), s.Padding(8, padX, 8, padX)).Children(func() {
+	ui.ScrollView().Key("np-wall").Style(s.Grow(1), s.Basis(0), s.Padding(8, padX, 8, padX)).Children(func() {
 		queue := pl.Queue()
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(queue) == 0 {

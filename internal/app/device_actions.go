@@ -59,6 +59,14 @@ var safeArea = func() (top, right, bottom, left float32) {
 	return in.Top, in.Right, in.Bottom, in.Left
 }
 
+// safeLayout builds fn now and again whenever the system's insets change.
+// The view runs once, so a page that read safeArea and kept the numbers
+// would hold the zeros of its first frame: a phone reports its bars a frame
+// later, and a keyboard brings new ones as it rises.
+func safeLayout(fn func()) {
+	ui.DynamicOn(func() ui.Insets { return ui.Current().SafeArea().Get() }, func(ui.Insets) { fn() })
+}
+
 // setSystemBars styles the phone's status and navigation bars. Tests replace
 // it; on a desktop MyGo turns the call into a no-op.
 //
