@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -16,47 +18,75 @@ var albumDetail = netease.AlbumDetail
 
 // albumData is what the app has of an album.
 type albumData struct {
-	album   *netease.AlbumProfile
-	loading bool
-	err     string
+	album *netease.AlbumProfile
 }
 
-func (a *app) loadAlbum(id int64) {
-	d := a.albums[id]
-	if d == nil {
-		d = &albumData{}
-		a.albums[id] = d
+// cachedAlbum is the album if it has been fetched, and nil until then.
+func (a *app) cachedAlbum(id int64) *netease.AlbumProfile {
+	a.albumMu.Lock()
+	defer a.albumMu.Unlock()
+	if d := a.albums[id]; d != nil {
+		return d.album
 	}
-	if d.album != nil || d.loading {
-		return
-	}
-	d.loading, d.err = true, ""
-	go func() {
-		al, err := albumDetail(id)
-		a.post(func() {
-			d.loading = false
-			if err != nil {
-				d.err = "专辑加载失败"
-				return
-			}
-			d.album = al
-		})
-	}()
+	return nil
 }
 
+// keepAlbum remembers an album, so a page opened again shows at once.
+func (a *app) keepAlbum(id int64, al *netease.AlbumProfile) {
+	a.albumMu.Lock()
+	defer a.albumMu.Unlock()
+	a.albums[id] = &albumData{album: al}
+}
+
+// fetchAlbum is the album page's fetch: what the cache has, from the service
+// otherwise. It runs off the main thread — the page cancels it as it goes,
+// and what it makes of an album it no longer shows is dropped as it lands.
+func (a *app) fetchAlbum(ctx context.Context, id int64) (*netease.AlbumProfile, error) {
+	if al := a.cachedAlbum(id); al != nil {
+		return al, nil
+	}
+	al, err := albumDetail(id)
+	if err != nil {
+		return nil, err
+	}
+	if al == nil {
+		return nil, errNoAlbum
+	}
+	a.keepAlbum(id, al)
+	return al, nil
+}
+
+// errNoAlbum is what a fetch that came back with nothing reports.
+var errNoAlbum = errors.New("no album")
+
+// albumPage shows an album. Its songs come off the main thread, so the page
+// says so while they do and says what went wrong if they do not: ui.Loading
+// holds the skeleton until the songs arrive, and ui.Errored shows the failure
+// with the retry that asks again, rather than the page keeping a loading flag
+// and an error string of its own.
 func (a *app) albumPage() {
 	id := a.route.id
-	d := a.albums[id]
-	if d.album == nil {
-		if !d.loading {
-			a.centered(d.err, func() { a.loadAlbum(id) })
-			return
-		}
-		s := a.pageShimmer()
-		a.trackSkeleton(s, false, func() { a.playlistHeaderSkeleton(s) })
+	if al := a.cachedAlbum(id); al != nil {
+		// Fetched before: no wait, and nothing to go wrong.
+		a.trackRows(al.Songs, false, func() { a.albumHeader(al) })
 		return
 	}
-	a.trackRows(d.album.Songs, false, func() { a.albumHeader(d.album) })
+	ui.Errored(func(_ error, reset func()) {
+		a.centered("专辑加载失败", reset)
+	}, func() {
+		ui.Loading(func() {
+			s := a.pageShimmer()
+			a.trackSkeleton(s, false, func() { a.playlistHeaderSkeleton(s) })
+		}, func() {
+			album := ui.NewAsync(func() int64 { return id }, a.fetchAlbum)
+			// The rows are made as the album lands, under the skeleton until
+			// it does: a read of an album still on its way holds what reads
+			// it, which is why they are made in a DynamicOn of their own.
+			ui.DynamicOn(album.Get, func(al *netease.AlbumProfile) {
+				a.trackRows(al.Songs, false, func() { a.albumHeader(al) })
+			})
+		})
+	})
 }
 
 func (a *app) albumHeader(al *netease.AlbumProfile) {

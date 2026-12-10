@@ -257,8 +257,6 @@ func (a *app) load(r route) {
 		a.loadSearch(r, false)
 	case pageArtist:
 		a.loadArtist(r.id)
-	case pageAlbum:
-		a.loadAlbum(r.id)
 	case pageUser, pageMine:
 		a.loadUser(r.id)
 	case pagePodcast:

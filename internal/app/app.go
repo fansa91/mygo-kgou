@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"runtime"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -63,7 +64,7 @@ type app struct {
 	// each window, which follows the system's appearance with them
 	// (followAppearance). The palette is picked from whichever shows.
 	themes [2]*ui.Theme
-	dl    *downloader // the songs on their way to the download folder
+	dl     *downloader // the songs on their way to the download folder
 
 	route   route
 	history []route
@@ -141,6 +142,9 @@ type app struct {
 	artists    map[int64]*artistData
 	artistTab  int // what an artist's page lists: artistHot, artistLatest, artistAlbums or artistEvents
 	albums     map[int64]*albumData
+	// albumMu guards albums: an album is fetched off the main thread and
+	// kept as it lands, while the page that asked reads what is there.
+	albumMu sync.Mutex
 	users      map[int64]*userData
 	podcasts   map[int64]*podcastData
 	podcastTab *podcastTab // the podcasts tab's lists

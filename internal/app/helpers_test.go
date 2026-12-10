@@ -1,6 +1,10 @@
 package app
 
 import (
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
 	"netease-music-mygo/internal/netease"
 	"netease-music-mygo/internal/player"
 )
@@ -18,4 +22,21 @@ func newTestApp() *app {
 	a.pl = player.New(func(func()) {})
 	a.pl.SetVolume(0.5)
 	return a
+}
+
+// settle frames until cond holds, for what something off the main thread —
+// a fetch of an album, say — posts back to the window, or until a second has
+// gone by without it.
+func settle(tt *ui.Tester, cond func() bool) bool {
+	deadline := time.Now().Add(time.Second)
+	for {
+		tt.Frame()
+		if cond() {
+			return true
+		}
+		if !time.Now().Before(deadline) {
+			return false
+		}
+		time.Sleep(time.Millisecond)
+	}
 }

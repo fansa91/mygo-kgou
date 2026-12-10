@@ -10,6 +10,18 @@ import (
 	"netease-music-mygo/internal/netease"
 )
 
+// albumWithSongs is the album the tests below are served.
+func albumWithSongs() *netease.AlbumProfile {
+	return &netease.AlbumProfile{
+		Album:   netease.Album{ID: 7, Name: "演示专辑"},
+		Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}},
+		Songs: []netease.Track{
+			{ID: 1, Name: "富士山下", Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}}, Duration: 200000},
+			{ID: 2, Name: "浮夸", Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}}, Duration: 200000},
+		},
+	}
+}
+
 // An album's page shows its songs once they load, and the singer's name in
 // its header opens their page: the album names them by number too, not by
 // name alone.
@@ -17,14 +29,7 @@ func TestAlbumPageShowsItsSongs(t *testing.T) {
 	asked := make(chan int64, 4)
 	albumDetail = func(id int64) (*netease.AlbumProfile, error) {
 		asked <- id
-		return &netease.AlbumProfile{
-			Album:   netease.Album{ID: 7, Name: "演示专辑"},
-			Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}},
-			Songs: []netease.Track{
-				{ID: 1, Name: "富士山下", Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}}, Duration: 200000},
-				{ID: 2, Name: "浮夸", Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}}, Duration: 200000},
-			},
-		}, nil
+		return albumWithSongs(), nil
 	}
 	defer func() { albumDetail = netease.AlbumDetail }()
 	a := newTestApp()
@@ -42,18 +47,12 @@ func TestAlbumPageShowsItsSongs(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("the album wasn't asked for")
 	}
-	// As the answer lands, which post drops without a window.
-	a.albums[7].album = &netease.AlbumProfile{
-		Album:   netease.Album{ID: 7, Name: "演示专辑"},
-		Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}},
-		Songs: []netease.Track{
-			{ID: 1, Name: "富士山下", Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}}, Duration: 200000},
-			{ID: 2, Name: "浮夸", Artists: []netease.Artist{{ID: 12, Name: "陈奕迅"}}, Duration: 200000},
-		},
+	// The songs come back on the window's own thread: the tester frames until
+	// they have, and the skeleton gives way to them.
+	if !settle(tt, func() bool { return tt.HasText("富士山下") }) {
+		t.Fatal("the album page does not show the songs that arrived")
 	}
-	a.touch()
-	tt.Frame()
-	for _, want := range []string{"演示专辑", "富士山下", "浮夸"} {
+	for _, want := range []string{"演示专辑", "浮夸"} {
 		if !tt.HasText(want) {
 			t.Errorf("the album page does not show %q", want)
 		}
@@ -88,12 +87,8 @@ func TestAlbumPageAsksAgainWhenItFails(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("the album wasn't asked for")
 	}
-	// As the refusal lands, which post drops without a window.
-	a.albums[9].loading, a.albums[9].err = false, "专辑加载失败"
-	a.touch()
-	tt.Frame()
-	if !tt.HasText("专辑加载失败") {
-		t.Error("the page does not say the album failed to load")
+	if !settle(tt, func() bool { return tt.HasText("专辑加载失败") }) {
+		t.Fatal("the page does not say the album failed to load")
 	}
 	if err := tt.Click("重试"); err != nil {
 		t.Fatal(err)
@@ -104,5 +99,46 @@ func TestAlbumPageAsksAgainWhenItFails(t *testing.T) {
 	case <-asked:
 	case <-time.After(time.Second):
 		t.Error("the retry did not ask again")
+	}
+}
+
+// An album fetched once is not asked for again: opening its page again shows
+// what came back, without a skeleton and without another request.
+func TestAlbumPageRemembersWhatItFetched(t *testing.T) {
+	asked := make(chan int64, 4)
+	albumDetail = func(id int64) (*netease.AlbumProfile, error) {
+		asked <- id
+		return albumWithSongs(), nil
+	}
+	defer func() { albumDetail = netease.AlbumDetail }()
+	a := newTestApp()
+	a.settings = defaultSettings()
+	a.open(route{page: pageAlbum, id: 7})
+	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
+	tt.Frame()
+	select {
+	case <-asked:
+	case <-time.After(time.Second):
+		t.Fatal("the album wasn't asked for")
+	}
+	if !settle(tt, func() bool { return tt.HasText("富士山下") }) {
+		t.Fatal("the album page does not show the songs that arrived")
+	}
+
+	// Away, and back to it.
+	a.open(route{page: pageHome})
+	a.touch()
+	tt.Frame()
+	a.open(route{page: pageAlbum, id: 7})
+	a.touch()
+	tt.Frame()
+	if !tt.HasText("富士山下") {
+		t.Error("the album page shows nothing coming back to it")
+	}
+	select {
+	case id := <-asked:
+		t.Errorf("asked for the album %d again", id)
+	case <-time.After(100 * time.Millisecond):
 	}
 }
