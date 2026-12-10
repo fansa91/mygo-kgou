@@ -238,7 +238,6 @@ func (a *app) nowPlayingView() {
 	c := ui.Current()
 	pl := a.pl
 	tr := pl.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	size := c.Size().Get()
 	w, h := size.Width, size.Height
 	art := a.art.get(netease.Sized(tr.Album.PicURL, 600), true)
@@ -253,7 +252,6 @@ func (a *app) nowPlayingView() {
 	if shown != nil && !shown.failed {
 		tint = shown.tint
 	}
-	// TODO(mygo 1.0): .Mix is not in 1.0: see docs/ui/migration.md
 	accent := tint.Mix(white, 0.45)
 
 	root := ui.Box().Key("now-playing").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Background(mygostyle.Hex("#0b0b0d")), mygostyle.TextColor(white))
@@ -309,7 +307,6 @@ func (a *app) npPhoneSheets(tr *netease.Track) {
 			ui.Row().Style(mygostyle.Height(34), mygostyle.Padding(0, 12, 0, 12), mygostyle.Align(mygostyle.Center)).Children(func() {
 				ui.Text("待播清单").Style(mygostyle.FontSize(16), mygostyle.FontWeight(700))
 				ui.Spacer()
-				// TODO(mygo 1.0): .TextColor(white.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Textf("%d 首", len(a.pl.Queue())).Style(mygostyle.FontSize(12), mygostyle.TextColor(white.Alpha(0.5)))
 			})
 			a.queuePane()
@@ -392,15 +389,12 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent mygostyle.C
 		ui.Row().Style(mygostyle.Height(topBar()+safeTop), mygostyle.Justify(mygostyle.Center), mygostyle.Align(mygostyle.Center)).DragWindow().Children(func() {
 			ui.Box().Style(mygostyle.Padding(safeTop, 0, 0, 0)).Children(func() {
 				reveal(ui.Box().Key("close-reveal"), pointerIn).Children(func() {
-					// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-					// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 					iconButton(iconDown, 22, white.Alpha(0.7), "关闭").OnClick(func() {
 						a.setNowPlaying(false)
 					})
 				})
 			})
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.npPane == paneStage {
 			// The stage takes the whole view: the lyrics are the show, the
 			// controls a slim bar at the foot. A phone has the row of icons
@@ -453,10 +447,8 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent mygostyle.C
 		side = max(coverSize, 280)
 		padX := a.npSideX(w)
 		reveal(a.npTabsRow(w), pointerIn).Children(func() { a.paneTabs() })
-		// TODO(mygo 1.0): .Padding(padX) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Style(mygostyle.Grow(1), mygostyle.Padding(0, padX, 44, padX), mygostyle.Gap(gap), mygostyle.Align(mygostyle.Stretch)).Children(func() {
 			var coverTop float32
-			// TODO(mygo 1.0): .Width(side) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Column().Style(mygostyle.Width(side), mygostyle.Justify(mygostyle.Center), mygostyle.Gap(0)).Children(func() {
 				coverTop = ui.Box().Key("cover-top").Style(mygostyle.Height(0)).LayoutBounds().Y
 				a.npCover(tr, art, coverSize, true)
@@ -472,18 +464,14 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent mygostyle.C
 					// A file of the listener's own has no heart: KuGou, which
 					// keeps the likes, knows nothing of it.
 					if !tr.Local() && !tr.Cloud {
-						// TODO(mygo 1.0): likeButton no longer takes a context: give the key to the element it makes with .Key
 						a.likeButton(tr, 22, white.Alpha(0.7))
 					}
-					// TODO(mygo 1.0): songMenu no longer takes a context: give the key to the element it makes with .Key
 					a.songMenu(tr, 22, white.Alpha(0.7)).Style(mygostyle.Margin(0, -8, 0, 0))
 				})
-				// TODO(mygo 1.0): scrubber no longer takes a context: give the key to the element it makes with .Key
 				a.scrubber(&a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 16, accent.Mix(white, 0.35))
 				// As tall with the quality's badge as without it: the badge goes
 				// while the next song loads, and the column would move with it.
 				ui.Row().Style(mygostyle.Height(16), mygostyle.Align(mygostyle.Center)).Children(func() {
-					// TODO(mygo 1.0): .TextColor(white.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(clock(pl.Position())).Style(mygostyle.FontSize(11), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
 					ui.Spacer()
 					qualityBadge(pl.Stream())
@@ -492,7 +480,6 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent mygostyle.C
 					if pl.Loading() {
 						status = "正在缓冲…"
 					}
-					// TODO(mygo 1.0): .TextColor(white.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(status).Style(mygostyle.FontSize(11), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
 				})
 				ui.Box().Style(mygostyle.Margin(14, 0, 18, 0)).Children(func() {
@@ -652,16 +639,12 @@ func (a *app) npCoverControls(tr *netease.Track, accent mygostyle.Color) {
 			a.artistLinks(tr, white.Alpha(0.6), white, true).Style(mygostyle.FontSize(15), mygostyle.SingleLine(true))
 		})
 		if !tr.Local() && !tr.Cloud {
-			// TODO(mygo 1.0): likeButton no longer takes a context: give the key to the element it makes with .Key
 			a.likeButton(tr, 22, white.Alpha(0.7))
 		}
-		// TODO(mygo 1.0): songMenu no longer takes a context: give the key to the element it makes with .Key
 		a.songMenu(tr, 22, white.Alpha(0.7)).Style(mygostyle.Margin(0, -8, 0, 0))
 	})
-	// TODO(mygo 1.0): scrubber no longer takes a context: give the key to the element it makes with .Key
 	a.scrubber(&a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 16, accent.Mix(white, 0.35))
 	ui.Row().Style(mygostyle.Height(16), mygostyle.Align(mygostyle.Center)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(white.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(clock(pl.Position())).Style(mygostyle.FontSize(11), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
 		ui.Spacer()
 		qualityBadge(pl.Stream())
@@ -670,7 +653,6 @@ func (a *app) npCoverControls(tr *netease.Track, accent mygostyle.Color) {
 		if pl.Loading() {
 			status = "正在缓冲…"
 		}
-		// TODO(mygo 1.0): .TextColor(white.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(status).Style(mygostyle.FontSize(11), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
 	})
 	ui.Box().Style(mygostyle.Margin(14, 0, 10, 0)).Children(func() {
@@ -702,10 +684,8 @@ func (a *app) npPhoneCoverPageBody(tr *netease.Track, art *artwork, accent mygos
 	// A phone held sideways is short but wide: stacking the cover above the
 	// controls would run them off the bottom. Put the cover beside them
 	// instead, the way the desktop does, so the page fits the short height.
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.inLayout(layoutTablet) {
 		cover := min(h*0.66, w*0.36)
-		// TODO(mygo 1.0): .Padding(padX) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.Padding(0, padX, 16+safeBottom, padX), mygostyle.Gap(20), mygostyle.Align(mygostyle.Center)).Children(func() {
 			ui.Box().Style(mygostyle.Width(cover), mygostyle.NoShrink(true)).Children(func() {
 				a.npCover(tr, art, cover, false)
@@ -728,7 +708,6 @@ func (a *app) npPhoneCoverPageBody(tr *netease.Track, art *artwork, accent mygos
 	// the page has over.
 	room := pageH - npCoverFoot - safeBottom - npControlsHeight
 	cover := max(min(w-2*padX, h*0.42, room), npCoverMin)
-	// TODO(mygo 1.0): .Padding(padX) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.Padding(0, padX, 24+safeBottom, padX), mygostyle.Justify(mygostyle.Center), mygostyle.Gap(0)).Children(func() {
 		ui.Row().Style(mygostyle.Justify(mygostyle.Center)).Children(func() {
 			// Dragging the cover would fight the page swipe, so the phone's
@@ -745,8 +724,6 @@ func (a *app) npPhoneCoverPageBody(tr *netease.Track, art *artwork, accent mygos
 // npPaneShortcut is one of the buttons under the transport that opens a pane
 // on the phone's second page.
 func (a *app) npPaneShortcut(key string, icon *ui.SVG, label string, pane int) {
-	// TODO(mygo 1.0): .Background(white.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .TextColor(white.Alpha(0.85)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.ButtonBase().Key(key).Style(mygostyle.Direction(mygostyle.Horizontal), mygostyle.Gap(8), mygostyle.Padding(9, 18), mygostyle.Radius(999), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Background(white.Alpha(0.08)), mygostyle.TextColor(white.Alpha(0.85))).FocusRing(false).Label(label + "按钮")
 
 	b.Style(mygostyle.Hover(mygostyle.Background(white.Alpha(0.16))), ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}}))
@@ -824,7 +801,6 @@ const (
 // with the cover's left. They start from the left, so that only the last,
 // the comments, moves as its count changes.
 func (a *app) npTabsRow(w float32) ui.Element {
-	// TODO(mygo 1.0): .Left(a.npSideX(w)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	return ui.Row().Key("tabs").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(topBar()), mygostyle.Left(a.npSideX(w)), mygostyle.Height(npTabsHeight), mygostyle.Gap(6), mygostyle.Align(mygostyle.Center))
 }
 
@@ -974,7 +950,6 @@ func qualityBadge(st *netease.Stream) {
 	if st.Level == "hires" {
 		label = "Hi-Res"
 	}
-	// TODO(mygo 1.0): .Border(mygostyle.Hex("#f5d58a").Alpha(0.55)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(label).Style(mygostyle.FontSize(9.5), mygostyle.FontWeight(800), mygostyle.LetterSpacing(0.6), mygostyle.TextColor(mygostyle.Hex("#f5d58a")), mygostyle.Padding(1, 6), mygostyle.Radius(4), mygostyle.BorderWidth(1), mygostyle.BorderColor(mygostyle.Hex("#f5d58a").Alpha(0.55)))
 }
 
@@ -996,29 +971,23 @@ func (a *app) stageBar(tr *netease.Track, art *artwork, accent mygostyle.Color) 
 	// transport and the time no room — on a 390 phone "0:01 / 3:00" folded
 	// onto two lines, and on a 320 one it ran off the edge — and all four
 	// are a tap away on the cover page.
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.phone {
 		ui.Column().Style(mygostyle.Padding(0, x, padBottom, x), mygostyle.Gap(10)).Children(func() {
-			// TODO(mygo 1.0): scrubber no longer takes a context: give the key to the element it makes with .Key
 			a.scrubber(&a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 14, accent.Mix(white, 0.35))
 			ui.Row().Style(mygostyle.Gap(14), mygostyle.Align(mygostyle.Center)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(white.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(clock(pl.Position())).Style(mygostyle.FontSize(11.5), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
 				ui.Row().Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.Justify(mygostyle.Center)).Children(func() {
 					a.transport(white, white.Alpha(0.45), white, 22)
 				})
-				// TODO(mygo 1.0): .TextColor(white.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(clock(pl.Duration())).Style(mygostyle.FontSize(11.5), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
 			})
 		})
 		return
 	}
 	ui.Column().Style(mygostyle.Padding(0, x, padBottom, x), mygostyle.Gap(10)).Children(func() {
-		// TODO(mygo 1.0): scrubber no longer takes a context: give the key to the element it makes with .Key
 		a.scrubber(&a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 14, accent.Mix(white, 0.35))
 		ui.Row().Style(mygostyle.Gap(14), mygostyle.Align(mygostyle.Center)).Children(func() {
 			ui.Row().Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.MinWidth(0), mygostyle.Gap(12), mygostyle.Align(mygostyle.Center)).Children(func() {
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if bmp := bitmap(art); bmp != nil {
 					cov := ui.Box().Key(tr.ID).Style(mygostyle.Width(44), mygostyle.Height(44))
 					in := artIn(cov, bmp)
@@ -1029,15 +998,12 @@ func (a *app) stageBar(tr *netease.Track, art *artwork, accent mygostyle.Color) 
 					a.artistLinks(tr, white.Alpha(0.55), white).Style(mygostyle.FontSize(12), mygostyle.SingleLine(true))
 				})
 				if !tr.Local() && !tr.Cloud {
-					// TODO(mygo 1.0): likeButton no longer takes a context: give the key to the element it makes with .Key
 					a.likeButton(tr, 17, white.Alpha(0.6))
 				}
-				// TODO(mygo 1.0): songMenu no longer takes a context: give the key to the element it makes with .Key
 				a.songMenu(tr, 17, white.Alpha(0.6)).Style(mygostyle.Margin(0, 0, 0, -10))
 			})
 			a.transport(white, white.Alpha(0.45), white, 22)
 			ui.Row().Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.MinWidth(0), mygostyle.Justify(mygostyle.End)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(white.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(clock(pl.Position())+" / "+clock(pl.Duration())).Style(mygostyle.FontSize(11.5), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
 			})
 		})
@@ -1064,7 +1030,6 @@ func (a *app) paneTab(i int, label string) {
 	)
 	b.Children(func() {
 		if i != paneComments {
-			// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(label).Style(mygostyle.FontSize(13), mygostyle.FontWeight(600), mygostyle.TextColor(fg))
 			return
 		}
@@ -1073,7 +1038,6 @@ func (a *app) paneTab(i int, label string) {
 		if n > 0 {
 			text = " " + count(n)
 		}
-		// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text("评论").Style(mygostyle.FontSize(13), mygostyle.FontWeight(600), mygostyle.TextColor(fg))
 		rollCount(&a.tabCount, n, text, fg)
 	})
@@ -1086,11 +1050,9 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) {
 	c := ui.Current()
 	pl := a.pl
 	lines, loaded := pl.Lyrics()
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(lines) == 0 {
 		col := ui.Column().Style(mygostyle.Grow(1))
 		if loaded {
-			// TODO(mygo 1.0): .Center is an attribute now: put s.Center(…) in the element's Style, given a signal or a function of the state
 			col.Style(mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center))
 		}
 		dim, _ := a.quietShown(col, tr, lines, loaded)
@@ -1100,7 +1062,6 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) {
 				lyricsSkeleton(npShimmer())
 				return
 			}
-			// TODO(mygo 1.0): .TextColor(white.Alpha(0.4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("纯音乐，请欣赏").Style(mygostyle.FontSize(24), mygostyle.FontWeight(700), mygostyle.TextColor(white.Alpha(0.4)))
 		})
 		a.quietCard(dim, h*0.18)
@@ -1110,7 +1071,6 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) {
 	cur := lyrics.Index(lines, pos)
 	// Redraw as the next line begins.
 	if pl.Playing() && cur+1 < len(lines) {
-		// TODO(mygo 1.0): the line lit has to follow a signal, as the view runs
 		// once: keep the position in one and bind the rows to it, rather than
 		// repainting a view that no longer names the line.
 		c.After(lines[cur+1].At-pos+20*time.Millisecond, func() { a.redraw() })
@@ -1231,26 +1191,18 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 					text.Children(func() {
 						if on && len(l.Words) > 0 {
 							// The line sung lights up word by word as it is sung.
-							// TODO(mygo 1.0): .FontSize(st.size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .FontWeight(st.weight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .LineHeight(st.lineHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LineHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.RichText(func() {
 								for wi, wd := range l.Words {
 									lit := clamp01(float32((pos - wd.Start).Seconds() / max(0.05, (wd.End-wd.Start).Seconds())))
-									// TODO(mygo 1.0): .TextColor(white.Alpha(0.38 + 0.62*lit)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 									ui.Text(wd.Text).Key(wi).Style(mygostyle.TextColor(white.Alpha(0.38 + 0.62*lit)))
 								}
 							}).Key("words").Style(mygostyle.FontSize(st.size), mygostyle.FontWeight(mygostyle.Weight(st.weight)), mygostyle.LineHeight(st.lineHeight), mygostyle.LetterSpacing(-0.4))
 							if pl.Playing() {
 								// Words brighten smoothly enough at 25 frames a second.
-								// TODO(mygo 1.0): the words lit have to follow a signal,
 								// as this is read once: repainting shows them as they were.
 								c.After(40*time.Millisecond, a.redraw)
 							}
 						} else {
-							// TODO(mygo 1.0): .FontSize(st.size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .FontWeight(st.weight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .LineHeight(st.lineHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LineHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Text(l.Text).Style(mygostyle.FontSize(st.size), mygostyle.FontWeight(mygostyle.Weight(st.weight)), mygostyle.LineHeight(st.lineHeight), mygostyle.LetterSpacing(-0.4), mygostyle.TextColor(white))
 						}
 						if showTranslation {
@@ -1258,13 +1210,9 @@ func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Durati
 							// reads out, when the song has them. They follow
 							// the line's size, which is smaller on a phone.
 							if l.Translation != "" {
-								// TODO(mygo 1.0): .FontSize(st.size * 0.567) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-								// TODO(mygo 1.0): .TextColor(white.Alpha(0.7)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 								ui.Text(l.Translation).Style(mygostyle.FontSize(st.size*0.567), mygostyle.FontWeight(600), mygostyle.TextColor(white.Alpha(0.7)))
 							}
 							if l.Romanized != "" {
-								// TODO(mygo 1.0): .FontSize(st.size * 0.5) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-								// TODO(mygo 1.0): .TextColor(white.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 								ui.Text(l.Romanized).Style(mygostyle.FontSize(st.size*0.5), mygostyle.FontWeight(500), mygostyle.TextColor(white.Alpha(0.5)))
 							}
 						}
@@ -1334,7 +1282,6 @@ func (g *lyricGlide) at(now time.Time) (lag, v float64) {
 	return (g.a + g.b*t) * e, (g.b - lyricOmega*(g.a+g.b*t)) * e
 }
 
-// TODO(mygo 1.0): the glide reads and moves the offset through a ScrollState's
 // methods now; the frames it asks for have to come from ui.OnFrame, and the
 // lines take their lag from a signal, as the view runs once.
 // to scrolls s to target from the next frame, gliding from where it
@@ -1378,7 +1325,6 @@ func (g *lyricGlide) step(s *ui.ScrollState) float32 {
 func (a *app) queuePane() {
 	pl := a.pl
 	order, at := pl.PlayOrder()
-	// TODO(mygo 1.0): the row playing has to follow a signal, as the view runs
 	// once: the mark is read as the rows are made.
 	list := ui.List(order, func(i int) int { return i }, func(i int, r ui.ListRow) {
 		tr := &pl.Queue()[i]

@@ -379,21 +379,17 @@ func (a *app) transport(color, dim, on style.Color, size float32) {
 		if pl.Shuffle() {
 			shuffle = on
 		}
-		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 		iconButton(iconShuffle, size*0.62, shuffle, "随机播放").OnClick(func() {
 			pl.ToggleShuffle()
 		})
-		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 		iconButton(iconPrev, size*0.85, color, "上一首").OnClick(func() {
 			hapticImpact()
 			pl.Prev()
 		})
-		// TODO(mygo 1.0): playButton no longer takes a context: give the key to the element it makes with .Key
 		playButton(a.playing, size*1.25, color).OnClick(func() {
 			hapticImpact()
 			pl.TogglePlay()
 		})
-		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 		iconButton(iconNext, size*0.85, color, "下一首").OnClick(func() {
 			hapticImpact()
 			pl.Next()
@@ -405,7 +401,6 @@ func (a *app) transport(color, dim, on style.Color, size float32) {
 		case player.RepeatOne:
 			repeat, ricon = on, iconRepeat1
 		}
-		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 		iconButton(ricon, size*0.62, repeat, "循环").OnClick(func() {
 			pl.CycleRepeat()
 		})
@@ -427,7 +422,6 @@ func (a *app) playerBar() {
 	// it, with a hairline along the top.
 	edge := ui.Box().Key("bottom-edge").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(playerBarHeight)).
 		Material(glass.ScrollEdge{Hard: true, Bottom: true, Background: p.bg})
-	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 	edge.Style(ui.LiveOpacity(edgeShown(a.edgeBottom)))
 	edge.Draw(func(*ui.Painter, ui.Rect) { a.markEdges() })
 	// The controls keep the middle, between sides that share what is left:
@@ -437,15 +431,11 @@ func (a *app) playerBar() {
 	ui.Row().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(playerBarHeight), style.Padding(0, 20, 0, 20), style.Gap(20), style.Align(style.Center)).Children(func() {
 		// What plays.
 		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(150)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if tr == nil {
 				ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
-					// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(style.Width(48), style.Height(48)).Style(style.Radius(8), style.Background(p.hover), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-						// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Icon(iconNote).Style(style.Width(18), style.Height(18)).Style(style.TextColor(p.faint))
 					})
-					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text("未在播放").Style(style.FontSize(13), style.TextColor(p.muted))
 				})
 				return
@@ -454,7 +444,6 @@ func (a *app) playerBar() {
 			hovered := hoveredBy(info)
 			info.Children(func() {
 				ui.Box().Style(style.Width(48), style.Height(48)).Style(style.NoShrink(true)).Children(func() {
-					// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					a.cover(tr.Album.PicURL, 120, 48, 8).Style(style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: 0, Color: p.cardShade}))
 					// The pointer over the bar shows the way into Now Playing.
 					ui.Show(hovered, func() {
@@ -479,16 +468,13 @@ func (a *app) playerBar() {
 					if sub == "" {
 						a.artistLinks(tr, p.muted, p.text).Style(style.FontSize(12), style.SingleLine(true))
 					} else {
-						// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(sub).Style(style.FontSize(12), style.TextColor(color), style.SingleLine(true))
 					}
 				})
 			})
-			// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			info.OnClick(func() {
 				a.setNowPlaying(true)
 			})
-			// TODO(mygo 1.0): likeButton no longer takes a context: give the key to the element it makes with .Key
 			a.likeButton(tr, 16, p.muted).Style(style.Margin(0, 0, 0, 4), style.NoShrink(true))
 		})
 
@@ -496,11 +482,8 @@ func (a *app) playerBar() {
 		ui.Column().Style(style.Width(440), style.Shrink(1), style.MinWidth(300), style.Gap(0), style.Align(style.Stretch)).Children(func() {
 			a.transport(p.text, p.muted, p.accent, 18)
 			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Margin(-4, 0, 0, 0)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(clock(pl.Position())).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(p.faint), style.Width(34), style.TextAlign(style.End))
-				// TODO(mygo 1.0): scrubber no longer takes a context: give the key to the element it makes with .Key
 				a.scrubber(&a.barScrub, p.press, p.text.Alpha(0.75), 14, p.accent).Style(style.Grow(1))
-				// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(clock(pl.Duration())).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(p.faint), style.Width(34))
 			})
 		})

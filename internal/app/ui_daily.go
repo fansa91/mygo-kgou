@@ -21,7 +21,6 @@ func (a *app) dailyArt(now time.Time, size float32) {
 		art = a.art.get(netease.Sized(a.daily[0].Album.PicURL, 600), true)
 	}
 	radius := size * 0.07
-	// TODO(mygo 1.0): .Shadow(a.pal.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	box := ui.Box().Style(style.Width(size), style.Height(size)).Style(style.Radius(radius), style.Background(style.Hex("#3a3a40")), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: a.pal.cardShade}))
 	in := artIn(box, backdrop(art))
 	box.Children(func() {
@@ -49,7 +48,6 @@ func (a *app) dailyCard(now time.Time) {
 	if len(songs) == 0 {
 		return
 	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	size := c.Size().Get()
 	w := size.Width
 	inner := w - 2*pagePad
@@ -434,7 +432,6 @@ func (a *app) dailyPicks(songs []netease.Track, ours bool) {
 			current := ours && cur != nil && cur.ID == tr.ID
 			row.Children(func() {
 				ui.Box().Style(style.Width(18), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if current {
 						ui.Icon(iconPlay).Style(style.Width(11), style.Height(11)).Style(style.TextColor(white))
 					} else {
@@ -577,21 +574,16 @@ func (a *app) dailyPage() {
 		// leaves the title a narrow strip, and the two buttons run off the
 		// edge, so the sleeve keeps the detail pages' size and the buttons
 		// get a row of their own.
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.phone {
 			cover := a.detailCoverSize()
-			// TODO(mygo 1.0): .Gap(a.detailGap()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Style(style.Gap(a.detailGap()), style.Align(style.Center), style.Padding(0, 0, 14, 0)).Children(func() {
 				a.dailyArt(now, cover)
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(6)).Children(func() {
-					// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text("每日推荐").Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(p.accent))
-					// TODO(mygo 1.0): .FontSize(a.detailNameSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text("每日歌曲推荐").Style(style.FontSize(a.detailNameSize()), style.FontWeight(800), style.LetterSpacing(-0.4), style.MaxLines(2), style.LineHeight(1.25))
 					if loading {
 						s.text(13, 1.3).Style(style.Width(style.Fill))
 					} else {
-						// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Textf("%d 首 · %s", len(songs), a.dailyBlurb()).
 							Style(style.FontSize(12), style.TextColor(p.muted), style.LineHeight(1.4))
 					}
@@ -603,14 +595,12 @@ func (a *app) dailyPage() {
 					s.bone(18).Style(style.Width(112), style.Height(36))
 					return
 				}
-				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 				pillButton(iconPlay, "播放全部", p.accent, p.onAccent).OnClick(func() {
 					if a.pl.Shuffle() {
 						a.pl.ToggleShuffle()
 					}
 					a.pl.PlayQueue(songs, firstPlayable(songs))
 				})
-				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 				pillButton(iconShuffle, "随机播放", p.hover.Over(p.bg), p.text).OnClick(func() {
 					if !a.pl.Shuffle() {
 						a.pl.ToggleShuffle()
@@ -624,10 +614,8 @@ func (a *app) dailyPage() {
 		ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 26, 0)).Children(func() {
 			a.dailyArt(now, 212)
 			ui.Column().Style(style.Gap(8)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text("每日推荐").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.accent))
 				ui.Text("每日歌曲推荐").Style(style.FontSize(30), style.FontWeight(800), style.LetterSpacing(-0.6))
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if loading {
 					s.text(13, 1.3).Style(style.Width(240))
 					ui.Row().Style(style.Gap(10), style.Margin(8, 0, 0, 0)).Children(func() {
@@ -636,17 +624,14 @@ func (a *app) dailyPage() {
 					})
 					return
 				}
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Textf("%d 首 · %s", len(songs), a.dailyBlurb()).Style(style.FontSize(13), style.TextColor(p.muted))
 				ui.Row().Style(style.Gap(10), style.Margin(8, 0, 0, 0)).Children(func() {
-					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 					pillButton(iconPlay, "播放全部", p.accent, p.onAccent).OnClick(func() {
 						if a.pl.Shuffle() {
 							a.pl.ToggleShuffle()
 						}
 						a.pl.PlayQueue(songs, firstPlayable(songs))
 					})
-					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 					pillButton(iconShuffle, "随机播放", p.hover.Over(p.bg), p.text).OnClick(func() {
 						if !a.pl.Shuffle() {
 							a.pl.ToggleShuffle()

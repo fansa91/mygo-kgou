@@ -132,7 +132,6 @@ func roundButton(size float32, color style.Color, label string) ui.Element {
 // account that holds one. It is small and outlined, so it sits beside a name
 // without pushing it aside.
 func vipTag(ink style.Color, label string) ui.Element {
-	// TODO(mygo 1.0): .Border(ink.Alpha(0.6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	return ui.Text(label).Style(style.FontSize(9), style.FontWeight(800), style.TextColor(ink), style.Padding(0, 5), style.Radius(3), style.BorderWidth(1), style.BorderColor(ink.Alpha(0.6)), style.SingleLine(true))
 }
 

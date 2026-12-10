@@ -104,8 +104,6 @@ func (a *app) selectBar() {
 			return
 		}
 		p := a.pal
-	// TODO(mygo 1.0): .Background(p.sidebar) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .BorderColor(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Key("select-bar").Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(playerBarHeight), s.Height(48), s.Padding(0, 20, 0, 20), s.Gap(14), s.Align(s.Center), s.Background(p.sidebar), s.BorderColor(p.hairline), s.BorderWidth(0, 1, 0, 0)).Children(func() {
 			a.selectActions(false)
 		})
@@ -123,8 +121,6 @@ func (a *app) selectBarPhone() {
 			return
 		}
 		p := a.pal
-	// TODO(mygo 1.0): .Background(p.sidebar) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .BorderColor(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Key("select-bar").Style(s.Width(s.Fill), s.Padding(8, 12), s.Gap(8), s.Align(s.Center), s.Background(p.sidebar), s.BorderColor(p.hairline), s.BorderWidth(0, 1, 0, 0)).Children(func() {
 			a.selectActions(true)
 		})
@@ -152,11 +148,9 @@ func (a *app) selectActions(compact bool) {
 	p := a.pal
 	// Selecting: what is marked, how to mark it all, and where it goes.
 	n := len(a.selected)
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if n > 0 {
 		ui.Textf("已选 %d 首", n).Style(s.FontSize(13), s.FontWeight(600))
 	} else {
-		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text("点歌曲勾选，或全选").Style(s.FontSize(13), s.TextColor(p.muted))
 	}
 	if compact {
@@ -177,7 +171,6 @@ func (a *app) selectActions(compact bool) {
 	if !markedAll {
 		allLabel = "全选"
 	}
-	// TODO(mygo 1.0): pillButtonSized no longer takes a context: give the key to the element it makes with .Key
 	pillButtonSized(iconCheck, allLabel, p.hover.Over(p.bg), p.text, compact).OnClick(func() {
 		a.selectAll()
 	})
@@ -187,17 +180,14 @@ func (a *app) selectActions(compact bool) {
 	if compact {
 		dlLabel = "下载"
 	}
-	// TODO(mygo 1.0): pillButtonSized no longer takes a context: give the key to the element it makes with .Key
 	dl := pillButtonSized(iconDown, dlLabel, p.accent, p.onAccent, compact)
 	if n == 0 {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 		dl.Disabled(true).Style(ui.LiveOpacity(0.5))
 	}
 	dl.OnClick(func() {
 		a.downloadSelected()
 	})
 	// Back to the list playing.
-	// TODO(mygo 1.0): pillButtonSized no longer takes a context: give the key to the element it makes with .Key
 	pillButtonSized(iconX, "取消", p.hover.Over(p.bg), p.text, compact).OnClick(func() {
 		a.toggleSelectMode()
 	})
@@ -209,11 +199,8 @@ func (a *app) selectMark(tr *netease.Track) ui.Element {
 	p := a.pal
 	checked := a.selected[tr.ID] != nil
 	box := ui.Box().Style(s.Width(20), s.Height(20)).Style(s.Radius(999), s.Align(s.Center), s.Justify(s.Center))
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if checked {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		box.Style(s.Background(p.accent)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.onAccent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(iconCheck).Style(s.Width(13), s.Height(13)).Style(s.TextColor(p.onAccent))
 		})
 	} else {

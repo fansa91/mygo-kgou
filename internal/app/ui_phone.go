@@ -338,18 +338,13 @@ func (a *app) phoneTop() {
 func (a *app) phonePlayer() {
 	p := a.pal
 	tr := a.pl.Current()
-	// TODO(mygo 1.0): .Background(p.sidebar) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	row := ui.ButtonBase().Key("phone-player").Style(s.Width(s.Fill), s.Height(58), s.Padding(0, 12), s.Gap(10), s.Align(s.Center), s.Background(p.sidebar)).FocusRing(false).
 		Label("打开正在播放")
 	row.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if tr == nil {
-			// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(s.Width(38), s.Height(38)).Style(s.Radius(6), s.Background(p.hover), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Icon(iconNote).Style(s.Width(17), s.Height(17)).Style(s.TextColor(p.faint))
 			})
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("未在播放").Style(s.FontSize(13), s.TextColor(p.muted))
 			return
 		}
@@ -362,31 +357,25 @@ func (a *app) phonePlayer() {
 		}
 		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Text(tr.Name).Style(s.FontSize(13), s.FontWeight(600), s.SingleLine(true))
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(strings.Join(names, " / ")).Style(s.FontSize(11), s.TextColor(p.muted), s.SingleLine(true))
 		})
 		// playButton turns its icon with the playing state, and its click
 		// comes before the row's: a tap on play plays, a tap elsewhere in
 		// the strip opens Now Playing.
-		// TODO(mygo 1.0): playButton no longer takes a context: give the key to the element it makes with .Key
 		playButton(a.playing, 18, p.text).OnClick(func() {
 			a.pl.TogglePlay()
 		})
-		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 		iconButton(iconNext, 18, p.muted, "下一首").OnClick(func() {
 			a.pl.Next()
 		})
 		// The list is a step away: the queue opens over the player it
 		// belongs to, rather than a tap through the full view first.
-		// TODO(mygo 1.0): this handler changes a.npPane, a.npQueueOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-		// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 		iconButton(iconQueue, 18, p.muted, "歌曲列表").OnClick(func() {
 			a.setPane(paneQueue)
 			a.npQueueOpen.Set(true)
 			a.setNowPlaying(true)
 		})
 	})
-	// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	row.OnClick(func() {
 		a.setNowPlaying(true)
 	})

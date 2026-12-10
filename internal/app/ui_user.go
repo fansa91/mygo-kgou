@@ -138,69 +138,53 @@ func (a *app) userPage() {
 	own := a.profile != nil && a.profile.UserID == id
 	size := a.profilePhotoSize()
 	a.scrollPage(func() {
-		// TODO(mygo 1.0): .Gap(a.profileGap()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Style(style.Gap(a.profileGap()), style.Align(style.End)).Children(func() {
-			// TODO(mygo 1.0): .Radius(size / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Width(size), style.Height(size)).Style(style.Radius(size/2), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
 				a.coverFill(u.AvatarURL, 600, size/2)
 			})
 			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text("用户").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.accent))
 				ui.Text(u.Nickname).Style(style.FontSize(30), style.FontWeight(800), style.LetterSpacing(-0.6), style.MaxLines(2), style.LineHeight(1.2))
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Textf("%s 关注 · %s 粉丝", count(u.Follows), count(u.Followeds)).Style(style.FontSize(13), style.TextColor(p.muted))
 				if own {
 					a.memberRow()
 				}
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if u.Signature != "" {
-					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(u.Signature).Style(style.FontSize(12.5), style.TextColor(p.muted), style.MaxLines(2), style.LineHeight(1.45), style.Margin(2, 0, 0, 0))
 				}
 			})
 		})
 		a.section("创建的歌单")
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case d.loading > 0:
 			a.playlistCardsSkeleton(a.pageShimmer(), a.columns(168), 168, false)
 		case len(d.playlists) == 0:
 			a.empty("暂无公开歌单")
 		default:
-			// TODO(mygo 1.0): .Columns(a.columns(168)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Columns(style.Repeat(a.columns(168), style.Fr(1))), style.GapX(20), style.GapY(28)).Children(func() {
 				for i := range d.playlists {
-					// TODO(mygo 1.0): playlistCard no longer takes a context: give the key to the element it makes with .Key
 					a.playlistCard(&d.playlists[i])
 				}
 			})
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if own && d.podcastsShown {
 			a.section("订阅的听书")
 			if len(d.podcasts) == 0 {
 				a.empty("还没有订阅听书")
 			}
-			// TODO(mygo 1.0): .Columns(a.columns(340)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Columns(style.Repeat(a.columns(340), style.Fr(1))), style.GapX(8), style.GapY(4), style.Margin(0, -12)).Children(func() {
 				for i := range d.podcasts {
-					// TODO(mygo 1.0): podcastRow no longer takes a context: give the key to the element it makes with .Key
 					a.podcastRow(&d.podcasts[i])
 				}
 			})
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if own && d.artistsShown {
 			a.section("关注的歌手")
 			if len(d.artists) == 0 {
 				a.empty("还没有关注歌手")
 			}
-			// TODO(mygo 1.0): .Columns(a.columns(132)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Columns(style.Repeat(a.columns(132), style.Fr(1))), style.GapX(20), style.GapY(28)).Children(func() {
 				for i := range d.artists {
-					// TODO(mygo 1.0): artistCard no longer takes a context: give the key to the element it makes with .Key
 					a.artistCard(&d.artists[i])
 				}
 			})
@@ -230,7 +214,6 @@ func (a *app) memberRow() {
 		}
 		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 			vipTag(p.accent, prof.Label)
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("暂无到期时间").Style(style.FontSize(12.5), style.TextColor(p.faint))
 		})
 		return
@@ -241,8 +224,6 @@ func (a *app) memberRow() {
 			if day := vipDay(prod.End); day != "" {
 				label += " · " + day + " 到期"
 			}
-			// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Background(p.accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(label).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(p.accent), style.Padding(3, 9), style.Radius(999), style.Background(p.accent.Alpha(0.1)), style.SingleLine(true))
 		}
 	})
@@ -273,17 +254,13 @@ func (a *app) openLiked() {
 // the 我的 tab; settings is one page pushed on top of it.
 func (a *app) minePage() {
 	p := a.pal
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.profile == nil {
 		a.scrollPage(func() {
 			ui.Column().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(18), style.Padding(0, 32)).Children(func() {
-				// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Width(84), style.Height(84)).Style(style.Radius(42), style.Background(p.hover), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-					// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Icon(iconUser).Style(style.Width(38), style.Height(38)).Style(style.TextColor(p.faint))
 				})
 				ui.Text("登录后查看你的音乐").Style(style.FontSize(16), style.FontWeight(600))
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text("同步歌单、收藏与评论").Style(style.FontSize(13), style.TextColor(p.muted))
 				pillButton(nil, "登录", p.accent, p.onAccent).OnClick(func() {
 					a.openLogin()
@@ -303,23 +280,16 @@ func (a *app) minePage() {
 	// carries the insets itself.
 	a.scrollPageFlush(func() {
 		// Profile card: avatar, name and the account's standing.
-		// TODO(mygo 1.0): .Padding(pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(style.Padding(0, pad)).Children(func() {
-			// TODO(mygo 1.0): .Gap(a.profileGap()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Style(style.Gap(a.profileGap()), style.Align(style.Center), style.Margin(0, 0, 8, 0)).Children(func() {
-				// TODO(mygo 1.0): .Radius(size / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Width(size), style.Height(size)).Style(style.Radius(size/2), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
 					a.coverFill(a.profile.AvatarURL, 600, size/2)
 				})
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8)).Children(func() {
 					ui.Text(a.profile.Nickname).Style(style.FontSize(24), style.FontWeight(800), style.LetterSpacing(-0.5), style.MaxLines(2), style.LineHeight(1.2))
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if d != nil && d.user != nil {
-						// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Textf("%s 关注 · %s 粉丝", count(d.user.Follows), count(d.user.Followeds)).Style(style.FontSize(13), style.TextColor(p.muted))
 					} else if a.profile.Label != "" {
-						// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(a.profile.Label).Style(style.FontSize(12.5), style.TextColor(p.accent))
 					}
 					if a.profile.VIP || a.profile.Lite {
@@ -330,13 +300,10 @@ func (a *app) minePage() {
 		})
 
 		// Entries to the library and to settings, as a grid of tiles.
-		// TODO(mygo 1.0): .Padding(pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(style.Padding(0, pad)).Children(func() {
 			entry := func(key string, icon *ui.SVG, label string, act func()) {
-				// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				tile := ui.ButtonBase().Key(key).Style(style.Direction(style.Vertical), style.Gap(10), style.Align(style.Center), style.Justify(style.Center), style.Padding(16, 4), style.Radius(14), style.Background(p.hover), style.Hover(style.Background(p.press))).FocusRing(false).Label(label)
 				tile.Children(func() {
-					// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Icon(icon).Style(style.Width(24), style.Height(24)).Style(style.TextColor(p.accent))
 					ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(600), style.SingleLine(true))
 				})
@@ -366,12 +333,9 @@ func (a *app) minePage() {
 		// switching between the two lists, or making one, then never means
 		// scrolling back up for the control.
 		ui.Box().Style(style.Height(34))
-		// TODO(mygo 1.0): .Background(p.bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Padding(pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		head := ui.Column().Style(style.Width(style.Fill), style.Background(p.bg), style.Padding(0, pad, 14, pad))
 		head.Style(style.Position(style.Sticky), style.Top(0))
 		head.Children(func() { a.minePlaylistHead() })
-		// TODO(mygo 1.0): .Padding(pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(style.Padding(0, pad)).Children(func() { a.minePlaylistGrid() })
 	})
 }
@@ -390,7 +354,6 @@ func (a *app) minePlaylistHead() {
 	p := a.pal
 	ui.Row().Style(style.Align(style.Center), style.Margin(0, 0, 14, 0)).Children(func() {
 		ui.Text("歌单").Style(style.FontSize(19), style.FontWeight(700), style.LetterSpacing(-0.3), style.Grow(1))
-		// TODO(mygo 1.0): pillButtonSized no longer takes a context: give the key to the element it makes with .Key
 		pillButtonSized(iconPlus, "新建", p.hover.Over(p.bg), p.text, true).OnClick(func() {
 			a.newPlaylist(nil)
 		})
@@ -425,10 +388,8 @@ func (a *app) minePlaylistGrid() {
 		a.empty(none)
 		return
 	}
-	// TODO(mygo 1.0): .Columns(a.columns(168)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Style(style.Columns(style.Repeat(a.columns(168), style.Fr(1))), style.GapX(20), style.GapY(28)).Children(func() {
 		for i := range lists {
-			// TODO(mygo 1.0): playlistCard no longer takes a context: give the key to the element it makes with .Key
 			a.playlistCard(&lists[i])
 		}
 	})
@@ -454,9 +415,7 @@ func (a *app) userRow(u *netease.User) {
 		a.cover(u.AvatarURL, 120, 48, 24)
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(func() {
 			ui.Text(u.Nickname).Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if u.Signature != "" {
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(u.Signature).Style(style.FontSize(12.5), style.TextColor(p.muted), style.SingleLine(true))
 			}
 		})

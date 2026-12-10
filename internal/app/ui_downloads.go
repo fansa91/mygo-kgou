@@ -58,21 +58,17 @@ func (a *app) downloadsHeader(n int) {
 		// A phone has no file manager to open the folder in: the songs are
 		// the app's, and shared one at a time from their rows.
 		if !a.phone {
-			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			pillButton(iconFolder, "打开文件夹", p.hover.Over(p.bg), p.text).OnClick(func() {
 				a.downloads().openFolder()
 			})
 		}
 		if n > 0 {
-			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			pillButton(iconTrash, "清空已完成", p.hover.Over(p.bg), p.text).OnClick(func() {
 				a.downloads().clearFinished()
 			})
 		}
 		ui.Box().Style(s.Grow(1))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !a.phone {
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(a.downloadDir()).Style(s.FontSize(12), s.TextColor(p.faint), s.SingleLine(true), s.Shrink(1), s.MinWidth(0), s.TextAlign(s.End))
 		}
 	})
@@ -86,11 +82,9 @@ func (a *app) downloadRow(t *downloadTask) {
 		a.cover(t.track.Album.PicURL, 96, 42, 6)
 		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(3)).Children(func() {
 			ui.Text(t.track.Name).Style(s.FontSize(13.5), s.FontWeight(500), s.SingleLine(true))
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(t.track.ArtistNames()).Style(s.FontSize(12), s.TextColor(p.muted), s.SingleLine(true))
 			a.downloadStatus(t)
 		})
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch t.state {
 		case dlDone:
 			// Off a phone the file is shown in its folder; on one there is
@@ -116,10 +110,8 @@ func (a *app) downloadRow(t *downloadTask) {
 // has got, where it was saved, or why it failed.
 func (a *app) downloadStatus(t *downloadTask) {
 	p := a.pal
-	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch t.state {
 	case dlWaiting:
-		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text("等待中").Style(s.FontSize(11.5), s.TextColor(p.faint))
 	case dlRunning:
 		pct := 0
@@ -131,11 +123,9 @@ func (a *app) downloadStatus(t *downloadTask) {
 		// takes what the row leaves.
 		bar := ui.Row().Style(s.Gap(8), s.Align(s.Center))
 		if !a.phone {
-			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 			bar.Style(s.Width(280))
 		}
 		bar.Children(func() {
-			// TODO(mygo 1.0): .Background(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(s.Grow(1), s.Height(3), s.Radius(2), s.Background(p.hairline)).Draw(func(pt *ui.Painter, r ui.Rect) {
 				f := float32(0)
 				if t.total > 0 {
@@ -145,7 +135,6 @@ func (a *app) downloadStatus(t *downloadTask) {
 					pt.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * f, H: r.H}, p.accent, 2)
 				}
 			})
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf("%d%%", pct).Style(s.FontSize(11), s.FontFeatures("tnum"), s.TextColor(p.muted), s.Width(36), s.TextAlign(s.End))
 		})
 	case dlDone:
@@ -153,10 +142,8 @@ func (a *app) downloadStatus(t *downloadTask) {
 		if q := qualityLabel(t.level); q != "" {
 			status += " · " + q
 		}
-		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(status).Style(s.FontSize(11.5), s.TextColor(p.muted), s.SingleLine(true))
 	case dlFailed:
-		// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(t.err).Style(s.FontSize(11.5), s.TextColor(p.accent), s.SingleLine(true))
 	}
 }
@@ -171,10 +158,8 @@ func (a *app) downloadsEmpty() {
 		how = "在歌曲右侧的「⋯」里选「下载」，或进入多选后一起下载"
 	}
 	ui.Column().Style(s.Padding(0, 0, 80, 0), s.MinHeight(240), s.Align(s.Center), s.Justify(s.Center), s.Gap(9)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(iconDownload).Style(s.Width(36), s.Height(36)).Style(s.TextColor(p.faint))
 		ui.Text("还没有下载").Style(s.FontSize(14.5), s.FontWeight(600))
-		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(how).Style(s.FontSize(12.5), s.TextColor(p.muted), s.MaxLines(2), s.TextAlign(s.Center))
 	})
 }

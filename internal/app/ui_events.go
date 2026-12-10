@@ -18,7 +18,6 @@ func (a *app) artistEvents(d *artistData) {
 	}
 	ui.Column().Children(func() {
 		for i := range d.events {
-			// TODO(mygo 1.0): event no longer takes a context: give the key to the element it makes with .Key
 			a.event(&d.events[i])
 		}
 		id := d.profile.ID
@@ -33,28 +32,21 @@ func (a *app) artistEvents(d *artistData) {
 // what it shares, which opens its page.
 func (a *app) event(e *netease.Event) {
 	p := a.pal
-	// TODO(mygo 1.0): .BorderColor(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Style(style.Gap(12), style.Padding(20, 0), style.BorderColor(p.hairline), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
 			a.cover(e.User.AvatarURL, 120, 40, 20)
 			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
 				ui.Text(e.User.Nickname).Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true))
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(time.UnixMilli(e.Time).Format("2006-01-02 15:04")).Style(style.FontSize(12), style.TextColor(p.muted))
 			})
 		})
 		ct := &e.Content
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if msg := strings.TrimSpace(ct.Msg); msg != "" {
 			ui.Text(msg).Style(style.FontSize(14), style.LineHeight(1.6))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if ct.Forwarded != "" {
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(ct.Forwarded).Style(style.FontSize(13), style.LineHeight(1.5), style.TextColor(p.muted), style.Padding(10, 12), style.Radius(8), style.Background(p.hover))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(e.Pictures) > 0 {
 			ui.Box().Style(style.Columns(style.Repeat(3, style.Fr(1))), style.Gap(8), style.MaxWidth(480)).Children(func() {
 				for i, pic := range e.Pictures {
@@ -62,7 +54,6 @@ func (a *app) event(e *netease.Event) {
 				}
 			})
 		}
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case ct.Song != nil:
 			// A song has no page: its album's shows it.
@@ -75,10 +66,8 @@ func (a *app) event(e *netease.Event) {
 		case ct.Artist != nil:
 			a.shared(ct.Artist.Name, "歌手", ct.Artist.Avatar, route{page: pageArtist, id: ct.Artist.ID})
 		case ct.Video:
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("分享了视频，暂不支持在应用内观看").Style(style.FontSize(12.5), style.TextColor(p.muted))
 		}
-		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Textf("%s 赞 · %s 评论 · %s 转发", count(e.Info.LikedCount), count(e.Info.CommentCount), count(e.Info.ShareCount)).
 			Style(style.FontSize(12), style.TextColor(p.muted))
 	})
@@ -88,13 +77,11 @@ func (a *app) event(e *netease.Event) {
 // has one.
 func (a *app) shared(name, sub, pic string, r route) {
 	p := a.pal
-	// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	card := ui.ButtonBase().Key("shared").Style(style.Gap(12), style.Padding(8), style.Radius(10), style.Align(style.Center), style.Background(p.hover), style.MaxWidth(480), style.Hover(style.Background(p.press))).FocusRing(false).Label(name).Disabled(r.id == 0)
 	card.Children(func() {
 		a.cover(pic, 120, 44, 6)
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
 			ui.Text(name).Style(style.FontSize(13.5), style.FontWeight(600), style.SingleLine(true))
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(sub).Style(style.FontSize(12), style.TextColor(p.muted), style.SingleLine(true))
 		})
 	})

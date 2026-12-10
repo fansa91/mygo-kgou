@@ -22,7 +22,6 @@ import (
 //	sheetActions(c, &s.open, "删除歌单", true, []mobile.Action{...})
 func (a *app) sheetActions(open *ui.Signal[bool], title string, dark bool, acts []mobile.Action) {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	size := c.Size().Get()
 	winH := size.Height
 	t := c.Theme()
@@ -92,7 +91,6 @@ func (a *app) sheetActions(open *ui.Signal[bool], title string, dark bool, acts 
 						row := ui.ButtonBase().Key(i).Style(s.Height(rowH), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Pressed(s.Background(surface2(dark)))).
 							FocusRing(false).Label(act.Label).Disabled(act.Disabled)
 						if act.Disabled {
-							// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 							row.Style(ui.LiveOpacity(0.4))
 						}
 						row.Children(func() {
@@ -108,11 +106,9 @@ func (a *app) sheetActions(open *ui.Signal[bool], title string, dark bool, acts 
 						}
 					}
 				}
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if scrolls {
 					// A rule between the card's top and its rows would
 					// scroll away with them; the rows keep their own.
-					// TODO(mygo 1.0): .Height(shown) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.ScrollView().Key("rows").Style(s.Height(shown)).Scrollbars(false).Children(rows)
 					return
 				}

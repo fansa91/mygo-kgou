@@ -123,7 +123,6 @@ func (a *app) wallPane(tr *netease.Track, art *artwork, accent s.Color, w, h flo
 	// Up into the frost, covers blur more and more and fade into the
 	// backdrop, painted again over them, opaque by the frost's top: there
 	// it shows what shows above it, so that no edge does.
-	// TODO(mygo 1.0): .Top(wallY) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Key("wall-frost").Style(s.Position(s.Absolute), s.Top(wallY), s.Left(0), s.Right(0), s.Height(frost)).PassThrough(true).
 		Material(glass.Blur{Radius: 16, Mask: &ui.LinearGradient{From: s.RGB(0, 0, 0), To: s.Transparent, Angle: 180}}).
 		Draw(func(p *ui.Painter, r ui.Rect) {
@@ -165,7 +164,6 @@ func (a *app) wallSong(tr *netease.Track, art *artwork, top, h float32) {
 		cov.Style(s.Scale(scale), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.25}}}))
 		in := artIn(cov, bitmap(art))
 		if in < 1 {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			cov.Style(s.Background(white.Alpha(0.08)))
 		}
 		cov.Children(func() { artImage(bitmap(art), 16, in) })
@@ -175,9 +173,7 @@ func (a *app) wallSong(tr *netease.Track, art *artwork, top, h float32) {
 			}
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(tr.Name).Style(s.FontSize(26), s.FontWeight(800), s.LetterSpacing(-0.4), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
-				// TODO(mygo 1.0): likeButton no longer takes a context: give the key to the element it makes with .Key
 				a.likeButton(tr, 20, white.Alpha(0.7))
-				// TODO(mygo 1.0): songMenu no longer takes a context: give the key to the element it makes with .Key
 				a.songMenu(tr, 20, white.Alpha(0.7)).Style(s.Margin(0, -8, 0, 0))
 			})
 			a.artistLinks(tr, white.Alpha(0.6), white, true).Style(s.FontSize(14), s.SingleLine(true))
@@ -196,7 +192,6 @@ func (a *app) wallSong(tr *netease.Track, art *artwork, top, h float32) {
 				sung = lines[cur].Text
 			}
 			ui.Text(sung).Style(s.FontSize(17), s.FontWeight(700), s.TextColor(white.Alpha(0.85)), s.MaxLines(2), s.Margin(14, 0, 0, 0))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if cur+1 < len(lines) {
 				ui.Text(lines[cur+1].Text).Style(s.FontSize(14), s.FontWeight(600), s.TextColor(white.Alpha(0.38)), s.SingleLine(true))
 			}
@@ -246,7 +241,6 @@ func (a *app) wall(y, w, h, top, foot, frost float32) {
 	area := ui.Box().Key("wall").Style(s.Position(s.Absolute), s.Top(y), s.Left(0), s.Right(0), s.Bottom(0), s.Overflow(s.Clip))
 	// The trackpad and the wheel move it at once: the fingers carry it,
 	// and their momentum, as far as it goes.
-	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 	area.OnScroll(func(ev ui.ScrollEvent) bool {
 		ws.off.Set(ws.shown) // a glide stops where it shows
 		at := addPoint(ws.shown, ws.pan.Peek())
@@ -453,7 +447,6 @@ func (a *app) wallTile(tr *netease.Track, i int, x float32, playing bool, hovere
 			ui.Column().Key("caption").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(12), s.Padding(8), s.Gap(1), s.Justify(s.End), s.TextColor(white), ui.GradientFill(ui.LinearGradient{From: s.RGBA(0, 0, 0, 0.78), To: s.Transparent, Angle: 0})).PassThrough(true).
 				Children(func() {
 					ui.Text(tr.Name).Style(s.FontSize(12), s.FontWeight(700), s.SingleLine(true))
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if names := tr.ArtistNames(); names != "" {
 						ui.Text(names).Style(s.FontSize(10.5), s.TextColor(white.Alpha(0.7)), s.SingleLine(true))
 					}
@@ -477,7 +470,6 @@ func (a *app) wallBar(accent s.Color) {
 		x, bottom = 20, 16+safeBottom
 	}
 	ui.Column().Key("wall-bar").Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Padding(0, x, bottom, x), s.Gap(10)).Children(func() {
-		// TODO(mygo 1.0): scrubber no longer takes a context: give the key to the element it makes with .Key
 		a.scrubber(&a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 14, accent.Mix(white, 0.35))
 		ui.Row().Style(s.Gap(14), s.Align(s.Center)).Children(func() {
 			ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() {
@@ -507,10 +499,8 @@ func (a *app) npPhoneWall(tr *netease.Track, art *artwork, accent s.Color, w, h 
 	if h >= npWallSongMin {
 		a.npPhoneWallSong(tr, art)
 	}
-	// TODO(mygo 1.0): .Padding(padX) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.ScrollView().Key("np-wall").Style(s.Grow(1), s.Basis(0), s.Padding(8, padX, 8, padX)).Children(func() {
 		queue := pl.Queue()
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(queue) == 0 {
 			ui.Text("队列是空的").Style(s.FontSize(13), s.TextColor(white.Alpha(0.5)), s.Padding(40, 0), s.AlignSelf(s.Center))
 			return
@@ -521,7 +511,6 @@ func (a *app) npPhoneWall(tr *netease.Track, art *artwork, accent s.Color, w, h 
 		}
 		const gap = 12
 		cols, size := phoneWallTile(w, padX, gap)
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for start := 0; start < len(queue); start += cols {
 			ui.Row().Style(s.Gap(gap), s.Align(s.Start)).Children(func() {
 				for i := start; i < start+cols && i < len(queue); i++ {
@@ -533,7 +522,6 @@ func (a *app) npPhoneWall(tr *netease.Track, art *artwork, accent s.Color, w, h 
 	// The transport is over the page, not in the flow: the grid ends above
 	// it, rather than scrolling on under it, where its covers would show
 	// through between the buttons.
-	// TODO(mygo 1.0): .Height(npWallBarHeight + safeBottom) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Style(s.Height(npWallBarHeight + safeBottom))
 	a.wallBar(accent)
 }
@@ -561,7 +549,6 @@ func (a *app) npPhoneWallTile(tr *netease.Track, i int, size, gap float32, playi
 	cell := ui.ButtonBase().Key(i).Style(s.Direction(s.Vertical), s.Width(size), s.Gap(5), s.Padding(0, 0, 0, 0)).
 		FocusRing(false).Label(tr.Name)
 	if !tr.Playable() {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 		cell.Style(ui.LiveOpacity(0.4))
 	}
 	a.songContext(cell, tr, 0)

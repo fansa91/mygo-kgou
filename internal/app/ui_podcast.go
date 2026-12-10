@@ -202,7 +202,6 @@ func (a *app) podcastPage() {
 			meta = pod.DJ.Nickname + " · " + meta
 		}
 		desc := strings.TrimSpace(pod.Description)
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.phone {
 			// A phone sets the cover beside the name, the way an album's
 			// page does, and puts the buttons on a row of their own: the
@@ -210,7 +209,6 @@ func (a *app) podcastPage() {
 			// them across 390.
 			a.phoneDetailHead(pod.PicURL, kind, pod.Name, meta, strings.ReplaceAll(desc, "\n", " "), false)
 			ui.Row().Style(style.Gap(10), style.Wrap(true), style.Margin(0, 0, 22, 0)).Children(func() {
-				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 				pillButton(iconPlay, "播放", p.accent, p.onAccent).OnClick(func() {
 					a.playProgram(d, 0)
 				})
@@ -218,36 +216,29 @@ func (a *app) podcastPage() {
 				if pod.Subed {
 					icon, label = iconCheck, "已订阅"
 				}
-				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 				pillButton(icon, label, p.hover.Over(p.bg), p.text).OnClick(func() {
 					a.toggleSubscribe(d)
 				})
 			})
 		} else {
 			ui.Row().Style(style.Gap(28), style.Align(style.End), style.Padding(0, 0, 8, 0)).Children(func() {
-				// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Width(212), style.Height(212)).Style(style.Radius(14), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 40, Spread: -10, Color: p.cardShade})).Children(func() {
 					a.coverFill(pod.PicURL, 600, 14)
 				})
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8)).Children(func() {
-					// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(kind).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.accent))
 					ui.Text(pod.Name).Style(style.FontSize(30), style.FontWeight(800), style.LetterSpacing(-0.6), style.MaxLines(2), style.LineHeight(1.2))
-					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.RichText(func() {
 						if pod.DJ.UserID != 0 {
-							// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
 							a.link(pod.DJ.Nickname, p.muted, p.text, route{page: pageUser, id: pod.DJ.UserID})
 							ui.Text(" · ")
 						}
 						ui.Textf("%d 期 · %s 人订阅", pod.ProgramCount, count(int(pod.SubCount)))
 					}).Style(style.FontSize(13), style.TextColor(p.muted))
 					if desc != "" {
-						// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(strings.ReplaceAll(desc, "\n", " ")).Style(style.FontSize(12.5), style.TextColor(p.muted), style.MaxLines(2), style.LineHeight(1.45), style.Margin(2, 0, 0, 0))
 					}
 					ui.Row().Style(style.Gap(10), style.Margin(10, 0, 0, 0)).Children(func() {
-						// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 						pillButton(iconPlay, "播放", p.accent, p.onAccent).OnClick(func() {
 							a.playProgram(d, 0)
 						})
@@ -255,7 +246,6 @@ func (a *app) podcastPage() {
 						if pod.Subed {
 							icon, label = iconCheck, "已订阅"
 						}
-						// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 						pillButton(icon, label, p.hover.Over(p.bg), p.text).OnClick(func() {
 							a.toggleSubscribe(d)
 						})
@@ -271,31 +261,28 @@ func (a *app) podcastPage() {
 		}
 		ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Margin(34, 0, 14, 0)).Children(func() {
 			ui.Text("节目").Style(style.FontSize(19), style.FontWeight(700), style.LetterSpacing(-0.3))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(d.programs) > 1 {
 				btn := ui.ButtonBase().Key("sortOrder").Style(style.Height(28), style.Gap(4), style.Padding(0, 10, 0, 10), style.Radius(8), style.Align(style.Center), style.Hover(style.Background(p.hover))).Label("切换节目排序：" + orderLabel)
 				btn.Children(func() {
-					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Icon(iconUpDown).Style(style.Width(12), style.Height(12)).Style(style.TextColor(p.muted))
-					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(orderLabel).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.muted))
 				})
-				// TODO(mygo 1.0): this handler changes a.settings.PodcastProgramsReversed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				btn.OnClick(func() {
 					a.settings.PodcastProgramsReversed = !a.settings.PodcastProgramsReversed
 					a.settings.save()
+					// The order label and the episode order are read when the
+					// page is built: rebuild it so the new order shows at once.
+					a.touch()
 				})
 			}
 		})
 		// The list shows, and its play starts, from its first item shown.
 		if a.settings.PodcastProgramsReversed {
 			for i := len(d.programs) - 1; i >= 0; i-- {
-				// TODO(mygo 1.0): programRow no longer takes a context: give the key to the element it makes with .Key
 				a.programRow(d, i, cur)
 			}
 		} else {
 			for i := range d.programs {
-				// TODO(mygo 1.0): programRow no longer takes a context: give the key to the element it makes with .Key
 				a.programRow(d, i, cur)
 			}
 		}
@@ -332,10 +319,8 @@ func (a *app) programRow(d *podcastData, i int, cur *netease.Track) {
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
 			title := ui.Text(pr.Name).Style(style.FontSize(13.5), style.FontWeight(500), style.SingleLine(true))
 			if playing {
-				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 				title.Style(style.TextColor(p.accent))
 			}
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(time.UnixMilli(pr.CreateTime).Format("2006-01-02")).Style(style.FontSize(12), style.TextColor(p.muted))
 		})
 		if playing {
@@ -353,7 +338,6 @@ func (a *app) programRow(d *podcastData, i int, cur *netease.Track) {
 				})
 			}
 		})
-		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(clock(time.Duration(pr.Duration)*time.Millisecond)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(p.muted))
 	})
 	row.OnClick(func() {
@@ -373,11 +357,8 @@ func (a *app) podcastRow(pod *netease.Podcast) {
 			if pod.DJ.Nickname != "" {
 				meta = append([]string{pod.DJ.Nickname}, meta...)
 			}
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(strings.Join(meta, " · ")).Style(style.FontSize(12.5), style.TextColor(p.muted), style.SingleLine(true))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if pod.Description != "" {
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(pod.Description).Style(style.FontSize(12.5), style.TextColor(p.muted), style.SingleLine(true))
 			}
 		})
@@ -498,7 +479,6 @@ func (a *app) podcastsPage() {
 		return
 	}
 	top, bottom := a.insets()
-	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.ScrollView().Key("podcasts").TrackScroll(a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad, bottom+48, pagePad)).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
 		a.startMark()
 		defer a.endMark()
@@ -519,14 +499,11 @@ func (a *app) podcastsPage() {
 				return
 			}
 			if s := a.section(title); first {
-				// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 				s.Style(style.Margin(0, 0, 14, 0))
 			}
 			first = false
-			// TODO(mygo 1.0): .Columns(cols) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Key(title).Style(style.Columns(style.Repeat(cols, style.Fr(1))), style.GapX(20), style.GapY(28)).Children(func() {
 				for i := range pods {
-					// TODO(mygo 1.0): podcastCard no longer takes a context: give the key to the element it makes with .Key
 					a.podcastCard(&pods[i])
 				}
 			})

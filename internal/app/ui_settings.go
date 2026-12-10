@@ -103,7 +103,6 @@ func (a *app) settingsBody() {
 	p := paletteFor(&t)
 	t.Accent, t.AccentText = p.accent, p.onAccent
 	c.SetTheme(&t)
-	// TODO(mygo 1.0): .Background(p.sidebar) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	c.Root().Style(style.Background(p.sidebar))
 	if !a.phone {
 		ui.Shortcut(ui.Cmd, ui.KeyW, func() { a.settingsWin.Close() })
@@ -123,10 +122,7 @@ func (a *app) settingsBody() {
 				mobile.Section(title, rows)
 				return
 			}
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(title).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.muted), style.Margin(14, 4, 4, 4))
-			// TODO(mygo 1.0): .Background(p.bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Column().Style(style.Radius(12), style.Background(p.bg), style.BorderWidth(1), style.BorderColor(p.hairline)).Dividers(style.Rule{Width: 1, Color: p.hairline}).Children(rows)
 		}
 		row := func(label, desc string, control func()) {
@@ -138,7 +134,6 @@ func (a *app) settingsBody() {
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
 					ui.Text(label).Style(style.FontSize(13.5), style.FontWeight(500))
 					if desc != "" {
-						// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(desc).Style(style.FontSize(12), style.TextColor(p.muted), style.LineHeight(1.4))
 					}
 				})
@@ -298,14 +293,12 @@ func (a *app) settingsBody() {
 				in.OnChange(func() { s.DownloadFormat = a.downloadFormat.Get() })
 				return in.Key("download-format").Style(style.FontSize(13))
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if a.phone {
 				// A 220px field beside the label leaves its description a
 				// thin 64px strip on a phone. The field goes full width
 				// under the label instead.
 				ui.Column().Style(style.Padding(12, 16), style.Gap(10)).Children(func() {
 					ui.Text("命名格式").Style(style.FontSize(13.5), style.FontWeight(500))
-					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(formatDesc).Style(style.FontSize(12), style.TextColor(p.muted), style.LineHeight(1.4))
 					in := formatInput()
 					in.OnChange(func() { s.save() })
@@ -369,7 +362,6 @@ func (a *app) settingsBody() {
 						i = k
 					}
 				}
-				// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
 				a.segmented(&i, func() {
 					s.Appearance = modes[i]
 					a.changed()
@@ -387,13 +379,11 @@ func (a *app) settingsBody() {
 		})
 
 		group("账号", func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if a.profile == nil {
 				row("未登录", "登录后，每日推荐与歌单将根据你的口味生成", func() {
 					ui.PrimaryButton("扫码登录").Key("login").OnClick(func() {
 						a.showMain()
 						a.openLogin()
-						// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 						a.win.Invalidate()
 					})
 				})
@@ -404,7 +394,6 @@ func (a *app) settingsBody() {
 				a.avatar(prof.AvatarURL, 36, p.press)
 				ui.Column().Style(style.Grow(1), style.Gap(2)).Children(func() {
 					ui.Text(prof.Nickname).Style(style.FontSize(13.5), style.FontWeight(600))
-					// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text("已登录酷狗音乐").Style(style.FontSize(12), style.TextColor(p.muted))
 				})
 				ui.Button("退出登录").Key("logout").OnClick(func() {
@@ -413,7 +402,6 @@ func (a *app) settingsBody() {
 			})
 		})
 
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.updates {
 			group("更新", func() {
 				desc := "每天检查一次是否有新版本"

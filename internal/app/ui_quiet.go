@@ -193,7 +193,6 @@ func (a *app) hotCardBody(dim *ui.Animated, size float32, place func(ui.Element)
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			a.avatar(cm.User.AvatarURL, 22, white.Alpha(0.1))
 			ui.Text(cm.User.Nickname).Style(s.FontSize(13), s.TextColor(white.Alpha(0.6)), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if cm.LikedCount > 0 {
 				ui.Row().Style(s.Gap(4), s.Align(s.Center), s.Margin(0, 0, 0, 6), s.TextColor(white.Alpha(0.45))).Children(func() {
 					ui.Icon(iconThumb).Style(s.Width(13), s.Height(13))
@@ -202,7 +201,6 @@ func (a *app) hotCardBody(dim *ui.Animated, size float32, place func(ui.Element)
 			}
 		})
 	})
-	// TODO(mygo 1.0): this handler changes a.npPane, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	card.OnClick(func() {
 		a.setPane(paneComments)
 	})

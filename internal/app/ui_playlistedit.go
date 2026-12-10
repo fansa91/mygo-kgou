@@ -499,10 +499,8 @@ func (a *app) playlistNameDialog() {
 			pillButton(nil, "取消", p.hover.Over(p.bg), p.text).OnClick(func() {
 				d.open.Set(false)
 			})
-			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			ok := pillButton(nil, action, p.accent, p.onAccent)
 			if strings.TrimSpace(d.name.Peek()) == "" {
-				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 				ok.Disabled(true).Style(ui.LiveOpacity(0.5))
 			}
 			ok.OnClick(func() {
@@ -530,13 +528,11 @@ func (a *app) deletePlaylistDialog() {
 			ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy}),
 		).Key("playlist-delete")
 		ui.Text("删除歌单").Style(style.FontSize(17), style.FontWeight(700))
-		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text("确定删除歌单“"+d.name+"”吗？删除后无法恢复。").Style(style.FontSize(13), style.TextColor(p.muted), style.LineHeight(1.45))
 		ui.Row().Style(style.Gap(10), style.Justify(style.End), style.Margin(8, 0, 0, 0)).Children(func() {
 			pillButton(nil, "取消", p.hover.Over(p.bg), p.text).OnClick(func() {
 				d.open.Set(false)
 			})
-			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			pillButton(nil, "删除", p.accent, p.onAccent).OnClick(func() {
 				a.deleteChosen()
 			})

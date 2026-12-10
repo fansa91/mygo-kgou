@@ -70,7 +70,6 @@ func (a *app) captionsPane(tr *netease.Track, h float32) {
 	lag := a.lyricGlide.step(a.lyricScroll)
 	scroll := ui.ScrollView().Key("captions").Style(style.Grow(1), style.Padding(0, 8, h*0.5, 0)).TrackScroll(a.lyricScroll)
 	a.timedLines(scroll, lines, pos, cur, lag, linesStyle{size: 24, weight: 700, lineHeight: 1.4}, false, func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if cs.work != nil {
 			ui.Text("正在识别…").Style(style.FontSize(14), style.FontWeight(600), style.TextColor(white.Alpha(0.35)), style.Padding(16, 12))
 		}
@@ -98,7 +97,6 @@ func (a *app) modelCard() {
 		ui.Text("为听书生成字幕").Style(style.FontSize(24), style.FontWeight(800), style.LetterSpacing(-0.3))
 		ui.Textf("下载语音识别模型（约 %s）后，节目会在本机边播边转写成字幕，像歌词一样随播放滚动，点一句即可跳到那里。音频不会上传。", megabytes(speech.ModelSize())).
 			Style(style.FontSize(14), style.LineHeight(1.6), style.TextColor(white.Alpha(0.6)))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if m.downloading {
 			share := float32(0)
 			if m.total > 0 {
@@ -110,14 +108,12 @@ func (a *app) modelCard() {
 			ui.Row().Style(style.Align(style.Center)).Children(func() {
 				ui.Textf("正在下载 %s / %s", megabytes(m.done), megabytes(m.total)).Style(style.FontSize(12.5), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)))
 				ui.Spacer()
-				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 				pillButton(nil, "取消", white.Alpha(0.14), white).OnClick(func() {
 					a.cancelModelDownload()
 				})
 			})
 			return
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if m.err != "" {
 			ui.Text(m.err).Style(style.FontSize(13), style.TextColor(style.Hex("#ff8a80")))
 		}
@@ -126,7 +122,6 @@ func (a *app) modelCard() {
 			label = "重试"
 		}
 		ui.Row().Style(style.Margin(6, 0, 0, 0)).Children(func() {
-			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			pillButton(nil, label, white, style.Hex("#141416")).OnClick(func() {
 				a.startModelDownload()
 			})
@@ -162,7 +157,6 @@ func (a *app) captionSettings(row func(label, desc string, control func())) {
 		desc = "Qwen3-ASR，约 " + megabytes(speech.ModelSize()) + "，下载后才能生成字幕"
 	}
 	row("语音识别模型", desc, func() {
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case m.downloading:
 			ui.Button("取消").Key("model").OnClick(func() {

@@ -61,19 +61,14 @@ func (a *app) phoneDetailHead(cover, kind, name, meta, desc string, round bool) 
 	if round {
 		radius = size / 2
 	}
-	// TODO(mygo 1.0): .Gap(a.detailGap()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(s.Gap(a.detailGap()), s.Align(s.End), s.Padding(0, 0, 12, 0)).Children(func() {
-		// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(s.Width(size), s.Height(size)).Style(s.Radius(radius), s.Shadow(s.BoxShadow{X: 0, Y: 12, Blur: 30, Spread: -10, Color: p.cardShade})).Children(func() {
 			a.coverFill(cover, 600, radius)
 		})
 		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(5)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(kind).Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(p.accent))
-			// TODO(mygo 1.0): .FontSize(a.detailNameSize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(name).Style(s.FontSize(a.detailNameSize()), s.FontWeight(800), s.LetterSpacing(-0.4), s.MaxLines(2), s.LineHeight(1.25))
 			if meta != "" {
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(meta).Style(s.FontSize(12), s.TextColor(p.muted))
 			}
 		})
@@ -91,7 +86,6 @@ func (a *app) phoneDetailDesc(title, desc string) {
 	p := a.pal
 	b := ui.ButtonBase().Key("desc").Style(s.Direction(s.Vertical), s.Align(s.Start)).FocusRing(false).Label("简介")
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(desc).Style(s.FontSize(12), s.TextColor(p.muted), s.MaxLines(2), s.LineHeight(1.45))
 	})
 	b.OnClick(func() {

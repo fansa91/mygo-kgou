@@ -374,27 +374,21 @@ func (a *app) loginBody() {
 		sub = "二维码已失效"
 	}
 	ui.Text(title).Style(style.FontSize(20), style.FontWeight(700))
-	// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(sub).Style(style.FontSize(13), style.TextColor(p.muted), style.TextAlign(style.Center), style.LineHeight(1.4), style.Margin(0, 0, 12, 0))
 
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !l.finished {
 		ui.Row().Style(style.Gap(4), style.Margin(0, 0, 12, 0)).Children(func() {
 			a.loginTab(0, "扫码登录")
 			a.loginTab(1, "手机号登录")
 		})
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if l.mode == 1 && !l.finished {
 		a.phoneLoginBox()
-		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text("登录后，我喜欢与歌单会同步到你的酷狗账号").Style(style.FontSize(11.5), style.TextColor(p.faint), style.Margin(14, 0, 0, 0))
 		return
 	}
 
-	// TODO(mygo 1.0): .Border(p.hairline) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Style(style.Width(212), style.Height(212)).Style(style.Radius(16), style.Background(style.RGB(255, 255, 255)), style.BorderWidth(1), style.BorderColor(p.hairline)).Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if l.code != nil {
 			code := l.code
 			opacity := float32(1)
@@ -409,7 +403,6 @@ func (a *app) loginBody() {
 			qrSkeleton(s, 14).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0))
 		}
 		ui.Column().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center), style.Gap(10)).Children(func() {
-			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case l.finished || l.status == netease.QRScanned:
 				if bmp := bitmap(a.art.get(netease.Sized(l.avatar, 160), false)); bmp != nil {
@@ -421,14 +414,12 @@ func (a *app) loginBody() {
 					ui.Text(l.scanner).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(style.Hex("#1d1d1f")))
 				}
 			case l.status == netease.QRExpired || l.err != "":
-				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 				pillButton(iconRepeat, "刷新二维码", p.accent, p.onAccent).OnClick(func() {
 					a.openLogin()
 				})
 			}
 		})
 	})
-	// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text("登录后，每日推荐与歌单将根据你的口味生成").Style(style.FontSize(11.5), style.TextColor(p.faint), style.Margin(16, 0, 0, 0))
 }
 
@@ -490,10 +481,8 @@ func (a *app) phoneLoginBox() {
 		case l.countdown > 0:
 			label = strconv.Itoa(l.countdown) + " 秒后重发"
 		}
-		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 		b := pillButton(nil, label, p.hover.Over(p.bg), p.text)
 		if l.sending || l.countdown > 0 || !phoneOK(strings.TrimSpace(l.phone.Peek())) {
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 			b.Disabled(true).Style(ui.LiveOpacity(0.5))
 		}
 		b.OnClick(func() {
@@ -501,7 +490,6 @@ func (a *app) phoneLoginBox() {
 		})
 	})
 	ui.Row().Style(style.Gap(10), style.Justify(style.End), style.Margin(6, 0, 0, 0)).Children(func() {
-		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 		pillButton(nil, "取消", p.hover.Over(p.bg), p.text).OnClick(func() {
 			l.open.Set(false)
 		})
@@ -509,10 +497,8 @@ func (a *app) phoneLoginBox() {
 		if l.trying {
 			label = "正在登录…"
 		}
-		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 		ok := pillButton(nil, label, p.accent, p.onAccent)
 		if l.trying || len(strings.TrimSpace(l.sms.Peek())) < 4 {
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 			ok.Disabled(true).Style(ui.LiveOpacity(0.5))
 		}
 		ok.OnClick(func() {
@@ -689,16 +675,12 @@ func (a *app) accountRow() {
 		}),
 		style.Hover(style.Background(p.hover)),
 	).FocusRing(false)
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.profile == nil {
 		a.accountOpen.Set(false)
 		b.Label("登录").Children(func() {
-			// TODO(mygo 1.0): .Background(p.press) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Width(26), style.Height(26)).Style(style.Radius(13), style.Background(p.press), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Icon(iconUser).Style(style.Width(14), style.Height(14)).Style(style.TextColor(p.muted))
 			})
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("登录酷狗音乐").Style(style.FontSize(13), style.FontWeight(500), style.TextColor(p.muted))
 		})
 		b.OnClick(func() {
@@ -715,7 +697,6 @@ func (a *app) accountRow() {
 		if prof.Label != "" {
 			vipTag(p.accent, prof.Label)
 		}
-		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(iconUpDown).Style(style.Width(13), style.Height(13)).Style(style.TextColor(p.faint))
 	})
 	b.OnClick(func() {
@@ -752,7 +733,6 @@ func (a *app) accountMenu(row ui.Element) {
 			a.accountOpen.Set(false)
 			a.openSettings()
 		})
-		// TODO(mygo 1.0): .Background(pop.edge) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(style.Height(0.5), style.Margin(4, 8), style.Background(pop.edge))
 		a.menuItem(iconSignOut, "退出登录", "").OnClick(func() {
 			a.accountOpen.Set(false)
@@ -772,11 +752,9 @@ func (a *app) menuItem(icon *ui.SVG, label, shortcut string) ui.Element {
 		style.FocusVisible(style.Background(p.press)),
 	).FocusRing(false)
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(icon).Style(style.Width(15), style.Height(15)).Style(style.TextColor(p.muted))
 		ui.Text(label).Style(style.FontSize(13), style.Grow(1))
 		if shortcut != "" {
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(shortcut).Style(style.FontSize(12), style.TextColor(p.faint))
 		}
 	})
@@ -793,7 +771,6 @@ func (a *app) myPlaylists(title string, lists []netease.Playlist, mine bool, col
 	p := a.pal
 	ui.Row().Key(title).Style(style.Align(style.Center), style.Margin(18, 4, 6, 6)).Children(func() {
 		b := ui.ButtonBase().Key("toggle").Style(style.Grow(1), style.Height(26), style.Padding(0, 4, 0, 4), style.Gap(6), style.Radius(6), style.Align(style.Center), style.Justify(style.Start)).Role(ui.RoleDisclosure).Label(title)
-		// TODO(mygo 1.0): this handler changes *collapsed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		b.OnClick(func() {
 			*collapsed = !*collapsed
 			// The list is made again with the rows, and the button with
@@ -808,13 +785,11 @@ func (a *app) myPlaylists(title string, lists []netease.Playlist, mine bool, col
 			b.Focus()
 		}
 		b.Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(title).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(p.faint), style.Grow(1))
 			arrow := iconDown
 			if *collapsed {
 				arrow = iconForward
 			}
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(arrow).Style(style.Width(12), style.Height(12)).Style(style.TextColor(p.faint))
 		})
 		if mine {

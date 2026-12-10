@@ -96,7 +96,6 @@ func (a *app) stage(tr *netease.Track, accent style.Color) {
 	c := ui.Current()
 	pl := a.pl
 	lines, loaded := pl.Lyrics()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	size := c.Size().Get()
 	w, h := size.Width, size.Height
 	f := min(64, max(36, w*0.045))
@@ -104,7 +103,6 @@ func (a *app) stage(tr *netease.Track, accent style.Color) {
 	// In a quiet part a hot comment takes the middle, the lyrics nearly
 	// gone under it (ui_quiet.go).
 	dim, quiet := a.quietShown(box, tr, lines, loaded)
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(lines) == 0 {
 		box.Children(func() {
 			quietUnder(ui.Column().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center)), dim).Children(func() {
@@ -153,7 +151,6 @@ func (a *app) stage(tr *netease.Track, accent style.Color) {
 
 			// The translation, and the line coming next, along the foot.
 			ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(24), style.Align(style.Center), style.Gap(8)).PassThrough(true).Children(func() {
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if a.settings.LyricsTrans && cur >= 0 {
 					if lines[cur].Translation != "" {
 						ui.Text(lines[cur].Translation).Key("translation").Style(style.FontSize(18), style.FontWeight(600), style.TextColor(white.Alpha(0.72)), style.TextAlign(style.Center))
@@ -162,7 +159,6 @@ func (a *app) stage(tr *netease.Track, accent style.Color) {
 						ui.Text(lines[cur].Romanized).Key("romanized").Style(style.FontSize(15), style.FontWeight(500), style.TextColor(white.Alpha(0.5)), style.TextAlign(style.Center))
 					}
 				}
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if cur+1 < len(lines) {
 					ui.Text(lines[cur+1].Text).Key("next").Style(style.FontSize(14), style.TextColor(white.Alpha(0.32)), style.TextAlign(style.Center), style.SingleLine(true))
 				}
@@ -190,7 +186,6 @@ func stageNextFrame(lines []lyrics.Line, cur int, pos, lead time.Duration, again
 			switch {
 			case pos >= start && pos < max(start+700*time.Millisecond, end+900*time.Millisecond):
 				// Springing in, filling, or its glow fading.
-				// TODO(mygo 1.0): the words springing in have to be animated
 				// values or an ui.OnFrame loop: a repaint shows them as they were.
 				return
 			case pos >= end && pos < end+5*time.Second:
@@ -224,12 +219,9 @@ func (a *app) stageLine(l *lyrics.Line, pos time.Duration, f, w, h, fade float32
 	justify := []style.Alignment{style.Start, style.Center, style.End}[int(seed)%3]
 	lift := []float32{-0.14, 0, 0.12}[int(seed*2)%3] * h
 
-	// TODO(mygo 1.0): .Justify(justify) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Justify(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 	ui.Row().Key(l.At).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Padding(0, w*0.1), style.Wrap(true), style.Justify(justify), style.AlignContent(style.Center), style.Align(style.Center), style.Opacity(fade), style.Y(lift)).
 		PassThrough(true).Children(func() {
 		for i, word := range l.Words {
-			// TODO(mygo 1.0): stageWord no longer takes a context: give the key to the element it makes with .Key
 			a.stageWord(word, shapes[i], pos, f, accent)
 		}
 	})
@@ -271,8 +263,6 @@ func (a *app) stageWord(word lyrics.Word, s wordShape, pos time.Duration, f floa
 		glow = 1 - clamp01(after/0.9)
 	}
 
-	// TODO(mygo 1.0): .MarginEnd(s.margin) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MarginEnd(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 	box := ui.Box().Style(style.MarginEnd(s.margin), style.Opacity(opacity), style.Pose(style.Transform{X: x, Y: y, Rotate: rotate, Scale: scale}))
 	box.Children(func() {
 		text := ui.Text(word.Text).Key("body").Style(style.FontSize(f), style.FontWeight(800), style.NoWrap(true), style.TextColor(color))
@@ -281,7 +271,6 @@ func (a *app) stageWord(word lyrics.Word, s wordShape, pos time.Duration, f floa
 		}
 		if glow > 0.01 {
 			// The glow: the word again, in light, blurred around it.
-			// TODO(mygo 1.0): .TextColor(accent.Alpha(0.85 * glow)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(word.Text).Key("glow").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.FontSize(f), style.FontWeight(800), style.NoWrap(true), style.TextColor(accent.Alpha(0.85*glow))).Blur(f * 0.2).PassThrough(true)
 		}
 	})
@@ -299,8 +288,6 @@ func (a *app) interlude(pos, from, to time.Duration) {
 	ui.Row().Key("interlude").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center), style.Gap(18)).PassThrough(true).Children(func() {
 		for i := range 3 {
 			lit := clamp01(progress*3 - float32(i))
-			// TODO(mygo 1.0): .Background(white.Alpha(0.2 + 0.7*lit)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 			ui.Box().Key(i).Style(style.Width(16), style.Height(16)).Style(style.Radius(8), style.Background(white.Alpha(0.2+0.7*lit)), style.Scale(breath))
 		}
 	})

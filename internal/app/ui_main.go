@@ -48,7 +48,6 @@ func (a *app) view() {
 		return p
 	}, func(_, _ pagePlace) { a.markEdges() })
 	root := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
-	// TODO(mygo 1.0): c.Focused(h) is gone: el.Focused() in a binding, or .OnFocus(fn), on the ui.Element itself
 	if !a.searchBox.Focused() {
 		// Space plays and pauses wherever the focus is, as in Music. On
 		// the container around everything, it comes before a button the
@@ -165,7 +164,6 @@ func (a *app) shortcuts() {
 		a.setNowPlaying(false)
 		a.searchBox.Focus()
 	})
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.nowPlaying {
 		ui.Shortcut(0, ui.KeyEscape, func() { a.setNowPlaying(false) })
 		// ⌘ and a number choose Now Playing's tab of that place.
@@ -361,9 +359,7 @@ func (a *app) navItem(icon *ui.SVG, label string, r route) {
 		color = p.accent
 	}
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(icon).Style(s.Width(17), s.Height(17)).Style(s.TextColor(color))
-		// TODO(mygo 1.0): .TextColor(p.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(label).Style(s.FontSize(13.5), s.FontWeight(500), s.TextColor(p.text))
 	})
 	b.OnClick(func() {
@@ -380,14 +376,12 @@ func (a *app) sidebarNowPlaying(tr *netease.Track) {
 		ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}}),
 	)
 	card.Children(func() {
-		// TODO(mygo 1.0): .Shadow(p.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		a.cover(tr.Album.PicURL, 96, 40, 6).Style(s.Shadow(s.BoxShadow{X: 0, Y: 2, Blur: 6, Spread: 0, Color: p.cardShade}))
 		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Text(tr.Name).Style(s.FontSize(12.5), s.FontWeight(600), s.SingleLine(true))
 			a.artistLinks(tr, p.muted, p.text).Style(s.FontSize(11.5), s.SingleLine(true))
 		})
 	})
-	// TODO(mygo 1.0): this handler changes a.nowPlaying, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	card.OnClick(func() {
 		a.setNowPlaying(true)
 	})
@@ -464,7 +458,6 @@ func (a *app) endMark() {
 // below the top of the player: content is under it then.
 func (a *app) belowBar(b ui.Rect) bool {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	h := c.Size().Get().Height
 	_, bottom := a.insets()
 	return b.Y > h-bottom+0.5
@@ -518,10 +511,8 @@ func edgeShown(under *ui.Signal[bool]) *ui.Animated {
 // the back button once there is a page to go back to.
 func (a *app) pageTop() {
 	top, _ := a.insets()
-	// TODO(mygo 1.0): .Height(top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	edge := ui.Box().Key("top-edge").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(top)).DragWindow().
 		Material(glass.ScrollEdge{Hard: true, Background: a.pal.bg})
-	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 	edge.Style(ui.LiveOpacity(edgeShown(a.edgeTop)))
 	// The marks are laid out with the frame that made them, and a page
 	// scrolled makes none: the edges read them here, each frame they paint.
@@ -532,12 +523,9 @@ func (a *app) pageTop() {
 		if n.back == 0 && n.forward == 0 {
 			return
 		}
-		// TODO(mygo 1.0): .Height(topBar()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Style(s.Position(s.Absolute), s.Top(0), s.Left(20), s.Height(topBar()), s.Align(s.Center)).Children(func() {
-			// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 			back := iconButton(iconBack, 18, a.pal.muted, "返回").Disabled(len(a.history) == 0)
 			if len(a.history) == 0 {
-				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 				back.Style(ui.LiveOpacity(0.35))
 			}
 			back.OnClick(func() {
@@ -657,9 +645,7 @@ func (a *app) contentPage(r route) {
 // page shows in place of what failed to load.
 func (a *app) centered(err string, retry func()) {
 	top, bottom := a.insets()
-	// TODO(mygo 1.0): .Padding(top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Style(s.Grow(1), s.Padding(top, 0, bottom, 0), s.Align(s.Center), s.Justify(s.Center), s.Gap(12)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(err).Style(s.TextColor(a.pal.muted), s.FontSize(13))
 		if retry != nil {
 			ui.Button("重试").OnClick(retry)

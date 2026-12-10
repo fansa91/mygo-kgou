@@ -329,7 +329,6 @@ func (a *app) startHeartMode() {
 func (a *app) fmPage() {
 	p := a.pal
 	top, bottom := a.insets()
-	// TODO(mygo 1.0): .Padding(top + pageGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.ScrollView().Key("fm").TrackScroll(a.pageScroll).Style(style.Grow(1), style.Padding(top+pageGap, pagePad, bottom+48, pagePad)).ScrollbarInsets(style.Pad(top, 0, bottom, 0)).Children(func() {
 		a.startMark()
 		defer a.endMark()
@@ -348,7 +347,6 @@ func (a *app) fmPage() {
 				for i, m := range fmModes {
 					labels[i] = m.label
 				}
-				// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
 				a.segmented(&mode, func() {
 					a.fmMode = mode
 					// Playing the FM, it changes to the mode at once.
@@ -382,11 +380,9 @@ func (a *app) fmCard() {
 	if a.phone {
 		cardHeight = 250
 	}
-	// TODO(mygo 1.0): .Shadow(a.pal.cardShade) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	card := ui.Box().Key("fm-card").Style(style.Height(cardHeight), style.Radius(24), style.Background(style.Hex("#232328")), style.TextColor(white), style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 44, Spread: -16, Color: a.pal.cardShade}))
 	in := artIn(card, backdrop(art))
 	card.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if in < 1 {
 			ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(24), ui.GradientFill(ui.LinearGradient{Angle: 135, Oklab: true, From: style.Oklch(0.42, 0.14, 20), To: style.Oklch(0.3, 0.1, 300)}))
 		}
@@ -421,7 +417,6 @@ func (a *app) fmCard() {
 						if a.radioStarting != "" && strings.HasPrefix(a.radioStarting, "fm:") {
 							label = "正在调频…"
 						}
-						// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 						pillButton(iconPlay, label, white, style.Hex("#1d1d1f")).OnClick(func() {
 							a.playFM()
 						})
@@ -429,7 +424,6 @@ func (a *app) fmCard() {
 					return
 				}
 				ui.Text(tr.Name).Style(style.FontSize(30), style.FontWeight(800), style.LetterSpacing(-0.6), style.MaxLines(2), style.LineHeight(1.2))
-				// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				switch {
 				case pl.Loading():
 					ui.Text("正在缓冲…").Style(style.FontSize(14), style.TextColor(white.Alpha(0.7)), style.SingleLine(true))
@@ -440,12 +434,10 @@ func (a *app) fmCard() {
 				}
 				ui.Row().Style(style.Gap(14), style.Align(style.Center), style.Margin(20, 0, 0, -8)).Children(func() {
 					if a.profile != nil {
-						// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 						iconButton(iconTrash, 20, white.Alpha(0.8), "不喜欢").OnClick(func() {
 							a.trashFM()
 						})
 					}
-					// TODO(mygo 1.0): likeButton no longer takes a context: give the key to the element it makes with .Key
 					a.likeButton(tr, 20, white.Alpha(0.8))
 					play := ui.ButtonBase().Key("play").Style(style.Width(56), style.Height(56)).Style(style.Align(style.Center), style.Justify(style.Center), style.Radius(999), style.Background(white), style.TextColor(style.Hex("#1d1d1f"))).Label("播放/暂停")
 					play.Style(
@@ -457,7 +449,6 @@ func (a *app) fmCard() {
 					play.OnClick(func() {
 						pl.TogglePlay()
 					})
-					// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 					iconButton(iconNext, 20, white.Alpha(0.8), "下一首").OnClick(func() {
 						pl.Next()
 					})
@@ -479,7 +470,6 @@ func (a *app) fmCovers(tr *netease.Track, size float32) {
 			}
 		}
 		if next != nil {
-			// TODO(mygo 1.0): .Top(stack * 16 / 36) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			back := ui.Box().Key(next.ID).Style(style.Position(style.Absolute), style.Top(stack*16/36), style.Left(stack), style.Radius(14), style.Opacity(0.55), style.Background(white.Alpha(0.12)), style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 24, Spread: -8, Color: style.RGBA(0, 0, 0, 0.4)})).Style(style.Width(size-stack*32/36), style.Height(size-stack*32/36))
 
 			back.Style(style.Pose(style.Transform{Rotate: 6, X: 14}), ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 500 * time.Millisecond, Bounce: 0.2}}}))
@@ -487,9 +477,7 @@ func (a *app) fmCovers(tr *netease.Track, size float32) {
 		}
 		front := ui.Box().Key("front").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Radius(16), style.Background(white.Alpha(0.12)), style.Shadow(style.BoxShadow{X: 0, Y: 20, Blur: 44, Spread: -10, Color: style.RGBA(0, 0, 0, 0.55)})).Style(style.Width(size), style.Height(size))
 
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if tr == nil {
-			// TODO(mygo 1.0): .Center is an attribute now: put s.Center(…) in the element's Style, given a signal or a function of the state
 			front.Style(style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 				ui.Icon(iconRadio).Style(style.Width(64), style.Height(64)).Style(style.TextColor(white.Alpha(0.85)))
 			})
@@ -514,13 +502,11 @@ func (a *app) heartCard(p palette) {
 		ui.Box().Style(style.Width(56), style.Height(56)).Style(style.Radius(16), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), ui.GradientFill(ui.LinearGradient{Angle: 135, Oklab: true, From: style.Oklch(0.72, 0.17, 10), To: style.Oklch(0.58, 0.22, 350)}), style.TextColor(white)).Children(func() { ui.Icon(iconHeartFill).Style(style.Width(26), style.Height(26)) })
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(func() {
 			ui.Text("从你喜欢的音乐出发").Style(style.FontSize(15), style.FontWeight(700))
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("根据你红心过的歌曲，智能推荐风格相似的音乐，与你的喜欢穿插播放").Style(style.FontSize(12.5), style.TextColor(p.muted))
 		})
 	}
 	buttons := func() {
 		if on {
-			// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 			pillButton(iconX, "退出心动模式", p.press.Over(p.bg), p.text).OnClick(func() {
 				a.exitRadio()
 			})
@@ -534,7 +520,6 @@ func (a *app) heartCard(p palette) {
 		case a.radioStarting == heartRadio:
 			label = "正在开启…"
 		}
-		// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 		pillButton(iconHeartFill, label, p.accent, p.onAccent).OnClick(func() {
 			a.startHeartMode()
 		})
@@ -542,16 +527,13 @@ func (a *app) heartCard(p palette) {
 	// A phone has no room for the icon, the text and the buttons in one
 	// row: stack them so the description can wrap instead of being
 	// squeezed into a narrow column.
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.phone {
-		// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(style.Padding(20, 20, 20, 20), style.Gap(16), style.Radius(18), style.Align(style.Stretch), style.Background(p.hover)).Children(func() {
 			ui.Row().Style(style.Gap(14), style.Align(style.Center)).Children(iconAndText)
 			ui.Row().Style(style.Gap(8)).Children(buttons)
 		})
 		return
 	}
-	// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(style.Padding(22, 26), style.Gap(20), style.Radius(18), style.Align(style.Center), style.Background(p.hover)).Children(func() {
 		iconAndText()
 		buttons()

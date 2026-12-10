@@ -39,33 +39,26 @@ func (a *app) loadScenes() {
 // saying so.
 func (a *app) sceneCards() {
 	p := a.pal
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(a.scenes) == 0 {
 		switch {
 		case a.scenesErr != "":
 			ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(a.scenesErr).Style(style.FontSize(13), style.TextColor(p.muted))
-				// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 				pillButton(iconReload, "重试", p.hover.Over(p.bg), p.text).OnClick(func() {
 					a.loadScenes()
 				})
 			})
 		case a.scenesLoading:
-			// TODO(mygo 1.0): .Columns(min(4, max(2, a.columns(190)))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Columns(style.Repeat(min(4, max(2, a.columns(190))), style.Fr(1))), style.Gap(16)).Children(func() {
 				for i := 0; i < 4; i++ {
-					// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Key(i).Style(style.Height(124), style.Radius(14), style.Background(p.hover))
 				}
 			})
 		}
 		return
 	}
-	// TODO(mygo 1.0): .Columns(min(4, max(2, a.columns(190)))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Style(style.Columns(style.Repeat(min(4, max(2, a.columns(190))), style.Fr(1))), style.Gap(16)).Children(func() {
 		for i := range a.scenes {
-			// TODO(mygo 1.0): sceneCard no longer takes a context: give the key to the element it makes with .Key
 			a.sceneCard(&a.scenes[i])
 		}
 	})
@@ -81,7 +74,6 @@ func (a *app) sceneCard(s *netease.Scene) {
 		ui.Animate(&ui.Transition{Pose: true, Animation: ui.Snappy}),
 	).FocusRing(false).Label(s.Title)
 	card.Children(func() {
-		// TODO(mygo 1.0): .Background(a.pal.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(14), style.Background(a.pal.hover)).Children(func() {
 			a.coverFill(s.BG, 400, 14)
 		})
@@ -94,7 +86,6 @@ func (a *app) sceneCard(s *netease.Scene) {
 		ui.Column().Style(style.Position(style.Absolute), style.Left(14), style.Right(14), style.Bottom(12), style.Gap(3)).Children(func() {
 			ui.Row().Style(style.Gap(7), style.Align(style.Center)).Children(func() {
 				ui.Text(s.Title).Style(style.FontSize(15), style.FontWeight(700), style.TextColor(white), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
-				// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				switch {
 				case on:
 					ui.Box().Style(style.Padding(1, 6), style.Radius(999), style.Background(white.Alpha(0.22))).Children(func() {

@@ -462,34 +462,27 @@ func (a *app) searchPage() {
 	a.scrollPage(func() {
 		header()
 		res := &d.res
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch r.kind {
 		case netease.SearchArtists:
-			// TODO(mygo 1.0): .Columns(a.columns(132)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Columns(style.Repeat(a.columns(132), style.Fr(1))), style.GapX(20), style.GapY(28)).Children(func() {
 				for i := range res.Artists {
-					// TODO(mygo 1.0): artistCard no longer takes a context: give the key to the element it makes with .Key
 					a.artistCard(&res.Artists[i])
 				}
 			})
 		case netease.SearchAlbums:
 			a.albumGrid(res.Albums)
 		case netease.SearchPlaylists:
-			// TODO(mygo 1.0): .Columns(a.columns(156)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Columns(style.Repeat(a.columns(156), style.Fr(1))), style.GapX(20), style.GapY(28)).Children(func() {
 				for i := range res.Playlists {
-					// TODO(mygo 1.0): foundPlaylistCard no longer takes a context: give the key to the element it makes with .Key
 					a.foundPlaylistCard(&res.Playlists[i])
 				}
 			})
 		case netease.SearchUsers:
 			for i := range res.Users {
-				// TODO(mygo 1.0): userRow no longer takes a context: give the key to the element it makes with .Key
 				a.userRow(&res.Users[i])
 			}
 		case netease.SearchPodcasts:
 			for i := range res.Podcasts {
-				// TODO(mygo 1.0): podcastRow no longer takes a context: give the key to the element it makes with .Key
 				a.podcastRow(&res.Podcasts[i])
 			}
 		}
@@ -531,7 +524,6 @@ func (a *app) searchHeader(d *searchData) {
 	// The page searches on its own as the field is typed, so refining a
 	// query does not mean going back to the sidebar's field.
 	in := a.searchLiveField(36, true)
-	// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 	in.Style(style.Margin(0, 0, 14, 0))
 	// A fixed field runs off a phone's screen; on a desktop it keeps the
 	// width the sidebar was laid out for.
@@ -549,25 +541,21 @@ func (a *app) searchHeader(d *searchData) {
 			r.kind = searchKinds[at].kind
 			a.show(r)
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.phone {
 			// Six kinds wrap to two lines on a narrow screen: the pill
 			// row keeps the common switch, and the filter button opens a
 			// side drawer listing every kind for a finger to choose.
 			ui.Box().Style(style.Grow(1), style.Basis(0)).Children(func() {
-				// TODO(mygo 1.0): segmentedPhone no longer takes a context: give the key to the element it makes with .Key
 				a.segmentedPhone(&at, pick, labels...)
 			})
 			fb := ui.ButtonBase().Key("search-filter").Style(style.Width(40), style.Height(40)).Style(style.Align(style.Center), style.Justify(style.Center), style.Radius(20)).
 				FocusRing(false).Label("筛选搜索类型")
 			fb.Children(func() { ui.Icon(iconFilter).Style(style.Width(19), style.Height(19)) })
-			// TODO(mygo 1.0): this handler changes a.searchFilterOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			fb.OnClick(func() {
 				hapticSelection()
 				a.searchFilterOpen.Set(true)
 			})
 		} else {
-			// TODO(mygo 1.0): segmented no longer takes a context: give the key to the element it makes with .Key
 			a.segmented(&at, pick, labels...)
 		}
 
@@ -667,7 +655,6 @@ func (a *app) discoverPage() {
 			return
 		}
 
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(a.hot) > 0 {
 			a.section("热搜榜")
 			ui.Box().Style(style.Columns(style.Repeat(2, style.Fr(1))), style.GapX(14), style.GapY(2)).Children(func() {
@@ -679,7 +666,6 @@ func (a *app) discoverPage() {
 					}
 					row := ui.ButtonBase().Key("discover-hot-"+word).Style(style.Direction(style.Horizontal), style.Gap(12), style.Align(style.Center), style.MinHeight(34)).FocusRing(false).Label(word)
 					row.Children(func() {
-						// TODO(mygo 1.0): .TextColor(rankColor) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Textf("%d", i+1).Style(style.FontSize(14), style.FontWeight(700), style.Width(16), style.FontFeatures("tnum"), style.TextColor(rankColor))
 						ui.Text(word).Style(style.FontSize(13.5), style.Shrink(1), style.MinWidth(0), style.SingleLine(true))
 					})
@@ -696,13 +682,11 @@ func (a *app) discoverPage() {
 		ui.Row().Style(style.Align(style.Center), style.Margin(34, 0, 14, 0)).Children(func() {
 			ui.Text("搜索历史").Style(style.FontSize(19), style.FontWeight(700), style.LetterSpacing(-0.3), style.Grow(1))
 			if len(a.settings.SearchHistory) > 0 {
-				// TODO(mygo 1.0): iconButton no longer takes a context: give the key to the element it makes with .Key
 				iconButton(iconTrash, 15, p.muted, "清空搜索历史").OnClick(func() {
 					a.clearSearchHistory()
 				})
 			}
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(a.settings.SearchHistory) > 0 {
 			ui.Row().Style(style.Wrap(true), style.Gap(10)).Children(func() {
 				for _, h := range a.settings.SearchHistory {
@@ -711,7 +695,6 @@ func (a *app) discoverPage() {
 					if r := []rune(label); len(r) > 14 {
 						label = string(r[:14]) + "…"
 					}
-					// TODO(mygo 1.0): pillButton no longer takes a context: give the key to the element it makes with .Key
 					pill := pillButton(iconSearch, label, p.hover, p.text)
 					// A chip is a tap to search again and a long press to ask
 					// to be rid of it: there is no room on a phone for a
@@ -727,7 +710,6 @@ func (a *app) discoverPage() {
 				}
 			})
 		} else {
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("还没有搜索记录").Style(style.FontSize(13), style.TextColor(p.faint))
 		}
 	})
@@ -750,7 +732,6 @@ func (a *app) tipsList(q string) {
 			style.Hover(style.Background(p.press)), style.Pressed(style.Background(p.press)),
 		).FocusRing(false).Label(shown)
 		b.Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(iconSearch).Style(style.Width(15), style.Height(15)).Style(style.TextColor(p.muted))
 			ui.Text(shown).Style(style.FontSize(14), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 		})
@@ -758,7 +739,6 @@ func (a *app) tipsList(q string) {
 			a.searchChosen(label)
 		})
 	}
-	// TODO(mygo 1.0): .Background(p.hover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Style(style.Overflow(style.Clip), style.Radius(14), style.Background(p.hover)).Children(func() {
 		word("tip-query", q, "搜索“"+q+"”")
 		if s.query == q {
@@ -768,9 +748,7 @@ func (a *app) tipsList(q string) {
 				}
 			}
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if s.query == q && !s.loading && len(s.words) == 0 {
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("没有找到相关搜索").Style(style.FontSize(12.5), style.TextColor(p.faint), style.Padding(10, 14))
 		}
 	})
