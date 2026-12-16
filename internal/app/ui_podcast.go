@@ -191,7 +191,6 @@ func (a *app) podcastPage() {
 		return
 	}
 	pod := d.podcast
-	cur := a.pl.Current()
 	a.scrollPage(func() {
 		kind := "听书"
 		if pod.Category != "" {
@@ -279,11 +278,11 @@ func (a *app) podcastPage() {
 		// The list shows, and its play starts, from its first item shown.
 		if a.settings.PodcastProgramsReversed {
 			for i := len(d.programs) - 1; i >= 0; i-- {
-				a.programRow(d, i, cur)
+				a.programRow(d, i)
 			}
 		} else {
 			for i := range d.programs {
-				a.programRow(d, i, cur)
+				a.programRow(d, i)
 			}
 		}
 		a.pageFoot(&d.page, func() { a.loadPrograms(id) })
@@ -294,16 +293,21 @@ func (a *app) podcastPage() {
 }
 
 // programRow is an episode in its podcast's list, which a click plays.
-func (a *app) programRow(d *podcastData, i int, cur *netease.Track) {
+func (a *app) programRow(d *podcastData, i int) {
 	p := a.pal
 	pr := &d.programs[i]
-	playing := cur != nil && cur.ProgramID == pr.ID
+	// The page is not made again when the song changes, so the mark on the
+	// episode that plays reads what plays as the window's own parts do.
+	playing := func() bool {
+		cur := a.playingTrack()
+		return cur != nil && cur.ProgramID == pr.ID
+	}
 	row := ui.ButtonBase().Style(style.Height(60), style.Padding(0, 12, 0, 12), style.Gap(14), style.Radius(8), style.Align(style.Center)).FocusRing(false).
 		Label(pr.Name).Disabled(pr.MainSong.ID == 0)
 	hovered := hoveredBy(row)
 	row.Style(style.Background(func() style.Color {
 		switch {
-		case playing:
+		case playing():
 			return p.accent.Alpha(0.08)
 		case hovered.Get():
 			return p.hover
@@ -317,15 +321,19 @@ func (a *app) programRow(d *podcastData, i int, cur *netease.Track) {
 		}
 		a.cover(cover, 96, 40, 6)
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
-			title := ui.Text(pr.Name).Style(style.FontSize(13.5), style.FontWeight(500), style.SingleLine(true))
-			if playing {
-				title.Style(style.TextColor(p.accent))
-			}
+			ui.Dynamic(func() {
+				title := ui.Text(pr.Name).Style(style.FontSize(13.5), style.FontWeight(500), style.SingleLine(true))
+				if playing() {
+					title.Style(style.TextColor(p.accent))
+				}
+			})
 			ui.Text(time.UnixMilli(pr.CreateTime).Format("2006-01-02")).Style(style.FontSize(12), style.TextColor(p.muted))
 		})
-		if playing {
-			a.nowPlayingBars()
-		}
+		ui.Dynamic(func() {
+			if playing() {
+				a.nowPlayingBars()
+			}
+		})
 		// A liked episode's heart shows; the others' as the pointer is on
 		// them. It follows the like as it changes, rather than the row being
 		// made again for it.

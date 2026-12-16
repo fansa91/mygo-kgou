@@ -102,7 +102,7 @@ func (a *app) stage(tr *netease.Track, accent style.Color) {
 	box := ui.Box().Key("stage").Style(style.Grow(1))
 	// In a quiet part a hot comment takes the middle, the lyrics nearly
 	// gone under it (ui_quiet.go).
-	dim, quiet := a.quietShown(box, tr, lines, loaded)
+	dim, _ := a.quietShown(box, tr, lines, loaded)
 	if len(lines) == 0 {
 		box.Children(func() {
 			quietUnder(ui.Column().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center)), dim).Children(func() {
@@ -116,68 +116,69 @@ func (a *app) stage(tr *netease.Track, accent style.Color) {
 		})
 		return
 	}
-	pos := pl.Position()
-	cur := lyrics.Index(lines, pos)
 	// Under a hot comment there is nothing to move: the quiet asks for
-	// the frame where it ends.
-	if pl.Playing() && !(quiet && dim != nil && dim.Peek() > 0.98) {
-		// 倾诉 shows a part of a line a little before it is sung.
-		lead := 80 * time.Millisecond
-		if a.settings.StageStyle == "tilt" {
-			lead = tiltLead
-		}
-		stageNextFrame(lines, cur, pos, lead, a.redraw)
-	}
+	// the frame where it ends, and the frame loop is what moves the rest.
 
 	box.Children(func() {
 		defer a.stageQuiet(dim, f, w)
 		quietUnder(ui.Box().Key("sung").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0)).PassThrough(true), dim).Children(func() {
-			// The line before goes as the new one comes.
-			if cur > 0 {
-				gone := float32((pos - lines[cur].At).Seconds()) / 0.4
-				if gone < 1 {
-					a.stageLine(&lines[cur-1], pos, f, w, h, 1-easeOutCubic(gone), accent)
+			// The words spring in one by one and rest as they are sung: what
+			// the position says is read again each frame of the song, since the
+			// view is built once (songFrames).
+			ui.DynamicOn(func() int { return a.npTick.Get() }, func(int) {
+				// Read here, not as the view was built: the stage moves frame
+				// by frame while the song plays.
+				pos := pl.Position()
+				cur := lyrics.Index(lines, pos)
+				// The line before goes as the new one comes.
+				if cur > 0 {
+					gone := float32((pos - lines[cur].At).Seconds()) / 0.4
+					if gone < 1 {
+						a.stageLine(&lines[cur-1], pos, f, w, h, 1-easeOutCubic(gone), accent)
+					}
 				}
-			}
-			switch {
-			case cur < 0:
-				a.interlude(pos, 0, lines[0].At)
-			case cur+1 < len(lines) && pos > lines[cur].End+time.Second && lines[cur+1].At-lines[cur].End > 4*time.Second:
-				// A long break before the next line.
-				a.interlude(pos, lines[cur].End, lines[cur+1].At)
-			default:
-				a.stageLine(&lines[cur], pos, f, w, h, 1, accent)
-			}
+				switch {
+				case cur < 0:
+					a.interlude(pos, 0, lines[0].At)
+				case cur+1 < len(lines) && pos > lines[cur].End+time.Second && lines[cur+1].At-lines[cur].End > 4*time.Second:
+					// A long break before the next line.
+					a.interlude(pos, lines[cur].End, lines[cur+1].At)
+				default:
+					a.stageLine(&lines[cur], pos, f, w, h, 1, accent)
+				}
 
-			// The translation, and the line coming next, along the foot.
-			ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(24), style.Align(style.Center), style.Gap(8)).PassThrough(true).Children(func() {
-				if a.settings.LyricsTrans && cur >= 0 {
-					if lines[cur].Translation != "" {
-						ui.Text(lines[cur].Translation).Key("translation").Style(style.FontSize(18), style.FontWeight(600), style.TextColor(white.Alpha(0.72)), style.TextAlign(style.Center))
+				// The translation, and the line coming next, along the foot.
+				ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(24), style.Align(style.Center), style.Gap(8)).PassThrough(true).Children(func() {
+					if a.settings.LyricsTrans && cur >= 0 {
+						if lines[cur].Translation != "" {
+							ui.Text(lines[cur].Translation).Key("translation").Style(style.FontSize(18), style.FontWeight(600), style.TextColor(white.Alpha(0.72)), style.TextAlign(style.Center))
+						}
+						if lines[cur].Romanized != "" {
+							ui.Text(lines[cur].Romanized).Key("romanized").Style(style.FontSize(15), style.FontWeight(500), style.TextColor(white.Alpha(0.5)), style.TextAlign(style.Center))
+						}
 					}
-					if lines[cur].Romanized != "" {
-						ui.Text(lines[cur].Romanized).Key("romanized").Style(style.FontSize(15), style.FontWeight(500), style.TextColor(white.Alpha(0.5)), style.TextAlign(style.Center))
+					if cur+1 < len(lines) {
+						ui.Text(lines[cur+1].Text).Key("next").Style(style.FontSize(14), style.TextColor(white.Alpha(0.32)), style.TextAlign(style.Center), style.SingleLine(true))
 					}
-				}
-				if cur+1 < len(lines) {
-					ui.Text(lines[cur+1].Text).Key("next").Style(style.FontSize(14), style.TextColor(white.Alpha(0.32)), style.TextAlign(style.Center), style.SingleLine(true))
-				}
+				})
+
 			})
 		})
 	})
 }
 
-// stageNextFrame asks for the next frame of the stage as soon as it
-// changes: at once while a word springs in or its glow changes, a few
-// times a second while words only drift, and else when the next word is
-// due, lead before it. Most of a song is the slow kind.
-func stageNextFrame(lines []lyrics.Line, cur int, pos, lead time.Duration, again func()) {
-	c := ui.Current()
+// stageWait is how long until the stage next needs redrawing: at once
+// (zero) while a word springs in or its glow changes, a few times a second
+// while words only drift, and else until the next word is due, a little
+// before it. Most of a song is the slow kind, so the frame chain rests
+// between words instead of turning the window over to the display sixty
+// times a second for a still picture.
+func stageWait(lines []lyrics.Line, cur int, pos, lead time.Duration) time.Duration {
 	if cur < 0 {
 		if len(lines) > 0 {
-			c.After(min(100*time.Millisecond, lines[0].At-pos), again)
+			return min(100*time.Millisecond, max(0, lines[0].At-pos))
 		}
-		return
+		return 0
 	}
 	next, drifting := time.Duration(-1), false
 	for i := max(cur-1, 0); i <= min(cur+1, len(lines)-1); i++ {
@@ -186,8 +187,7 @@ func stageNextFrame(lines []lyrics.Line, cur int, pos, lead time.Duration, again
 			switch {
 			case pos >= start && pos < max(start+700*time.Millisecond, end+900*time.Millisecond):
 				// Springing in, filling, or its glow fading.
-				// values or an ui.OnFrame loop: a repaint shows them as they were.
-				return
+				return 0
 			case pos >= end && pos < end+5*time.Second:
 				drifting = true
 			case pos < start && (next < 0 || start-pos < next):
@@ -199,7 +199,7 @@ func stageNextFrame(lines []lyrics.Line, cur int, pos, lead time.Duration, again
 	if !drifting && next > 0 {
 		wait = min(next, 250*time.Millisecond)
 	}
-	c.After(wait, again)
+	return wait
 }
 
 // stageLine shows the words of l as they are at pos, the whole line at

@@ -58,7 +58,11 @@ func (a *app) dailyCard(now time.Time) {
 	art := a.art.get(netease.Sized(songs[0].Album.PicURL, 600), true)
 	card := ui.ButtonBase().Key("daily").Style(style.Height(dailyHeight), style.Radius(dailyRadius), style.TextColor(white)).FocusRing(false).Label("每日推荐")
 	hovered := hoveredBy(card)
-	ours, playing := a.dailyPlaying()
+	// Read as the song changes, not as the card was built: the page is not
+	// made again for a new song, so the card would go on showing the one it
+	// was built with.
+	ours := func() bool { o, _ := a.dailyPlaying(); return o }
+	playing := func() bool { _, p := a.dailyPlaying(); return p }
 
 	// The cover's colors, eased in as it loads: they follow the cover, so
 	// they change as it lands rather than only as the page is made.
@@ -92,7 +96,7 @@ func (a *app) dailyCard(now time.Time) {
 	// plays.
 	out := ui.Spring(func() float32 {
 		switch {
-		case ours:
+		case ours():
 			return 1
 		case hovered.Get():
 			return 0.6
@@ -103,14 +107,14 @@ func (a *app) dailyCard(now time.Time) {
 		switch {
 		case still:
 			return 0
-		case playing && a.phone:
+		case playing() && a.phone:
 			// A phone draws the card again for the grooves as the record
 			// turns, and drawing it again is the whole page: the card, its
 			// colours, the blurred cover and its shadows, sixty times a
 			// second. On a phone the record holds still, and the button says
 			// it plays.
 			return 0
-		case playing:
+		case playing():
 			return 1
 		case hovered.Get():
 			return 0.12
@@ -218,8 +222,13 @@ const dailyRate = 60
 func recordOut(out float32) float32 { return 30 + 46*out }
 
 // dailyPlaying reports whether the day's songs are what plays, and whether
-// they play now rather than paused.
+// they play now rather than paused. It reads what plays as the window's own
+// parts do: the page is not made again when the song changes, so a card
+// built for one song would go on saying it plays.
 func (a *app) dailyPlaying() (ours, playing bool) {
+	if a.shellSig != nil {
+		a.shellSig.Get()
+	}
 	q, cur := a.pl.Queue(), a.pl.Current()
 	if cur == nil || len(q) != len(a.daily) || len(q) == 0 || q[0].ID != a.daily[0].ID || q[len(q)-1].ID != a.daily[len(q)-1].ID {
 		return false, false
@@ -356,8 +365,10 @@ func dailyArtists(songs []netease.Track) string {
 }
 
 // dailyPlayButton plays the day's songs; while they play it says so, its
-// bars dancing, and pauses them; paused, it goes on.
-func (a *app) dailyPlayButton(songs []netease.Track, ours, playing bool) {
+// bars dancing, and pauses them; paused, it goes on. It is told what plays
+// as a value to read, not as it was built: the page is not made again when
+// the song changes.
+func (a *app) dailyPlayButton(songs []netease.Track, ours, playing func() bool) {
 	ink := style.Hex("#1d1d1f")
 	b := ui.ButtonBase().Style(
 		style.Height(38), style.Padding(0, 20, 0, 20), style.Gap(8), style.Radius(999),
@@ -373,11 +384,11 @@ func (a *app) dailyPlayButton(songs []netease.Track, ours, playing bool) {
 	// it would leave the pointer, and flicker between the two.
 	label := func() string {
 		switch {
-		case playing && hovered.Get():
+		case playing() && hovered.Get():
 			return "暂停播放"
-		case playing:
+		case playing():
 			return "正在播放"
-		case ours:
+		case ours():
 			return "继续播放"
 		}
 		return "播放"
@@ -387,7 +398,7 @@ func (a *app) dailyPlayButton(songs []netease.Track, ours, playing bool) {
 		// The bars dance while the day's songs play, on a desktop whose
 		// card is not the page; a phone shows the pause icon instead, the
 		// bars redrawing the card every frame with it.
-		ui.Show(func() bool { return playing && !hovered.Get() && !a.phone }, func() {
+		ui.Show(func() bool { return playing() && !hovered.Get() && !a.phone }, func() {
 			accent := a.pal.accent
 			ui.Box().Style(style.Width(14), style.Height(13)).Draw(func(p *ui.Painter, r ui.Rect) {
 				lv, live := a.pl.Levels()
@@ -398,16 +409,18 @@ func (a *app) dailyPlayButton(songs []netease.Track, ours, playing bool) {
 				}
 			})
 		}, func() {
-			icon := iconPlay
-			if playing {
-				icon = iconPause
-			}
-			ui.Icon(icon).Style(style.Width(14), style.Height(14))
+			ui.Dynamic(func() {
+				icon := iconPlay
+				if playing() {
+					icon = iconPause
+				}
+				ui.Icon(icon).Style(style.Width(14), style.Height(14))
+			})
 		})
 		ui.Text(label).Style(style.FontSize(14), style.FontWeight(650), style.SingleLine(true))
 	})
 	b.OnClick(func() {
-		if ours {
+		if ours() {
 			a.pl.TogglePlay()
 		} else {
 			a.pl.PlayQueue(songs, firstPlayable(songs))
@@ -416,9 +429,9 @@ func (a *app) dailyPlayButton(songs []netease.Track, ours, playing bool) {
 }
 
 // dailyPicks lists the day's first songs, numbered, the one playing with
-// its bars; each plays the day's songs from it.
-func (a *app) dailyPicks(songs []netease.Track, ours bool) {
-	cur := a.pl.Current()
+// its bars; each plays the day's songs from it. It reads what plays rather
+// than being told, so the mark follows the song as it changes.
+func (a *app) dailyPicks(songs []netease.Track, ours func() bool) {
 	ui.Column().Key("picks").Style(style.Width(236), style.NoShrink(true), style.Gap(2)).Children(func() {
 		for i := range min(3, len(songs)) {
 			tr := &songs[i]
@@ -429,14 +442,19 @@ func (a *app) dailyPicks(songs []netease.Track, ours bool) {
 				style.Hover(style.Background(white.Alpha(0.1))),
 				ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}}),
 			)
-			current := ours && cur != nil && cur.ID == tr.ID
+			current := func() bool {
+				cur := a.playingTrack()
+				return ours() && cur != nil && cur.ID == tr.ID
+			}
 			row.Children(func() {
 				ui.Box().Style(style.Width(18), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-					if current {
-						ui.Icon(iconPlay).Style(style.Width(11), style.Height(11)).Style(style.TextColor(white))
-					} else {
-						ui.Textf("%02d", i+1).Style(style.FontSize(12), style.FontWeight(700), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.45)))
-					}
+					ui.Dynamic(func() {
+						if current() {
+							ui.Icon(iconPlay).Style(style.Width(11), style.Height(11)).Style(style.TextColor(white))
+						} else {
+							ui.Textf("%02d", i+1).Style(style.FontSize(12), style.FontWeight(700), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.45)))
+						}
+					})
 				})
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(1)).Children(func() {
 					ui.Text(tr.Name).Style(style.FontSize(13), style.FontWeight(600), style.MaxLines(1))

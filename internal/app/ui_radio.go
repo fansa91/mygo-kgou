@@ -364,8 +364,17 @@ func (a *app) fmPage() {
 	})
 }
 
-// fmCard shows the song the FM plays, or how to start it.
+// fmCard shows the song the FM plays, or how to start it. It reads the
+// player as it is made, and the radio starts, loads and moves on under the
+// page: so it is made again as the window's own parts are, or it would go on
+// saying it is tuning after the song arrived.
 func (a *app) fmCard() {
+	ui.DynamicOn(func() shellKey { return a.shellKey() }, func(shellKey) {
+		a.fmCardBody()
+	})
+}
+
+func (a *app) fmCardBody() {
 	pl := a.pl
 	onFM := strings.HasPrefix(pl.Radio(), "fm:")
 	var tr *netease.Track

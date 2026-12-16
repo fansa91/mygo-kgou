@@ -109,6 +109,11 @@ type npKey struct {
 	// dark is the appearance it is drawn in, which makes it anew: the colors
 	// it reads while building would otherwise be the ones it opened in.
 	dark bool
+	// shell is what plays, as the player's Changed tells it: the layer reads
+	// the song as it builds, so without this it goes on showing the one it
+	// was opened with — through the next song, and the one after that — until
+	// something else makes it anew.
+	shell int
 }
 
 // npState reports whether Now Playing is open and whether it has come to
@@ -208,7 +213,7 @@ func (a *app) nowPlayingLayer() {
 	c := ui.Current()
 	ui.Overlay(func() {
 		ui.DynamicOn(func() npKey {
-			return npKey{open: a.npSig.Get().open, pane: a.npPaneSig.Get(), v: a.dataSig.Get(), dark: c.Theme().Dark}
+			return npKey{open: a.npSig.Get().open, pane: a.npPaneSig.Get(), v: a.dataSig.Get(), dark: c.Theme().Dark, shell: a.shellSig.Get()}
 		}, func(npKey) {
 			a.npState()
 			layer := ui.Box().Key("now-playing-layer").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0),
@@ -269,12 +274,6 @@ func (a *app) nowPlayingView() {
 	accent := tint.Mix(white, 0.45)
 
 	root := ui.Box().Key("now-playing").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0), mygostyle.Background(mygostyle.Hex("#0b0b0d")), mygostyle.TextColor(white))
-	// A finger drags the view down to close it, as a sheet: far enough
-	// down, or flicked, and it goes. A pane that scrolls keeps the drags
-	// it can use, since a scroll is found before the view is.
-	if a.phone {
-		a.swipeDown(root, h)
-	}
 	// The pointer is over the view whenever it is in the window. A phone
 	// has no pointer to hover: there, the close chevron and the pane tabs
 	// stay shown, or a listener could neither leave Now Playing nor reach
@@ -287,10 +286,122 @@ func (a *app) nowPlayingView() {
 		a.backdrop(shown, tint)
 		// Over the backdrop, which is positioned too: positioned elements
 		// paint over those in the flow.
-		ui.Column().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0)).Children(func() { a.nowPlayingBody(tr, art, accent, w, h, pointerIn) })
+		col := ui.Column().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0))
+		col.Children(func() { a.nowPlayingBody(tr, art, accent, w, h, pointerIn) })
+		// The finger finds the drag here, inside the pages: a press on a
+		// button hands the drag to what holds it, and the drag across the
+		// pages is the pager's, along the other way.
+		if a.phone {
+			a.swipeDown(col, h)
+		}
 	})
+	// A finger drags the view down to close it, as a sheet: far enough down,
+	// or flicked, and it goes. Given after what it holds, so that a drag it
+	// does not use — one going across the pages — is still theirs.
 	if a.phone {
 		a.npPhoneSheets(tr)
+	}
+	a.songFrames()
+}
+
+// songFrames moves what the position moves: the stage's words, the line the
+// lyrics light, and the glide that brings it to a third of the way down. The
+// 1.0 view is built once, so a position read as it builds would stay where it
+// was; these are read again as the song plays, and the pane rebuilt.
+//
+// It is a chain of unhurried steps, not a loop that runs every frame: a word
+// springs in over half a second and the lyrics brighten a word at a time,
+// which read the same at a low frame rate, while the long spaces between
+// words ask for nothing at all. A paused song asks for nothing either. This
+// keeps a player left open, or a still stage between lines, from spending
+// sixty frames a second on a picture that does not move.
+//
+// The view that starts a chain is made again whenever the pane, the data or
+// the appearance changes, and the timers a chain sets are the engine's, which
+// a view made again does not take back. So each chain carries the number of
+// the view that started it, and stops when that is no longer the current one:
+// otherwise every pane switched to would leave a chain of its own running
+// until the song stopped, as many times over as the panes were switched.
+func (a *app) songFrames() {
+	if a.npTick == nil {
+		return
+	}
+	c := ui.Current()
+	a.songChain++
+	chain := a.songChain
+	var tick func()
+	tick = func() {
+		if chain != a.songChain {
+			return
+		}
+		if !a.nowPlaying || a.pl == nil || a.pl.Current() == nil || !a.pl.Playing() {
+			return
+		}
+		a.npTick.Set(a.npTick.Peek() + 1)
+		a.stepLyrics()
+		// How soon the picture changes again: a word coming in wants the
+		// next frame, a drifting line a few a second, a gap none until the
+		// next word is due.
+		wait := a.stageFrameWait()
+		c.After(wait, tick)
+	}
+	// The watch runs as it is made, so a view made while the song plays
+	// starts its chain at once, and one made while it is paused starts none.
+	// The watch belongs to the view and goes with it; the chain it starts
+	// outlives neither the view nor the song.
+	ui.Watch(a.playing.Get, func(on, _ bool) {
+		if chain != a.songChain {
+			return
+		}
+		if on {
+			tick()
+		}
+	})
+}
+
+// stageFrameWait is the soonest the frame chain needs to run again: the
+// lyrics still gliding to their line, or the stage's next word. Between the
+// two, the longer wait wins, so neither is kept waiting.
+//
+// A wait of no time is a wait of a frame: a timer due at once is run by the
+// frame it was set in, so a chain asking for none would run itself without
+// end, and the window would never be drawn again.
+func (a *app) stageFrameWait() time.Duration {
+	wait := time.Hour
+	if a.lyricGlide.on {
+		wait = songFrame
+	}
+	if a.npPane == paneStage || a.npPane == paneWall {
+		lines, _ := a.pl.Lyrics()
+		lead := 80 * time.Millisecond
+		if a.settings.StageStyle == "tilt" {
+			lead = tiltLead
+		}
+		if w := stageWait(lines, lyrics.Index(lines, a.pl.Position()), a.pl.Position(), lead); w < wait {
+			wait = w
+		}
+	}
+	if wait == time.Hour {
+		return 250 * time.Millisecond
+	}
+	return max(wait, songFrame)
+}
+
+// songFrame is the soonest the chain that follows the song asks for a frame
+// again: a word springing in, or the lyrics gliding, move a frame at a time.
+const songFrame = 16 * time.Millisecond
+
+// stepLyrics brings the line lit, and the glide of the lines to it, in step
+// with the position.
+func (a *app) stepLyrics() {
+	lines, _ := a.pl.Lyrics()
+	if len(lines) > 0 {
+		if cur := lyrics.Index(lines, a.pl.Position()); cur != a.lyricCur.Peek() {
+			a.lyricCur.Set(cur)
+		}
+	}
+	if lag := a.lyricGlide.step(a.lyricScroll); lag != a.lyricLag.Peek() {
+		a.lyricLag.Set(lag)
 	}
 }
 
@@ -351,11 +462,15 @@ func (a *app) swipeDown(root ui.Element, h float32) {
 		Snap:     ui.Nearest(ui.Point{}, ui.Point{Y: closeAt}),
 		Dragging: sw.drag,
 	})
-	if off := sw.offset.Peek(); off.Y >= closeAt && !sw.drag.Peek() {
-		a.setNowPlaying(false)
-	}
+	// Released past closeAt it snaps the rest of the way, over frames: the
+	// offset is followed rather than read here, since the view is built once
+	// and the drag that ends it comes after.
+	ui.Watch(sw.offset.Get, func(off ui.Point, _ ui.Point) {
+		if off.Y >= closeAt && !sw.drag.Peek() {
+			a.setNowPlaying(false)
+		}
+	})
 }
-
 func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent mygostyle.Color, w, h float32, pointerIn *ui.Signal[bool]) {
 	pl := a.pl
 	a.commentsFor(tr)
@@ -1094,8 +1209,8 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) {
 		// A new song starts at its first line: a fresh state, bound to the
 		// list that shows the new lyrics, scrolls it to the start.
 		a.lyricScroll, a.lyricGlide = ui.NewScrollState(), lyricGlide{}
+		ui.Current().After(0, func() { a.lyricLag.Set(0) })
 	}
-	lag := a.lyricGlide.step(a.lyricScroll)
 
 	// Whether any line of this song carries a translation or a reading of
 	// itself, which is what the toggle beside them turns on.
@@ -1162,7 +1277,7 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) {
 		w := c.Size().Get().Width
 		size = max(17, min(w/16, 24))
 	}
-	a.timedLines(scroll, lines, pos, cur, lag, linesStyle{size: size, weight: 800, lineHeight: 1.25, quiet: quiet}, a.settings.LyricsTrans, nil)
+	a.timedLines(scroll, lines, cur, linesStyle{size: size, weight: 800, lineHeight: 1.25, quiet: quiet}, a.settings.LyricsTrans, nil)
 }
 
 // linesStyle is how timedLines sets its lines: the size, weight and
@@ -1174,91 +1289,119 @@ type linesStyle struct {
 	quiet      bool
 }
 
-// timedLines fills scroll with lines that follow the track playing at
-// pos: the line at cur lit, and brought to a third of the way down once
-// it changes, but none with cur -1 before the first; a click on one seeks
-// to it. The lines are held back by lag, how far the glide to the line
-// lit has still to go (lyricGlide). foot, if set, follows the lines.
-func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, pos time.Duration, cur int, lag float32, st linesStyle, showTranslation bool, foot func()) {
+// timedLines fills scroll with lines that follow the track playing: the line
+// at cur lit, and brought to a third of the way down once it changes, but none
+// with cur -1 before the first; a click on one seeks to it. The lines are held
+// back by lyricLag, how far the glide to the line lit has still to go
+// (lyricGlide), and the line lit follows lyricCur: both move as the song does,
+// so neither is read once as the pane is built. foot, if set, follows the
+// lines.
+func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, cur int, st linesStyle, showTranslation bool, foot func()) {
 	c := ui.Current()
 	pl := a.pl
-	var active ui.Element
+	var rows []ui.Element
 	scroll.Children(func() {
-		ui.Column().Style(mygostyle.Gap(6), mygostyle.Y(-lag)).Children(func() {
+		ui.Column().Style(mygostyle.Gap(6), mygostyle.Y(func() float32 { return -a.lyricLag.Get() })).Children(func() {
 			for i, l := range lines {
 				line := ui.ButtonBase().Key(i).Style(mygostyle.Direction(mygostyle.Vertical), mygostyle.Align(mygostyle.Start), mygostyle.Padding(10, 12), mygostyle.Radius(12), mygostyle.Gap(6)).FocusRing(false).Label(l.Text)
-				on := i == cur
 				// The line sung stands out; the pointer marks the one under
 				// it, as it may be clicked to seek there.
-				scale := float32(0.94)
-				if on {
-					scale = 1
-				}
 				line.Style(
 					mygostyle.Origin(0, 0.5),
-					mygostyle.Scale(scale),
+					mygostyle.Scale(func() float32 {
+						if a.lyricCur.Get() == i {
+							return 1
+						}
+						return 0.94
+					}),
 					mygostyle.Hover(mygostyle.Background(white.Alpha(0.06))),
 					ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.1}}}),
 				)
 				line.Children(func() {
-					text := ui.Column().Style(mygostyle.Align(mygostyle.Start), mygostyle.Gap(6), ui.Animate(&ui.Transition{Opacity: true, Animation: ui.Animation{Duration: 380 * time.Millisecond}}))
-					text.Children(func() {
-						if on && len(l.Words) > 0 {
-							// The line sung lights up word by word as it is sung.
-							ui.RichText(func() {
-								for wi, wd := range l.Words {
-									lit := clamp01(float32((pos - wd.Start).Seconds() / max(0.05, (wd.End-wd.Start).Seconds())))
-									ui.Text(wd.Text).Key(wi).Style(mygostyle.TextColor(white.Alpha(0.38 + 0.62*lit)))
+					// The line lit lights word by word, the others are plain
+					// text: which is which changes as the song moves, so the
+					// row is built again then — the two either side of the
+					// change, not the list.
+					ui.DynamicOn(func() bool { return a.lyricCur.Get() == i }, func(on bool) {
+						text := ui.Column().Style(mygostyle.Align(mygostyle.Start), mygostyle.Gap(6), ui.Animate(&ui.Transition{Opacity: true, Animation: ui.Animation{Duration: 380 * time.Millisecond}}))
+						text.Children(func() {
+							if on && len(l.Words) > 0 {
+								// The line sung lights up word by word as it is
+								// sung: the words are read again every frame of
+								// the song, as a repaint would show them as they
+								// were (songFrames).
+								ui.DynamicOn(func() int { return a.npTick.Get() }, func(int) {
+									pos := pl.Position()
+									ui.RichText(func() {
+										for wi, wd := range l.Words {
+											lit := clamp01(float32((pos - wd.Start).Seconds() / max(0.05, (wd.End-wd.Start).Seconds())))
+											ui.Text(wd.Text).Key(wi).Style(mygostyle.TextColor(white.Alpha(0.38 + 0.62*lit)))
+										}
+									}).Key("words").Style(mygostyle.FontSize(st.size), mygostyle.FontWeight(mygostyle.Weight(st.weight)), mygostyle.LineHeight(st.lineHeight), mygostyle.LetterSpacing(-0.4))
+								})
+							} else {
+								ui.Text(l.Text).Style(mygostyle.FontSize(st.size), mygostyle.FontWeight(mygostyle.Weight(st.weight)), mygostyle.LineHeight(st.lineHeight), mygostyle.LetterSpacing(-0.4), mygostyle.TextColor(white))
+							}
+							if showTranslation {
+								// The translation of the line, and how it
+								// reads out, when the song has them. They follow
+								// the line's size, which is smaller on a phone.
+								if l.Translation != "" {
+									ui.Text(l.Translation).Style(mygostyle.FontSize(st.size*0.567), mygostyle.FontWeight(600), mygostyle.TextColor(white.Alpha(0.7)))
 								}
-							}).Key("words").Style(mygostyle.FontSize(st.size), mygostyle.FontWeight(mygostyle.Weight(st.weight)), mygostyle.LineHeight(st.lineHeight), mygostyle.LetterSpacing(-0.4))
-							if pl.Playing() {
-								// Words brighten smoothly enough at 25 frames a second.
-								// as this is read once: repainting shows them as they were.
-								c.After(40*time.Millisecond, a.redraw)
+								if l.Romanized != "" {
+									ui.Text(l.Romanized).Style(mygostyle.FontSize(st.size*0.5), mygostyle.FontWeight(500), mygostyle.TextColor(white.Alpha(0.5)))
+								}
 							}
-						} else {
-							ui.Text(l.Text).Style(mygostyle.FontSize(st.size), mygostyle.FontWeight(mygostyle.Weight(st.weight)), mygostyle.LineHeight(st.lineHeight), mygostyle.LetterSpacing(-0.4), mygostyle.TextColor(white))
-						}
-						if showTranslation {
-							// The translation of the line, and how it
-							// reads out, when the song has them. They follow
-							// the line's size, which is smaller on a phone.
-							if l.Translation != "" {
-								ui.Text(l.Translation).Style(mygostyle.FontSize(st.size*0.567), mygostyle.FontWeight(600), mygostyle.TextColor(white.Alpha(0.7)))
-							}
-							if l.Romanized != "" {
-								ui.Text(l.Romanized).Style(mygostyle.FontSize(st.size*0.5), mygostyle.FontWeight(500), mygostyle.TextColor(white.Alpha(0.5)))
-							}
-						}
+						})
 					})
 				})
 				line.OnClick(func() {
 					pl.Seek(l.At)
 				})
-				if on {
-					active = line
-				}
+				rows = append(rows, line)
 			}
 		})
 		if foot != nil {
 			foot()
 		}
 	})
-	// Bring the line sung to a third of the way down, once it changed.
-	if cur != a.lyricAt {
-		box := scroll.Bounds()
-		target := float32(0)
-		if active.Valid() {
-			// Where the glide is going, without where it still is.
-			if lb := active.LayoutBounds(); lb.H > 0 && box.H > 0 {
-				target = lb.Y - box.Y + a.lyricScroll.Y() - box.H*0.3
-			} else {
-				return // not laid out yet: the next frame scrolls
-			}
-		}
-		a.lyricAt = cur
-		a.lyricGlide.to(a.lyricScroll, min(max(0, target), a.lyricScroll.MaxY()))
+	// Bring the line sung to a third of the way down as it changes, and now
+	// for the line the pane is built with: the watch runs after the row has
+	// been built again, its box known a frame later.
+	a.glideToLine(scroll, rows, cur, 8)
+	ui.Watch(a.lyricCur.Get, func(cur, _ int) {
+		a.glideToLine(scroll, rows, cur, 8)
+	})
+	// A pane built for a line other than the one followed says so: a seek
+	// while the song is paused builds it here, and no frame is running to
+	// tell the rows.
+	if a.lyricCur.Peek() != cur {
+		want := cur
+		c.After(0, func() { a.lyricCur.Set(want) })
 	}
+}
+
+// glideToLine sends the lyrics to the line at cur, a third of the way down.
+// A pane not laid out yet asks again next frame; one that never is — hidden,
+// or gone — is left alone after tries.
+func (a *app) glideToLine(scroll ui.Element, rows []ui.Element, cur int, tries int) {
+	c := ui.Current()
+	box := scroll.Bounds()
+	target := float32(0)
+	if cur >= 0 && cur < len(rows) && rows[cur].Valid() {
+		lb := rows[cur].LayoutBounds()
+		if lb.H <= 0 || box.H <= 0 {
+			if tries > 0 {
+				c.After(16*time.Millisecond, func() { a.glideToLine(scroll, rows, cur, tries-1) })
+			}
+			return
+		}
+		// Where the glide is going, without where it still is.
+		target = lb.Y - box.Y + a.lyricScroll.Y() - box.H*0.3
+	}
+	a.lyricAt = cur
+	a.lyricGlide.to(a.lyricScroll, min(max(0, target), a.lyricScroll.MaxY()))
 }
 
 // lyricGlide scrolls the lyrics to the line sung, as a critically damped

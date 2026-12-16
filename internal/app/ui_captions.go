@@ -67,9 +67,8 @@ func (a *app) captionsPane(tr *netease.Track, h float32) {
 		// A new song starts at its first line, as on the lyrics page.
 		a.lyricScroll, a.lyricGlide = ui.NewScrollState(), lyricGlide{}
 	}
-	lag := a.lyricGlide.step(a.lyricScroll)
 	scroll := ui.ScrollView().Key("captions").Style(style.Grow(1), style.Padding(0, 8, h*0.5, 0)).TrackScroll(a.lyricScroll)
-	a.timedLines(scroll, lines, pos, cur, lag, linesStyle{size: 24, weight: 700, lineHeight: 1.4}, false, func() {
+	a.timedLines(scroll, lines, cur, linesStyle{size: 24, weight: 700, lineHeight: 1.4}, false, func() {
 		if cs.work != nil {
 			ui.Text("正在识别…").Style(style.FontSize(14), style.FontWeight(600), style.TextColor(white.Alpha(0.35)), style.Padding(16, 12))
 		}

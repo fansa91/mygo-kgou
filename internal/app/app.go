@@ -321,10 +321,24 @@ type app struct {
 	lyricGlide     lyricGlide
 	lyricAt        int
 	lyricTrack     int64
-	queueList      *ui.ListElement[int, int]
-	queueAt        int // the row of the queue pane last scrolled to, -1 while it is hidden
-	comments       commentState
-	tabCount       rollState // the count on the comments' tab, as it rolls
+	// npTick counts the frames Now Playing shows while the song plays: the
+	// stage's words move with it, and so do the words of the line the lyrics
+	// light. The view is built once, so a position read as it builds would
+	// stay where it was (songFrames).
+	npTick *ui.Signal[int]
+	// songChain numbers the view that last started the chain of frames that
+	// follows the song: a chain the engine still holds stops when its number
+	// is no longer this one (songFrames).
+	songChain int
+	// lyricCur is the line being sung, and lyricLag how far the lines are
+	// held back from it as they glide: the two the lyrics follow as the song
+	// moves, rather than the pane being built again.
+	lyricCur  *ui.Signal[int]
+	lyricLag  *ui.Signal[float32]
+	queueList *ui.ListElement[int, int]
+	queueAt   int // the row of the queue pane last scrolled to, -1 while it is hidden
+	comments  commentState
+	tabCount  rollState // the count on the comments' tab, as it rolls
 
 	fmMode        int    // the FM mode chosen, in fmModes
 	radioStarting string // the radio asked for its first songs, or ""
@@ -439,6 +453,18 @@ func (a *app) touchShell() {
 	a.shellSig.Set(a.shellSig.Peek() + 1)
 }
 
+// playingTrack is what plays, read as the window's own parts read it. A page
+// is not made again when the song changes — the player says so through
+// touchShell, which the page does not follow — so what a row of a list marks
+// as playing has to read the signal itself, or it goes on marking the song
+// the page was built with.
+func (a *app) playingTrack() *netease.Track {
+	if a.shellSig != nil {
+		a.shellSig.Get()
+	}
+	return a.pl.Current()
+}
+
 func (a *app) redraw() {
 	// The player tells nobody when its state changes: the app reads it
 	// whenever it draws, and the views follow the copy here.
@@ -507,6 +533,9 @@ func (a *app) initSignals() {
 	a.histSheet.open = ui.NewSignal(false)
 	a.stageMenuOpen = ui.NewSignal(false)
 	a.npZoom = ui.NewSignal(mobile.Zoom{})
+	a.npTick = ui.NewSignal(0)
+	a.lyricCur = ui.NewSignal(-1)
+	a.lyricLag = ui.NewSignal(float32(0))
 	a.playing = ui.NewSignal(false)
 	a.volume = ui.NewSignal(float64(0))
 	a.volumeOpen = ui.NewSignal(false)

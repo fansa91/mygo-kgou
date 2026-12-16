@@ -173,18 +173,33 @@ func (a *app) shortcuts() {
 		a.setNowPlaying(false)
 		a.searchBox.Focus()
 	})
-	if a.nowPlaying {
-		ui.Shortcut(0, ui.KeyEscape, func() { a.setNowPlaying(false) })
-		// ⌘ and a number choose Now Playing's tab of that place.
-		if a.pl.Current() != nil {
-			for i, t := range a.npTabs() {
-				ui.Shortcut(ui.Cmd, ui.Key1+ui.Key(i), func() { a.choosePane(t.pane) })
-			}
+	// The window is built once, long before anything plays or Now Playing
+	// opens, so which key does what is read as it is pressed, not as the
+	// window was built: Escape was registered only for the state the window
+	// opened in, and closed nothing once the player was open.
+	ui.Shortcut(0, ui.KeyEscape, func() {
+		if a.nowPlaying {
+			a.setNowPlaying(false)
+			return
 		}
-	} else if a.phone {
-		// Android's system back is Escape: it pops the page, as the
-		// bar's back button does. Now Playing takes it while it is open.
-		ui.Shortcut(0, ui.KeyEscape, a.back)
+		// Android's system back is Escape: it pops the page, as the bar's
+		// back button does. Now Playing takes it while it is open.
+		if a.phone {
+			a.back()
+		}
+	})
+	// ⌘ and a number choose Now Playing's tab of that place. Which tabs
+	// there are depends on what plays, so they too are read as it is pressed.
+	for i := range 5 {
+		ui.Shortcut(ui.Cmd, ui.Key1+ui.Key(i), func() {
+			if !a.nowPlaying || a.pl.Current() == nil {
+				return
+			}
+			tabs := a.npTabs()
+			if i < len(tabs) {
+				a.choosePane(tabs[i].pane)
+			}
+		})
 	}
 }
 

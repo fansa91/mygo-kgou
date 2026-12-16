@@ -516,7 +516,6 @@ func (a *app) playlistActions(pl *netease.Playlist) {
 func (a *app) trackRows(tracks []netease.Track, covers bool, header func(), footer ...func()) {
 	c := ui.Current()
 	p := a.pal
-	cur := a.pl.Current()
 	// A song's menu can take it out of the playlist it is listed in.
 	var pid int64
 	if a.route.page == pagePlaylist {
@@ -560,7 +559,13 @@ func (a *app) trackRows(tracks []netease.Track, covers bool, header func(), foot
 		}
 		i--
 		tr := &tracks[i]
-		playing := cur != nil && cur.ID == tr.ID
+		// The page is not made again when the song changes, so the mark on
+		// the row that plays follows what plays as the window's own parts
+		// do: read as a signal, not as the page was built.
+		playing := func() bool {
+			cur := a.playingTrack()
+			return cur != nil && cur.ID == tr.ID
+		}
 		selecting := a.selecting
 		checked := selecting && a.selected[tr.ID] != nil
 
@@ -581,7 +586,7 @@ func (a *app) trackRows(tracks []netease.Track, covers bool, header func(), foot
 			row.Style(
 				style.Background(func() style.Color {
 					switch {
-					case playing:
+					case playing():
 						return p.accent.Alpha(0.09)
 					case checked:
 						return p.accent.Alpha(0.05)
@@ -605,7 +610,7 @@ func (a *app) trackRows(tracks []netease.Track, covers bool, header func(), foot
 					// pointer, and to the bars while the song plays.
 					ui.Dynamic(func() {
 						switch {
-						case playing:
+						case playing():
 							a.nowPlayingBars()
 						case hovered.Get() && tr.Playable():
 							ui.Icon(iconPlay).Style(style.Width(13), style.Height(13), style.TextColor(p.text))
@@ -618,15 +623,19 @@ func (a *app) trackRows(tracks []netease.Track, covers bool, header func(), foot
 					a.cover(tr.Album.PicURL, 96, 38, 6)
 				}
 				ui.Column().Style(style.Grow(3), style.Basis(0), style.MinWidth(0), style.Gap(3)).Children(func() {
-					name := p.text
-					if playing {
-						name = p.accent
-					}
-					spans := []ui.Span{{Text: tr.Name, Style: style.Of(style.FontWeight(500), style.TextColor(name))}}
-					if len(tr.Alias) > 0 {
-						spans = append(spans, ui.Span{Text: "（" + tr.Alias[0] + "）", Style: style.TextColor(p.faint)})
-					}
-					ui.Spans(spans).Style(style.FontSize(14), style.SingleLine(true))
+					// The name of the song that plays is drawn in the accent:
+					// read again as the song changes, like the mark beside it.
+					ui.Dynamic(func() {
+						name := p.text
+						if playing() {
+							name = p.accent
+						}
+						spans := []ui.Span{{Text: tr.Name, Style: style.Of(style.FontWeight(500), style.TextColor(name))}}
+						if len(tr.Alias) > 0 {
+							spans = append(spans, ui.Span{Text: "（" + tr.Alias[0] + "）", Style: style.TextColor(p.faint)})
+						}
+						ui.Spans(spans).Style(style.FontSize(14), style.SingleLine(true))
+					})
 					ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 						if tr.VIP || !tr.Playable() {
 							vipTag(p.accent, "VIP")
