@@ -3,6 +3,7 @@ package kugou
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // The values these tests hold were computed from KuGouMusicApi's own
@@ -257,9 +258,14 @@ func TestPlaylistFileReadsLengthAndCover(t *testing.T) {
 // The 概念版 sells two subscriptions, and an account may hold both: each is
 // kept with the day it ends rather than merged into one.
 func TestProductsKeepTheirOwnDays(t *testing.T) {
+	// The days are counted from now rather than written down, so that this
+	// keeps testing how a product's day is read instead of going red on the
+	// day after it was written.
+	soon := time.Now().Add(24 * time.Hour).Format("2006-01-02 15:04:05")
+	later := time.Now().Add(48 * time.Hour).Format("2006-01-02 15:04:05")
 	got := []Product{
-		{Type: "svip", End: "2026-12-13 16:44:46"},
-		{Type: "tvip", End: "2026-12-14 15:51:51"},
+		{Type: "svip", End: soon},
+		{Type: "tvip", End: later},
 	}
 	if got[0].Name() != "超级会员" || got[1].Name() != "豪华会员" {
 		t.Fatalf("names = %q, %q", got[0].Name(), got[1].Name())
