@@ -108,9 +108,11 @@ type app struct {
 	savingPl     map[int64]bool     // the playlists whose saving or its end is on its way
 	recPlaylists []netease.Playlist // the day's playlists picked for the listener
 	login        loginState
-	// npOpened says Now Playing has shown at least once: a layer that never
-	// opened is not on its way out, whatever the phase says (setNowPlaying).
+	// npOpened says Now Playing has shown at least once, and npLeaving that
+	// it was open and is on its way out: only a player that was open shows
+	// while it closes, whatever the phase says (setNowPlaying).
 	npOpened    bool
+	npLeaving   bool
 	accountOpen *ui.Signal[bool] // the dropdown of the account row shows
 	naming      nameDialog       // the name of a playlist asked for
 	deleting    deleteDialog     // whether to delete a playlist, asked
@@ -303,6 +305,7 @@ type app struct {
 	npSig          *ui.Signal[npPhase]     // Now Playing opens or closes: the layer and the pages follow it
 	npOpen         bool                    // Now Playing as it last showed: open or not
 	npRest         bool                    // whether its open/close animation has come to rest
+	npSettling     bool                    // its coming to rest is already asked for (npState)
 	navHidden      bool                    // whether a tab's own page hides the system title bar
 	navRoute       route                   // the route that state was last set for
 	npChangedAt    time.Time               // when it last opened or closed
@@ -321,6 +324,11 @@ type app struct {
 	lyricGlide     lyricGlide
 	lyricAt        int
 	lyricTrack     int64
+	// pixelScale is how many device pixels a DIP is, as the lyrics pane last
+	// painted: the glide holds the lines back by a lag rounded to whole
+	// device pixels, which is what lets the engine move what it painted
+	// rather than paint the column anew (snapLag).
+	pixelScale float32
 	// npTick counts the frames Now Playing shows while the song plays: the
 	// stage's words move with it, and so do the words of the line the lyrics
 	// light. The view is built once, so a position read as it builds would
@@ -330,11 +338,9 @@ type app struct {
 	// follows the song: a chain the engine still holds stops when its number
 	// is no longer this one (songFrames).
 	songChain int
-	// lyricCur is the line being sung, and lyricLag how far the lines are
-	// held back from it as they glide: the two the lyrics follow as the song
+	// lyricCur is the line being sung: what the lyrics follow as the song
 	// moves, rather than the pane being built again.
 	lyricCur  *ui.Signal[int]
-	lyricLag  *ui.Signal[float32]
 	queueList *ui.ListElement[int, int]
 	queueAt   int // the row of the queue pane last scrolled to, -1 while it is hidden
 	comments  commentState
@@ -366,9 +372,14 @@ type app struct {
 	volume     *ui.Signal[float64]
 	volumeOpen *ui.Signal[bool] // the volume popover of the player bar shows
 	mutedFrom  float64
-	// tick is the millisecond the clock labels were made at: it moves on as
-	// each second of the track begins, and what shows the times follows it.
+	// tick is the count of seconds the clock has advanced while the song
+	// plays: what shows the times reads it, so a label made once follows the
+	// position as each second begins (tickTimes, timeLabel).
 	tick *ui.Signal[int64]
+	// tickChain is the generation of the clock's chain of Afters. A change
+	// of playing, or a view made again, retires the chain before starting
+	// another, so a song playing a long while keeps just one clock.
+	tickChain int
 
 	rowBars barState
 	// underTop and underBottom say whether the page has content under its
@@ -535,12 +546,11 @@ func (a *app) initSignals() {
 	a.npZoom = ui.NewSignal(mobile.Zoom{})
 	a.npTick = ui.NewSignal(0)
 	a.lyricCur = ui.NewSignal(-1)
-	a.lyricLag = ui.NewSignal(float32(0))
 	a.playing = ui.NewSignal(false)
 	a.volume = ui.NewSignal(float64(0))
 	a.volumeOpen = ui.NewSignal(false)
 	a.accountOpen = ui.NewSignal(false)
-	a.tick = ui.NewSignal(time.Now().UnixMilli())
+	a.tick = ui.NewSignal(int64(0))
 }
 
 // Run runs the app until it quits.

@@ -179,17 +179,79 @@ func drawSmoke(p *ui.Painter, x, y float32, now time.Time, loud float32, color s
 	}
 }
 
-// tickTimes shows the times of the track again as the next second of it
-// begins: the labels read the clock of a.tick, which is set here.
+// timeLabel is a time of the track that follows the clock. The 1.0 view is
+// built once, so clock(pl.Position()) written straight into a text would be
+// the position at build time, for good. A label made here reads a.tick too,
+// which the clock advances as each second begins, so mygo paints it again
+// then with the position it reads now. The position is read on every paint,
+// not captured when the label is made, so a seek between seconds shows too.
+func (a *app) timeLabel(at func() time.Duration) func() string {
+	return func() string {
+		a.tick.Get()
+		return clock(at())
+	}
+}
+
+// negativeTimeLabel is the time left, with the minus that tells it from the
+// elapsed time beside it. While the track loads it says so instead, and a
+// resume of playback repaints it as the clock moves on.
+func (a *app) negativeTimeLabel(at func() time.Duration) func() string {
+	return func() string {
+		a.tick.Get()
+		if a.pl.Loading() {
+			return "正在缓冲…"
+		}
+		return "-" + clock(at())
+	}
+}
+
+// timeAndDurationLabel is "elapsed / total" on one line, following the
+// clock for the same reason as timeLabel.
+func (a *app) timeAndDurationLabel(at func() time.Duration, total func() time.Duration) func() string {
+	return func() string {
+		a.tick.Get()
+		return clock(at()) + " / " + clock(total())
+	}
+}
+
+// tickTimes keeps the clock advancing while a song plays, once at each
+// second of the track: the labels that read a.tick are painted again as it
+// changes. It is a chain of one-shot Afters, not a frame loop — a still
+// second costs nothing — and one kept waiting at a pause. Each change of
+// playing, or a view built again, starts a fresh chain with a new number;
+// a chain that finds its number stale stops, so none piles up.
 func (a *app) tickTimes() {
 	c := ui.Current()
-	if a.pl.Playing() && a.pl.Ready() {
+	// step takes its generation as a value: each After captures the chain
+	// it belongs to. If a resume rewrote a shared `chain` variable instead,
+	// an old After still waiting would see the new number and fire as well,
+	// leaving two chains advancing the clock together after a quick
+	// pause/resume. Passing the number keeps each chain checking its own.
+	var step func(chain int)
+	step = func(chain int) {
+		if chain != a.tickChain || a.pl == nil || !a.pl.Playing() {
+			return
+		}
 		pos := a.pl.Position()
 		c.After(time.Second-pos%time.Second+10*time.Millisecond, func() {
-			a.tick.Set(time.Now().UnixMilli())
-			a.redraw()
+			if chain != a.tickChain || !a.pl.Playing() {
+				return
+			}
+			a.tick.Set(a.tick.Peek() + 1)
+			step(chain)
 		})
 	}
+	// The watch runs as it is made, so a song already playing starts its
+	// clock at once. Each resume retires any chain a quick pause left waiting
+	// and starts one fresh; a pause lets the outstanding After lapse on its
+	// own, since it stops when it finds the song no longer playing.
+	ui.Watch(a.playing.Get, func(on, _ bool) {
+		if !on {
+			return
+		}
+		a.tickChain++
+		step(a.tickChain)
+	})
 }
 
 // volumeButton is the speaker, which opens the volume in a popover above
@@ -424,7 +486,6 @@ func (a *app) playerBarOf() {
 	p := a.pal
 	pl := a.pl
 	tr := pl.Current()
-	a.tickTimes()
 	if a.picked.id != 0 && (tr == nil || tr.ID != a.picked.id || pl.Playing()) {
 		// Played, or gone: it says what it is again.
 		a.picked = pickedUp{}
@@ -493,9 +554,9 @@ func (a *app) playerBarOf() {
 		ui.Column().Style(style.Width(440), style.Shrink(1), style.MinWidth(300), style.Gap(0), style.Align(style.Stretch)).Children(func() {
 			a.transport(p.text, p.muted, p.accent, 18)
 			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Margin(-4, 0, 0, 0)).Children(func() {
-				ui.Text(clock(pl.Position())).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(p.faint), style.Width(34), style.TextAlign(style.End))
+				ui.Text(a.timeLabel(pl.Position)).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(p.faint), style.Width(34), style.TextAlign(style.End))
 				a.scrubber(&a.barScrub, p.press, p.text.Alpha(0.75), 14, p.accent).Style(style.Grow(1))
-				ui.Text(clock(pl.Duration())).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(p.faint), style.Width(34))
+				ui.Text(a.timeLabel(pl.Duration)).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(p.faint), style.Width(34))
 			})
 		})
 

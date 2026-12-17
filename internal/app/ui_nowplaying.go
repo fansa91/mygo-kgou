@@ -45,15 +45,22 @@ type npPhase struct {
 // Closing one that is already closed takes settled back to false, which on its
 // own reads as "on its way out": the layer builds and shows the whole of Now
 // Playing until a spring says otherwise. Every page opened closes it first, so
-// that was a player rising over each page. npOpened is what the layer goes by
-// instead — one that never opened is invisible whatever settled says.
+// that was a player rising over each page — and once the listener had opened
+// the player for real, over every page after that too. npLeaving is what the
+// layer goes by instead: only a player that was open is on its way out, so
+// closing one that is already closed shows nothing.
+//
+// The phase still changes, though: a page opened is built again as it is
+// shown, and the player bar under it with what plays by then.
 func (a *app) setNowPlaying(on bool) {
 	a.nowPlaying = on
 	if a.npSig == nil {
 		return
 	}
 	if on {
-		a.npOpened = true
+		a.npOpened, a.npLeaving = true, false
+	} else {
+		a.npLeaving = a.npSig.Peek().open
 	}
 	phase := npPhase{open: on}
 	if a.npSig.Peek() == phase {
@@ -189,6 +196,7 @@ func (a *app) settleNowPlaying() {
 	if a.npSig == nil {
 		return
 	}
+	a.npLeaving = false
 	phase := a.npSig.Peek()
 	if phase.settled {
 		return
@@ -217,10 +225,11 @@ func (a *app) nowPlayingLayer() {
 		}, func(npKey) {
 			a.npState()
 			layer := ui.Box().Key("now-playing-layer").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0),
-				// Closed and at rest, or never opened at all: nothing to
+				// Closed and at rest, or not on its way out: nothing to
 				// paint, the window under it showing through.
 				mygostyle.Dynamic(func() mygostyle.Attr {
-					if ph := a.npSig.Get(); !ph.open && (ph.settled || !a.npOpened) {
+					ph := a.npSig.Get()
+					if !ph.open && (ph.settled || !a.npLeaving) {
 						return mygostyle.Of(mygostyle.Invisible(true))
 					}
 					return mygostyle.Of()
@@ -236,7 +245,7 @@ func (a *app) nowPlayingLayer() {
 			// again as they do.
 			ui.Show(func() bool {
 				ph := a.npSig.Get()
-				return (ph.open || (!ph.settled && a.npOpened)) && a.pl.Current() != nil
+				return (ph.open || (!ph.settled && a.npLeaving)) && a.pl.Current() != nil
 			}, func() { a.nowPlayingView() })
 			ui.Watch(func() bool {
 				ph := a.npSig.Get()
@@ -400,9 +409,7 @@ func (a *app) stepLyrics() {
 			a.lyricCur.Set(cur)
 		}
 	}
-	if lag := a.lyricGlide.step(a.lyricScroll); lag != a.lyricLag.Peek() {
-		a.lyricLag.Set(lag)
-	}
+	a.lyricGlide.step(a.lyricScroll, a.pixelScale)
 }
 
 // npSheet is what the phone's sheets over Now Playing are painted in, the
@@ -601,15 +608,11 @@ func (a *app) nowPlayingBody(tr *netease.Track, art *artwork, accent mygostyle.C
 				// As tall with the quality's badge as without it: the badge goes
 				// while the next song loads, and the column would move with it.
 				ui.Row().Style(mygostyle.Height(16), mygostyle.Align(mygostyle.Center)).Children(func() {
-					ui.Text(clock(pl.Position())).Style(mygostyle.FontSize(11), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
+					ui.Text(a.timeLabel(pl.Position)).Style(mygostyle.FontSize(11), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
 					ui.Spacer()
 					qualityBadge(pl.Stream())
 					ui.Spacer()
-					status := "-" + clock(pl.Duration()-pl.Position())
-					if pl.Loading() {
-						status = "正在缓冲…"
-					}
-					ui.Text(status).Style(mygostyle.FontSize(11), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
+					ui.Text(a.negativeTimeLabel(func() time.Duration { return pl.Duration() - pl.Position() })).Style(mygostyle.FontSize(11), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
 				})
 				ui.Box().Style(mygostyle.Margin(14, 0, 18, 0)).Children(func() {
 					a.transport(white, white.Alpha(0.45), accent, 28)
@@ -774,15 +777,11 @@ func (a *app) npCoverControls(tr *netease.Track, accent mygostyle.Color) {
 	})
 	a.scrubber(&a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 16, accent.Mix(white, 0.35))
 	ui.Row().Style(mygostyle.Height(16), mygostyle.Align(mygostyle.Center)).Children(func() {
-		ui.Text(clock(pl.Position())).Style(mygostyle.FontSize(11), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
+		ui.Text(a.timeLabel(pl.Position)).Style(mygostyle.FontSize(11), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
 		ui.Spacer()
 		qualityBadge(pl.Stream())
 		ui.Spacer()
-		status := "-" + clock(pl.Duration()-pl.Position())
-		if pl.Loading() {
-			status = "正在缓冲…"
-		}
-		ui.Text(status).Style(mygostyle.FontSize(11), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
+		ui.Text(a.negativeTimeLabel(func() time.Duration { return pl.Duration() - pl.Position() })).Style(mygostyle.FontSize(11), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
 	})
 	ui.Box().Style(mygostyle.Margin(14, 0, 10, 0)).Children(func() {
 		a.transport(white, white.Alpha(0.45), accent, 28)
@@ -1104,11 +1103,11 @@ func (a *app) stageBar(tr *netease.Track, art *artwork, accent mygostyle.Color) 
 		ui.Column().Style(mygostyle.Padding(0, x, padBottom, x), mygostyle.Gap(10)).Children(func() {
 			a.scrubber(&a.npScrub, white.Alpha(0.18), white.Alpha(0.9), 14, accent.Mix(white, 0.35))
 			ui.Row().Style(mygostyle.Gap(14), mygostyle.Align(mygostyle.Center)).Children(func() {
-				ui.Text(clock(pl.Position())).Style(mygostyle.FontSize(11.5), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
+				ui.Text(a.timeLabel(pl.Position)).Style(mygostyle.FontSize(11.5), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
 				ui.Row().Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.Justify(mygostyle.Center)).Children(func() {
 					a.transport(white, white.Alpha(0.45), white, 22)
 				})
-				ui.Text(clock(pl.Duration())).Style(mygostyle.FontSize(11.5), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
+				ui.Text(a.timeLabel(pl.Duration)).Style(mygostyle.FontSize(11.5), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
 			})
 		})
 		return
@@ -1133,7 +1132,7 @@ func (a *app) stageBar(tr *netease.Track, art *artwork, accent mygostyle.Color) 
 			})
 			a.transport(white, white.Alpha(0.45), white, 22)
 			ui.Row().Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.MinWidth(0), mygostyle.Justify(mygostyle.End)).Children(func() {
-				ui.Text(clock(pl.Position())+" / "+clock(pl.Duration())).Style(mygostyle.FontSize(11.5), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
+				ui.Text(a.timeAndDurationLabel(pl.Position, pl.Duration)).Style(mygostyle.FontSize(11.5), mygostyle.FontFeatures("tnum"), mygostyle.TextColor(white.Alpha(0.5)))
 			})
 		})
 	})
@@ -1209,7 +1208,6 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) {
 		// A new song starts at its first line: a fresh state, bound to the
 		// list that shows the new lyrics, scrolls it to the start.
 		a.lyricScroll, a.lyricGlide = ui.NewScrollState(), lyricGlide{}
-		ui.Current().After(0, func() { a.lyricLag.Set(0) })
 	}
 
 	// Whether any line of this song carries a translation or a reading of
@@ -1264,6 +1262,9 @@ func (a *app) lyricsPane(tr *netease.Track, h float32) {
 	})
 
 	scroll := ui.ScrollView().Key("lyrics").Style(mygostyle.Grow(1), mygostyle.Padding(0, 8, h*0.5, 0)).TrackScroll(a.lyricScroll)
+	// How many device pixels a DIP is here, which the glide rounds its lag
+	// to: read as the pane paints, which is the one place the painter knows.
+	scroll.Draw(func(p *ui.Painter, _ ui.Rect) { a.pixelScale = p.Scale() })
 	dim, quiet := a.quietShown(scroll, tr, lines, loaded)
 	// Under the hot comment it is gone, not drawn faint.
 	scroll = quietUnder(scroll, dim)
@@ -1291,17 +1292,19 @@ type linesStyle struct {
 
 // timedLines fills scroll with lines that follow the track playing: the line
 // at cur lit, and brought to a third of the way down once it changes, but none
-// with cur -1 before the first; a click on one seeks to it. The lines are held
-// back by lyricLag, how far the glide to the line lit has still to go
-// (lyricGlide), and the line lit follows lyricCur: both move as the song does,
-// so neither is read once as the pane is built. foot, if set, follows the
-// lines.
+// with cur -1 before the first; a click on one seeks to it. The glide to the
+// line lit steps the scroll offset (lyricGlide), and the line lit follows
+// lyricCur: both move as the song does, so neither is read once as the pane is
+// built. foot, if set, follows the lines.
 func (a *app) timedLines(scroll ui.Element, lines []lyrics.Line, cur int, st linesStyle, showTranslation bool, foot func()) {
 	c := ui.Current()
 	pl := a.pl
 	var rows []ui.Element
 	scroll.Children(func() {
-		ui.Column().Style(mygostyle.Gap(6), mygostyle.Y(func() float32 { return -a.lyricLag.Get() })).Children(func() {
+		// No pose on the column: the glide moves the scroll offset itself,
+		// which is what lets the engine move what it painted rather than
+		// paint every line again (lyricGlide).
+		ui.Column().Style(mygostyle.Gap(6)).Children(func() {
 			for i, l := range lines {
 				line := ui.ButtonBase().Key(i).Style(mygostyle.Direction(mygostyle.Vertical), mygostyle.Align(mygostyle.Start), mygostyle.Padding(10, 12), mygostyle.Radius(12), mygostyle.Gap(6)).FocusRing(false).Label(l.Text)
 				// The line sung stands out; the pointer marks the one under
@@ -1405,24 +1408,27 @@ func (a *app) glideToLine(scroll ui.Element, rows []ui.Element, cur int, tries i
 }
 
 // lyricGlide scrolls the lyrics to the line sung, as a critically damped
-// spring, as ScrollTo's would. ScrollTo moves the offset in every frame,
-// and MyGo builds the view again in the frame after each that moved it,
-// and its spring creeps over the last pixel for half a second: with a line
-// following another every second or two, most of a song. So the offset
-// goes to the line at once, in one frame, and the lines are held back by
-// what the glide has still to go, its lag, which settles to nothing within
-// half a pixel.
+// spring, as ScrollTo's own animation would — but stepping the offset itself
+// rather than holding the lines back with a pose.
+//
+// The offset is where the engine knows to move what it painted last frame
+// instead of painting it again, and only when it moves by whole device
+// pixels. Held back by a pose instead, every frame of the glide carried a
+// transform, which rules that out for the whole column: sixty times a second
+// it painted every line of the lyrics again, which is what made them stutter
+// as they scrolled. So the glide steps the offset, rounded to the pixel.
 type lyricGlide struct {
 	on bool
 	// The lag t after start: (a + b·t)·e^(−ωt), in DIPs.
 	a, b  float64
 	start time.Time
-	// The offset it goes to, set in the next frame (pending), with the lag
-	// that holds the lines back from it: the layout of the frame that
-	// chose it takes the offset too, the lines built without the lag.
-	target  float32
-	pending bool
-	set     float32 // the offset it set
+	// The offset it goes to, and the one it last set: an offset that is no
+	// longer the one it set is the listener's, who took over.
+	target float32
+	set    float32
+	// stepping says step is setting the offset itself, which write reports
+	// back: without it the glide would take its own move for the listener's.
+	stepping bool
 }
 
 // lyricOmega is the spring's ω: a line or two away, it comes within half a
@@ -1439,42 +1445,48 @@ func (g *lyricGlide) at(now time.Time) (lag, v float64) {
 	return (g.a + g.b*t) * e, (g.b - lyricOmega*(g.a+g.b*t)) * e
 }
 
-// methods now; the frames it asks for have to come from ui.OnFrame, and the
-// lines take their lag from a signal, as the view runs once.
-// to scrolls s to target from the next frame, gliding from where it
-// shows, at the speed it went if it was on its way.
+// to glides s to target from where it shows, at the speed it went if it was
+// on its way.
 func (g *lyricGlide) to(s *ui.ScrollState, target float32) {
 	c := ui.Current()
 	now := c.Now()
 	lag, v := g.at(now)
 	shown := float64(s.Y()) + lag
-	g.target, g.set, g.pending = target, target, false
+	g.target, g.set = target, target
 	g.on = !c.Preferences().ReduceMotion
 	g.start, g.a = now, shown-float64(target)
 	g.b = v + lyricOmega*g.a
 	s.ScrollTo(0, target)
 }
 
-// step returns the lag of the lines in this frame, and asks for the next
-// while there is one. The listener scrolling stops the glide where it
-// shows.
-func (g *lyricGlide) step(s *ui.ScrollState) float32 {
+// step moves s along the glide and says whether it still has far to go. The
+// offset is rounded to whole device pixels, which is what lets the engine
+// move what it painted rather than paint the column anew.
+func (g *lyricGlide) step(s *ui.ScrollState, scale float32) bool {
 	c := ui.Current()
 	if !g.on {
-		return 0
+		return false
+	}
+	if y := s.Y(); y != g.set && !g.stepping {
+		// The listener took over: the glide stops where they put it.
+		g.on = false
+		return false
 	}
 	lag, v := g.at(c.Now())
-	if y := s.Y(); y != g.set {
-		// The listener took over: the offset takes what showed.
-		s.ScrollTo(0, max(0, min(y+float32(lag), s.MaxY())))
-		g.on = false
-		return 0
-	}
 	if math.Abs(lag) < 0.5 && math.Abs(v) < 20 {
 		g.on = false
-		return 0
+		return false
 	}
-	return float32(lag)
+	shown := g.target + float32(lag)
+	if scale > 0 {
+		shown = float32(math.Round(float64(shown*scale))) / scale
+	}
+	shown = max(0, min(shown, s.MaxY()))
+	g.stepping = true
+	s.ScrollTo(0, shown)
+	g.set = shown
+	g.stepping = false
+	return true
 }
 
 // queuePane lists the whole queue in play order, the track playing marked

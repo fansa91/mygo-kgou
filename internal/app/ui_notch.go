@@ -378,12 +378,19 @@ func (n *notch) view() {
 		if w < 1 || h < 1 {
 			return
 		}
+		// Going away, the shape shrinks past the housing to nothing: over a
+		// menu bar without a notch, or when a greeting ends. Fade the black
+		// with the shrink, or it stays solid to the last frame and blinks
+		// straight to clear. From w0 up it is the notch itself and stays
+		// solid — closing the player back to the housing keeps its black —
+		// and only the shrink into nothing fades.
+		presence := min(1, w/max(1, n.w0))
 		flare, foot := 6+8*open, 10+18*open
 		path := shape(r.X+cx, w, h, flare, foot)
 		if open > 0.05 {
-			p.Shadow(ui.Rect{X: r.X + cx - w/2, Y: r.Y + h - 40, W: w, H: 40}, foot, 0, 14, 30, -6, style.RGBA(0, 0, 0, 0.45*open))
+			p.Shadow(ui.Rect{X: r.X + cx - w/2, Y: r.Y + h - 40, W: w, H: 40}, foot, 0, 14, 30, -6, style.RGBA(0, 0, 0, 0.45*open*presence))
 		}
-		p.FillPath(path, style.RGB(0, 0, 0))
+		p.FillPath(path, style.RGBA(0, 0, 0, presence))
 		if !n.anW.Settled() || !n.anH.Settled() || !n.anOpen.Settled() {
 			p.RepaintNext()
 		}
@@ -486,9 +493,9 @@ func (n *notch) expanded(tr *netease.Track, open, left float32) {
 			n.levels(tr, 26, 22, 5)
 		})
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
-			ui.Text(clock(pl.Position())).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)), style.Width(30))
+			ui.Text(a.timeLabel(pl.Position)).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)), style.Width(30))
 			a.scrubber(&n.scrub, white.Alpha(0.18), white.Alpha(0.9), 14, style.Color{}).Style(style.Grow(1))
-			ui.Text("-"+clock(pl.Duration()-pl.Position())).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)), style.Width(34), style.TextAlign(style.End))
+			ui.Text(a.negativeTimeLabel(func() time.Duration { return pl.Duration() - pl.Position() })).Style(style.FontSize(10.5), style.FontFeatures("tnum"), style.TextColor(white.Alpha(0.5)), style.Width(34), style.TextAlign(style.End))
 		})
 		ui.Box().Style(style.Margin(-6, 0, 0, 0)).Children(func() {
 			a.transport(white, white.Alpha(0.4), white, 20)

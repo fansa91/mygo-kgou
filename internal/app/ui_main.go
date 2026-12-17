@@ -22,6 +22,9 @@ func (a *app) view() {
 	a.followAppearance()
 	a.layoutFromContext()
 	a.syncRoute()
+	// The clock is started once for the window, not by the bar: Now Playing
+	// covers the bar once it settles, and the times on it still have to move.
+	a.tickTimes()
 	a.initStack()
 	a.followStack()
 	a.npCoverState.initSlide()
@@ -121,6 +124,10 @@ func (a *app) syncRoute() {
 // Playing shows, and which appearance they are colored for. The view is built
 // once, so the palette read while building it would otherwise be the one the
 // window opened in for as long as it runs.
+//
+// It is the whole of Now Playing's phase, settling included: a page built
+// again as the player comes to rest is where it reads its place back, so
+// dropping the settle here lost the scroll of every page under it.
 type viewKey struct {
 	np   npPhase
 	dark bool

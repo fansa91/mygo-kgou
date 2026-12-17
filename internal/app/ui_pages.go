@@ -542,6 +542,9 @@ func (a *app) trackRows(tracks []netease.Track, covers bool, header func(), foot
 	for i := range rowAt {
 		rowAt[i] = i
 	}
+	// Track where the list shows in the app's state, which outlives this
+	// view: Now Playing rebuilds the page over the list, and without this a
+	// page shown again starts at the first row instead of the one left.
 	songList := ui.List(rowAt, func(i int) int { return i }, func(i int, _ ui.ListRow) {
 		if i == 0 {
 			ui.Column().Children(func() {
@@ -740,6 +743,7 @@ func (a *app) trackRows(tracks []netease.Track, covers bool, header func(), foot
 	if a.route.page == pageDaily {
 		songList.PullToRefresh(a.refresh, a.refreshPage)
 	}
+	songList.TrackScroll(a.trackList)
 	songList.Style(style.Grow(1), style.Padding(top+pageGap, a.listPad(), bottom+32, a.listPad())).ScrollbarInsets(style.Pad(top, 0, bottom, 0))
 }
 

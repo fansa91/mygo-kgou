@@ -133,3 +133,82 @@ func TestFirstUseFrames(t *testing.T) {
 	main.Frame()
 	save("pickup-bar", main)
 }
+
+// Going away, the black shape must fade as it shrinks, not stay solid to
+// the last frame and blink straight to clear. Sampling the housing through
+// the shrink, alpha steps down 255 -> mid -> 0 instead of 255 -> 0.
+func TestNotchFadesAsItShrinksAway(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	a.settings.Notch = true
+	a.settings.NotchVirtual = false
+	n := &notch{a: a, real: false, w0: 200, h0: 32, winW: notchOpenW + 60, winH: 240}
+	a.notch = n
+	a.pl.Cue([]netease.Track{{ID: 7, Name: "宝船", Duration: 200000}})
+	a.pl.Hold(0)
+	a.redraw()
+	n.open = true
+	tt := ui.NewTester(n.view, n.winW, n.winH)
+	tt.Advance(700 * time.Millisecond)
+	tt.Frame()
+
+	cx := int(n.winW / 2)
+	alphaAt := func() uint8 { return tt.Image().RGBAAt(cx, 4).A }
+	if got := alphaAt(); got != 255 {
+		t.Fatalf("expanded housing alpha = %d, want 255", got)
+	}
+
+	// Collapse to nothing, as over a menu bar with no notch and virtual off.
+	n.open = false
+	spring := ui.Animation{Spring: ui.SpringOptions{Duration: 520 * time.Millisecond, Bounce: 0.12}}
+	n.anOpen.Animate(0, spring)
+	n.anW.Animate(0, spring)
+	n.anH.Animate(0, spring)
+
+	sawMid := false // an alpha strictly between clear and solid
+	for i := 1; i <= 8; i++ {
+		tt.Advance(65 * time.Millisecond)
+		tt.Frame()
+		if al := alphaAt(); al > 0 && al < 255 {
+			sawMid = true
+		}
+	}
+	if !sawMid {
+		t.Error("the housing blinked from solid to clear: it never faded through a partial alpha")
+	}
+	if got := alphaAt(); got != 0 {
+		t.Errorf("gone housing alpha = %d, want 0", got)
+	}
+}
+
+// Collapsing the open player back to the housing (a real notch, a song
+// playing) is not going away: the little black notch stays solid. Only the
+// shrink past the housing to nothing fades.
+func TestNotchKeepsBlackWhenItOnlyCollapses(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	a.settings.Notch = true
+	n := &notch{a: a, real: true, w0: 200, h0: 32, winW: notchOpenW + 60, winH: 240}
+	a.notch = n
+	a.pl.Cue([]netease.Track{{ID: 7, Name: "宝船", Duration: 200000}})
+	a.pl.Hold(0)
+	a.redraw()
+	n.open = true
+	tt := ui.NewTester(n.view, n.winW, n.winH)
+	tt.Advance(700 * time.Millisecond)
+	tt.Frame()
+
+	n.open = false
+	spring := ui.Animation{Spring: ui.SpringOptions{Duration: 520 * time.Millisecond, Bounce: 0.12}}
+	n.anOpen.Animate(0, spring)
+	tw, th := n.target()
+	n.anW.Animate(tw, spring)
+	n.anH.Animate(th, spring)
+	tt.Advance(700 * time.Millisecond)
+	tt.Frame()
+
+	cx := int(n.winW / 2)
+	if got := tt.Image().RGBAAt(cx, 4).A; got != 255 {
+		t.Errorf("collapsed housing alpha = %d, want 255 (the notch stays black)", got)
+	}
+}
