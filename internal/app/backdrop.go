@@ -67,13 +67,24 @@ func fbm(p vec2) float {
 	return v
 }
 
+func fbm3(p vec2) float {
+	v := 0.0
+	amp := 0.5
+	for i := 0; i < 3; i++ {
+		v += amp * noise(p)
+		p = p*2.03 + vec2(1.7, 9.2)
+		amp *= 0.5
+	}
+	return v
+}
+
 func Fragment(dst vec4, pos vec2) vec4 {
 	size := rectSize()
 	uv := pos / size
 	p := pos / size.y * 2.4
 	t := Time
 	rise := vec2(0, t*0.1)
-	q := vec2(fbm(p+rise+vec2(0, t*0.04)), fbm(p+rise+vec2(5.2, 1.3)-vec2(t*0.05, 0)))
+	q := vec2(fbm3(p+rise+vec2(0, t*0.04)), fbm3(p+rise+vec2(5.2, 1.3)-vec2(t*0.05, 0)))
 	f := fbm(p + rise + 0.9*q)
 	// Broad banks of it, and the puffs within them.
 	bank := fbm(p*0.45 + rise*0.6 + vec2(3.7, 0))
@@ -95,14 +106,24 @@ func Fragment(dst vec4, pos vec2) vec4 {
 		glint := 0.5 + 0.5*sin(t*(1.5+2.0*h)+h*40.0)
 		c += vec3(0.75, 0.82, 1.0) * exp(-d*d) * glint * (0.25 + 0.3*m)
 	}
+	// The controls sit at the foot: fade the fog into shade under them.
+	c *= 1.0 - 0.32*smoothstep(0.55, 1.0, uv.y)
 	return vec4(c, 1)
 }
 `
 
 var fogShader = sync.OnceValue(func() *shader.Shader { return shader.MustCompile(fogSource) })
 
-// backdropFrame is how often the fog is painted while it moves.
-const backdropFrame = time.Second / 30
+// backdropFrame is how often the fog is painted while it moves, on a GPU.
+// Without one it is painted smaller and less often: the clouds are broad and
+// slow, so the difference does not show, and the CPU is not asked to keep up
+// with thirty frames a second for a background.
+const (
+	backdropFrame    = time.Second / 30
+	backdropCPUFrame = time.Second / 12
+	backdropGPUSpan  = 480 // longest side of the fog's canvas on a GPU
+	backdropCPUSpan  = 120 // the same without one
+)
 
 // backdropFade is how long another song's backdrop takes to fade in.
 const backdropFade = 700 * time.Millisecond
@@ -132,11 +153,7 @@ func (a *app) backdrop(art *artwork, tint style.Color) {
 		// The CPU, drawing the fog for want of a GPU, paints far fewer
 		// pixels, and those once a song: the fog stays still.
 		gpu := p.Accelerated()
-		div := float32(8)
-		if fog && gpu {
-			div = 2
-		}
-		cw, ch := int(r.W/div)+1, int(r.H/div)+1
+		cw, ch, frame := backdropCanvas(r.W, r.H, fog, gpu)
 		bd := &a.backdropCache
 		if bd.canvas != nil {
 			if w, h := bd.canvas.Size(); w != cw || h != ch {
@@ -144,18 +161,19 @@ func (a *app) backdrop(art *artwork, tint style.Color) {
 			}
 		}
 		now := p.Now()
-		if bd.canvas != nil && (bd.art != art || bd.tint != tint) {
-			// Another song: the last one's stays as it was, fading out.
+		if bd.canvas != nil && (bd.art != art || bd.tint != tint || bd.fog != fog) {
+			// Another song, or fog switched on or off: the last backdrop
+			// stays as it was, fading out under the new one.
 			bd.canvas, bd.before, bd.fadeAt = bd.before, bd.canvas, now
 		}
 		// The fog drifts only once the player has settled: during its rise
 		// the frames are busy moving the view, and a fog redrawn on each of
 		// them is what made opening it stutter. Until then the first frame's
 		// still backdrop stands, and the drift eases in when it comes to rest.
-		moving := fog && gpu && !still && a.npRest && a.npSwipe.offset.Peek().Y <= 0
+		moving := fog && !still && a.npRest && (a.npSwipe.offset == nil || a.npSwipe.offset.Peek().Y <= 0)
 		lv, live := pl.Levels()
 		moved := bd.step(now, pl.Playing() && moving, lv, live && moving)
-		due := now.Sub(bd.at) >= backdropFrame-2*time.Millisecond
+		due := now.Sub(bd.at) >= frame-2*time.Millisecond
 		if bd.canvas == nil || bd.art != art || bd.tint != tint || bd.fog != fog || moved && due {
 			if bd.canvas == nil {
 				bd.canvas = ui.NewCanvas(cw, ch)
@@ -183,9 +201,30 @@ func (a *app) backdrop(art *artwork, tint style.Color) {
 			}
 		}
 		if moved {
-			p.RepaintAfter(backdropFrame)
+			p.RepaintAfter(frame)
 		}
 	})
+}
+
+// backdropCanvas returns the size of the canvas the backdrop is painted into
+// and how often the fog may be painted again. Still backdrops are small and
+// painted once; fog is larger where a GPU draws it, and smaller and slower on
+// the CPU. Both fog canvases are capped so that a large window does not ask
+// for more pixels than the soft clouds show.
+func backdropCanvas(w, h float32, fog, gpu bool) (cw, ch int, frame time.Duration) {
+	div := float32(8)
+	if fog {
+		span := float32(backdropCPUSpan)
+		frame = backdropCPUFrame
+		if gpu {
+			span, frame = backdropGPUSpan, backdropFrame
+		}
+		div = max(w, h) / span
+		if div < 1 {
+			div = 1
+		}
+	}
+	return int(w/div) + 1, int(h/div) + 1, frame
 }
 
 // step moves the drift and the pulse on to now, and reports whether

@@ -381,7 +381,7 @@ func (a *app) settingsBody() {
 			row("进度条烟雾特效", "播放时进度条化作拖着烟雾的光点，随音乐起伏；会多用一些电量", func() {
 				a.settingSwitch("smoke", &s.Smoke, "进度条烟雾特效", false, a.changed)
 			})
-			row("烟雾背景", "播放页的背景化作封面色调的烟雾，缓缓升起，随低音起伏；仍在打磨，会多用一些电量", func() {
+			row("烟雾背景", "播放页的背景化作封面色调的烟雾，缓缓升起，随低音起伏；会多用一些电量", func() {
 				a.settingSwitch("fog", &s.Fog, "烟雾背景", false, a.changed)
 			})
 		})
