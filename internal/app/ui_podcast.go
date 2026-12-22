@@ -110,6 +110,9 @@ func (a *app) playProgram(d *podcastData, i int) {
 	}
 	if len(queue) > 0 {
 		a.pl.PlayQueue(queue, at)
+		// The bar and the sidebar say what plays at once, rather than when
+		// the stream opens and the player tells them.
+		a.touchShell()
 	}
 }
 

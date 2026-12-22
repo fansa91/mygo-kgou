@@ -198,3 +198,39 @@ func TestALikeMakesTheHeartAlone(t *testing.T) {
 		t.Errorf("unliking made %d nodes", made)
 	}
 }
+
+// Coming to rest after closing Now Playing makes no page again: the page is
+// built once as the player starts to leave, and stays built as the spring
+// settles. A settle that rebuilt it cost a long page a full remake and
+// layout hundreds of milliseconds after the close looked finished.
+func TestClosingNowPlayingSettlesWithoutRebuilding(t *testing.T) {
+	a, tt := longPlaylist(t, 200)
+	a.pl.Cue([]netease.Track{{ID: 9999, Name: "一张相片", Duration: 200000}})
+	tt.Frame()
+	a.setNowPlaying(true)
+	advanceFrames(tt, 700*time.Millisecond)
+	tt.Frame()
+	if !a.npSig.Peek().settled || !a.npSig.Peek().open {
+		t.Fatalf("Now Playing did not settle open: %+v", a.npSig.Peek())
+	}
+
+	a.setNowPlaying(false)
+	advanceFrames(tt, 100*time.Millisecond)
+	tt.Frame()
+	if a.pagesCovered() {
+		t.Fatal("the pages are still covered as it closes")
+	}
+	before := tt.Stats()
+	advanceFrames(tt, 700*time.Millisecond)
+	tt.Frame()
+	after := tt.Stats()
+	if made := after.Made - before.Made; made > 24 {
+		t.Errorf("settling the close made %d nodes: the page was built again", made)
+	}
+	if !a.npSig.Peek().settled {
+		t.Fatal("the close did not settle")
+	}
+	if !tt.HasText("第1首") {
+		t.Error("the page under the player does not show after it closed")
+	}
+}

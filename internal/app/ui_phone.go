@@ -132,47 +132,49 @@ func (a *app) phoneSelectTab(i int) {
 
 // phoneView builds the shell around the pages, above which Now Playing
 // rises. It is built instead of the sidebar-and-window layout on phones, and
-// built anew as the page changes or Now Playing covers it.
+// built anew as the appearance changes; its pages follow the route, and Now
+// Playing covering them is a ui.Show that does not rebuild them at rest.
 func (a *app) phoneView() {
 	c := ui.Current()
 	ui.DynamicOn(func() viewKey {
-		return viewKey{np: a.npSig.Get(), dark: c.Theme().Dark}
+		return viewKey{dark: c.Theme().Dark}
 	}, func(viewKey) {
 		a.refreshPalette()
 		// A view dragged down shows the page under it, so it is built while the
 		// finger holds it clear of the top; otherwise, settled over the pages,
 		// it leaves them unbuilt: they keep their scroll and cost nothing per
-		// frame.
-		npOpen, npSettled := a.npState()
-		if npOpen && npSettled && a.npSwipe.offset.Peek().Y <= 0 {
-			return
-		}
-		// The bar writes the destination it was tapped into selected; following
-		// it is what opens that destination's page. It is compared with the
-		// route as the tap lands, not as the view is made: a button on the page
-		// can open another tab's page, and that is not a tap on the bar.
-		selected := a.phoneTabOf(a.route)
-		barTab := ui.NewSignal(selected)
-		ui.Watch(barTab.Get, func(chosen, _ int) {
-			if chosen != a.phoneTabOf(a.route) {
-				a.phoneSelectTab(chosen)
-			}
-		})
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			// A tab's own page needs no title bar over it: the bar at the foot
-			// already says which tab shows, and the page starts with its own
-			// heading (the day's greeting, 发现音乐, the songs, the account).
-			// Only a page opened from one keeps the bar, for its way back.
-			ui.DynamicOn(a.pageSig.Get, func(r route) {
-				if !a.isPhoneTabRoot(r) {
-					a.phoneTop()
+		// frame. A Show rather than the key: coming to rest must not make the
+		// shell and pages again once they are uncovered.
+		ui.Show(func() bool { return !a.pagesCovered() }, func() {
+			// The bar writes the destination it was tapped into selected;
+			// following it is what opens that destination's page. It is
+			// compared with the route as the tap lands, not as the view is
+			// made: a button on the page can open another tab's page, and
+			// that is not a tap on the bar.
+			selected := a.phoneTabOf(a.route)
+			barTab := ui.NewSignal(selected)
+			ui.Watch(barTab.Get, func(chosen, _ int) {
+				if chosen != a.phoneTabOf(a.route) {
+					a.phoneSelectTab(chosen)
 				}
 			})
-			a.phonePages()
-			a.selectBarPhone()
-			a.phonePlayer()
-			mobile.BottomBar(barTab, phoneBarButtons...)
-			a.phoneBackToTop()
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+				// A tab's own page needs no title bar over it: the bar at the
+				// foot already says which tab shows, and the page starts with
+				// its own heading (the day's greeting, 发现音乐, the songs, the
+				// account). Only a page opened from one keeps the bar, for its
+				// way back.
+				ui.DynamicOn(a.pageSig.Get, func(r route) {
+					if !a.isPhoneTabRoot(r) {
+						a.phoneTop()
+					}
+				})
+				a.phonePages()
+				a.selectBarPhone()
+				a.phonePlayer()
+				mobile.BottomBar(barTab, phoneBarButtons...)
+				a.phoneBackToTop()
+			})
 		})
 	})
 }
@@ -264,11 +266,7 @@ func (a *app) phonePages() {
 // router is outside it (see view); only the system bar is omitted, while the
 // app's player and tabs remain inside every screen.
 func (a *app) phoneStackPage() {
-	ui.DynamicOn(a.npSig.Get, func(npPhase) {
-		npOpen, npSettled := a.npState()
-		if npOpen && npSettled && a.npSwipe.offset.Peek().Y <= 0 {
-			return
-		}
+	ui.Show(func() bool { return !a.pagesCovered() }, func() {
 		barTab := ui.NewSignal(a.phoneTabOf(a.route))
 		ui.Watch(barTab.Get, func(chosen, _ int) {
 			if chosen != a.phoneTabOf(a.route) {

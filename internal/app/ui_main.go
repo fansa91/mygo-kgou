@@ -25,6 +25,7 @@ func (a *app) view() {
 	// The clock is started once for the window, not by the bar: Now Playing
 	// covers the bar once it settles, and the times on it still have to move.
 	a.tickTimes()
+	a.followNowPlaying()
 	a.initStack()
 	a.followStack()
 	a.npCoverState.initSlide()
@@ -120,50 +121,46 @@ func (a *app) syncRoute() {
 	}
 }
 
-// viewKey is what has a window's pages and bars made again: which way Now
-// Playing shows, and which appearance they are colored for. The view is built
-// once, so the palette read while building it would otherwise be the one the
-// window opened in for as long as it runs.
-//
-// It is the whole of Now Playing's phase, settling included: a page built
-// again as the player comes to rest is where it reads its place back, so
-// dropping the settle here lost the scroll of every page under it.
+// viewKey is what a window's pages and bars are made again for: the appearance
+// they are colored for. The view is built once, so the palette read while
+// building it would otherwise be the one the window opened in for as long as
+// it runs. Now Playing covering the pages is a ui.Show inside, not part of the
+// key: it must not make a page again once the player has come to rest.
 type viewKey struct {
-	np   npPhase
 	dark bool
 }
 
 // desktopView is the window's sidebar and page, the layout a desktop and a
-// tablet keep. It is built anew as the page changes or Now Playing covers it.
+// tablet keep. It is built anew as the appearance changes, and its page as the
+// route does or Now Playing uncovers it.
 func (a *app) desktopView() {
 	c := ui.Current()
 	ui.DynamicOn(func() viewKey {
-		return viewKey{np: a.npSig.Get(), dark: c.Theme().Dark}
+		return viewKey{dark: c.Theme().Dark}
 	}, func(viewKey) {
 		p := a.refreshPalette()
-		npOpen, npSettled := a.npState()
-		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
-			if npOpen && npSettled {
-				// Covered by Now Playing: not built, which would cost each
-				// of its frames as much again as the stage itself. Where
-				// it is scrolled is the app's (pageScroll, navScroll,
-				// trackList), so it shows again as it was.
-				return
-			}
-			side := ui.Column().Style(s.Width(sidebarWidth))
-			if !c.Vibrancy().Get() {
-				side.Style(s.Background(p.sidebar))
-			}
-			side.Children(func() { a.sidebar() })
-			// Keyed, so that a popover of the sidebar opening or closing
-			// keeps what the page and its bars hold, their edges' fades.
-			ui.Box().Key("main").Style(s.Grow(1), s.Background(p.bg), s.BorderColor(p.hairline), s.BorderWidth(0, 0, 0, 1)).Children(func() {
-				a.content()
-				// The bars float over the page, which scrolls under them:
-				// positioned, they paint over it.
-				a.pageTop()
-				a.selectBar()
-				a.playerBar()
+		// Covered by Now Playing: not built, which would cost each of its
+		// frames as much again as the stage itself. Where it is scrolled is
+		// the app's (pageScroll, navScroll, trackList), so it shows again as
+		// it was. A Show rather than the key: settling into place must not
+		// make the pages again once they are uncovered.
+		ui.Show(func() bool { return !a.pagesCovered() }, func() {
+			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
+				side := ui.Column().Style(s.Width(sidebarWidth))
+				if !c.Vibrancy().Get() {
+					side.Style(s.Background(p.sidebar))
+				}
+				side.Children(func() { a.sidebar() })
+				// Keyed, so that a popover of the sidebar opening or closing
+				// keeps what the page and its bars hold, their edges' fades.
+				ui.Box().Key("main").Style(s.Grow(1), s.Background(p.bg), s.BorderColor(p.hairline), s.BorderWidth(0, 0, 0, 1)).Children(func() {
+					a.content()
+					// The bars float over the page, which scrolls under them:
+					// positioned, they paint over it.
+					a.pageTop()
+					a.selectBar()
+					a.playerBar()
+				})
 			})
 		})
 	})
@@ -554,7 +551,7 @@ func (a *app) pageTop() {
 	edge.Draw(func(*ui.Painter, ui.Rect) { a.markEdges() })
 	// The buttons follow what there is to go back to, which changes as pages
 	// are opened: the view itself is made once.
-	ui.DynamicOn(func() navKey { return navKey{len(a.history), len(a.forward)} }, func(n navKey) {
+	ui.DynamicOn(func() navKey { return navKey{len(a.history), len(a.forward), a.pageSig.Get()} }, func(n navKey) {
 		if n.back == 0 && n.forward == 0 {
 			return
 		}
@@ -587,6 +584,7 @@ type navListKey struct {
 // over a page follow it.
 type navKey struct {
 	back, forward int
+	r             route
 }
 
 // pageBody is what a page's body is built for: the route it shows, what has

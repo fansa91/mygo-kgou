@@ -39,8 +39,9 @@ type npPhase struct {
 }
 
 // setNowPlaying opens or closes Now Playing. The 1.0 view runs once, so the
-// layer over the pages and the pages it covers are built in a ui.DynamicOn
-// that follows npSig: the field alone would leave the last of them showing.
+// field alone would leave the layer over the pages showing as it was: the
+// layer follows npSig in a ui.DynamicOn, the pages a ui.Show, and the phase
+// work runs through followNowPlaying.
 //
 // Closing one that is already closed takes settled back to false, which on its
 // own reads as "on its way out": the layer builds and shows the whole of Now
@@ -50,8 +51,34 @@ type npPhase struct {
 // layer goes by instead: only a player that was open is on its way out, so
 // closing one that is already closed shows nothing.
 //
-// The phase still changes, though: a page opened is built again as it is
-// shown, and the player bar under it with what plays by then.
+// The phase still changes, though: a page opened is built as it is shown, and
+// the player bar under it with what plays by then.
+//
+// followNowPlaying runs the phase work once for the window and whenever the
+// phase changes. It is a Watch rather than part of a view that is built anew:
+// the pages under Now Playing and the shell around them stay built across
+// the phase, so nothing else would read the change.
+func (a *app) followNowPlaying() {
+	if a.npSig == nil {
+		return
+	}
+	ui.Watch(a.npSig.Get, func(_, _ npPhase) { a.npState() })
+}
+
+// pagesCovered reports whether Now Playing is open and at rest over the
+// pages, so that what is under it can be left unbuilt. On a phone a view
+// held clear of the top by a finger still shows the page beneath.
+func (a *app) pagesCovered() bool {
+	ph := a.npSig.Get()
+	if !ph.open || !ph.settled || a.pl.Current() == nil || !a.nowPlaying {
+		return false
+	}
+	if a.phone && a.npSwipe.offset != nil && a.npSwipe.offset.Get().Y > 0 {
+		return false
+	}
+	return true
+}
+
 func (a *app) setNowPlaying(on bool) {
 	a.nowPlaying = on
 	if a.npSig == nil {
@@ -223,7 +250,6 @@ func (a *app) nowPlayingLayer() {
 		ui.DynamicOn(func() npKey {
 			return npKey{open: a.npSig.Get().open, pane: a.npPaneSig.Get(), v: a.dataSig.Get(), dark: c.Theme().Dark, shell: a.shellSig.Get()}
 		}, func(npKey) {
-			a.npState()
 			layer := ui.Box().Key("now-playing-layer").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Bottom(0),
 				// Closed and at rest, or not on its way out: nothing to
 				// paint, the window under it showing through.

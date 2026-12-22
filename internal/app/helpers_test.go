@@ -20,6 +20,13 @@ func newTestApp() *app {
 	a.initSignals()
 	a.art = newArtCache(func(func()) {})
 	a.pl = player.New(func(func()) {})
+	a.pl.Changed = func() {
+		// The bar and the sidebar's card follow what plays, as they do in the
+		// app: the views are built once, so nothing else would tell them.
+		if a.shellSig != nil {
+			a.touchShell()
+		}
+	}
 	a.pl.SetVolume(0.5)
 	return a
 }
