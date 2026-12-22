@@ -65,8 +65,8 @@ func (a *app) event(e *netease.Event) {
 			a.shared(ct.Playlist.Name, "歌单 · "+ct.Playlist.Creator.Nickname, ct.Playlist.Cover(), route{page: pagePlaylist, id: ct.Playlist.ID})
 		case ct.Artist != nil:
 			a.shared(ct.Artist.Name, "歌手", ct.Artist.Avatar, route{page: pageArtist, id: ct.Artist.ID})
-		case ct.Video:
-			ui.Text("分享了视频，暂不支持在应用内观看").Style(style.FontSize(12.5), style.TextColor(p.muted))
+		case ct.Video != nil:
+			a.videoCard(ct.Video, 480)
 		}
 		ui.Textf("%s 赞 · %s 评论 · %s 转发", count(e.Info.LikedCount), count(e.Info.CommentCount), count(e.Info.ShareCount)).
 			Style(style.FontSize(12), style.TextColor(p.muted))

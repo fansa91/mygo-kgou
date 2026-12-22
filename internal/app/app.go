@@ -34,6 +34,7 @@ const (
 	pageRanking
 	pageMine     // the phone's account home: profile, playlists, entries to settings
 	pageSettings // a page on phones; a window on the desktop
+	pageVideo    // an MV or a video, playing in the system's media framework
 )
 
 type pageState struct {
@@ -149,11 +150,19 @@ type app struct {
 	// is built at a time, so one state serves them all.
 	refresh *ui.Signal[bool]
 
+	// The video open in the video page: what it is, the player showing it
+	// and the URL that player was opened for. videoPaused says the page
+	// paused the song that was playing, to play it again on the way out.
+	videoCur      *netease.Video
+	videoPlayer   *ui.VideoPlayer
+	videoPlayerAt string
+	videoPaused   bool
+
 	playlists map[int64]*netease.Playlist
 	loadingPl map[int64]bool
 	plErr     map[int64]string
 	artists   map[int64]*artistData
-	artistTab int // what an artist's page lists: artistHot, artistLatest, artistAlbums or artistEvents
+	artistTab int // what an artist's page lists: artistHot, artistLatest, artistAlbums, artistVideos or artistEvents
 	albums    map[int64]*albumData
 	// albumMu guards albums: an album is fetched off the main thread and
 	// kept as it lands, while the page that asked reads what is there.

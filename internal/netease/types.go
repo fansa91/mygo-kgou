@@ -459,7 +459,7 @@ type EventContent struct {
 	Album    *AlbumProfile
 	Artist   *ArtistProfile
 	Playlist *Playlist
-	Video    bool // an MV or video, which the app can't play
+	Video    *Video // an MV or video
 	// Forwarded is the event it passes on, as its poster's name and words.
 	Forwarded string
 }

@@ -100,6 +100,8 @@ func (a *app) phoneTitle() string {
 		return "我的"
 	case pageSettings:
 		return "设置"
+	case pageVideo:
+		return "视频"
 	}
 	return ""
 }

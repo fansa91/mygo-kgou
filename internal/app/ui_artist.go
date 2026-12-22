@@ -70,6 +70,7 @@ var (
 	artistDetail      = netease.ArtistDetail
 	artistLatestSongs = netease.ArtistLatestSongs
 	albumsBy          = netease.ArtistAlbums
+	videosBy          = netease.ArtistVideos
 	accountEvents     = netease.Events
 	followArtist      = netease.FollowArtist
 )
@@ -86,6 +87,8 @@ type artistData struct {
 	latestErr     string
 	albums        []netease.AlbumProfile
 	albumsPage    paged
+	videos        []netease.Video
+	videosPage    paged
 	events        []netease.Event
 	eventsPage    paged
 	eventsBefore  int64 // the time of the last event loaded, the next page's start
@@ -93,11 +96,12 @@ type artistData struct {
 }
 
 // What an artist's page lists: their songs, the most popular or the
-// newest, their albums, or their events.
+// newest, their albums, their videos, or their events.
 const (
 	artistHot = iota
 	artistLatest
 	artistAlbums
+	artistVideos
 	artistEvents
 )
 
@@ -127,6 +131,10 @@ func (a *app) loadArtist(id int64) {
 	case artistAlbums:
 		if !d.albumsPage.loaded {
 			a.loadAlbums(id)
+		}
+	case artistVideos:
+		if !d.videosPage.loaded {
+			a.loadVideos(id)
 		}
 	}
 	if d.profile != nil || d.loading {
@@ -190,6 +198,28 @@ func (a *app) loadAlbums(id int64) {
 			}
 			d.albums = append(d.albums, albums...)
 			d.albumsPage.loaded, d.albumsPage.more = true, more && len(albums) > 0
+		})
+	}()
+}
+
+// loadVideos loads the next page of an artist's videos.
+func (a *app) loadVideos(id int64) {
+	d := a.artist(id)
+	if d.videosPage.loading {
+		return
+	}
+	d.videosPage.loading, d.videosPage.err = true, ""
+	offset := len(d.videos)
+	go func() {
+		videos, more, err := videosBy(id, albumsPage, offset)
+		a.post(func() {
+			d.videosPage.loading = false
+			if err != nil {
+				d.videosPage.err = "视频加载失败"
+				return
+			}
+			d.videos = append(d.videos, videos...)
+			d.videosPage.loaded, d.videosPage.more = true, more && len(videos) > 0
 		})
 	}()
 }
@@ -280,6 +310,16 @@ func (a *app) artistPage() {
 			a.pageFoot(&d.albumsPage, func() { a.loadAlbums(id) })
 			if d.albumsPage.loaded && len(d.albums) == 0 {
 				a.empty("暂无专辑")
+			}
+		})
+		return
+	case artistVideos:
+		a.scrollPage(func() {
+			header()
+			a.videoGrid(d.videos)
+			a.pageFoot(&d.videosPage, func() { a.loadVideos(id) })
+			if d.videosPage.loaded && len(d.videos) == 0 {
+				a.empty("暂无视频")
 			}
 		})
 		return
@@ -413,7 +453,7 @@ func (a *app) artistHeader(d *artistData) {
 			})
 		})
 	}
-	tabs := []string{"热门", "最新", "专辑", "动态"}
+	tabs := []string{"热门", "最新", "专辑", "视频", "动态"}
 	if a.phone {
 		// The desktop's 24pt segments put four targets a finger cannot hit
 		// in the strip beside the title. On a phone the title keeps its row
@@ -454,7 +494,7 @@ func (a *app) artistActions(ar *netease.ArtistProfile, songs []netease.Track) {
 	})
 }
 
-var artistTabTitles = [...]string{"歌曲", "歌曲", "专辑", "动态"}
+var artistTabTitles = [...]string{"歌曲", "歌曲", "专辑", "视频", "动态"}
 
 func (a *app) artistHeaderSkeleton(s shimmer) {
 	size := a.profilePhotoSize()

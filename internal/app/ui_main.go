@@ -55,10 +55,10 @@ func (a *app) view() {
 		// the container around everything, it comes before a button the
 		// pointer focused, which would take Space as a click; on the
 		// window, it would come after.
-		root.OnShortcut(0, ui.KeySpace, a.pl.TogglePlay)
+		root.OnShortcut(0, ui.KeySpace, a.togglePlay)
 		// And where nothing has the focus, as once Now Playing covers the
 		// button that had it.
-		ui.Shortcut(0, ui.KeySpace, a.pl.TogglePlay)
+		ui.Shortcut(0, ui.KeySpace, a.togglePlay)
 	}
 	root.Children(func() {
 		if a.systemStackActive() {
@@ -243,6 +243,15 @@ func (a *app) open(r route) {
 // show shows the page of r.
 func (a *app) show(r route) {
 	was := a.route
+	// Leaving a video page stops its player and lets the song play again;
+	// moving to another video closes the one that was showing.
+	if was.page == pageVideo {
+		if r.page != pageVideo {
+			a.leaveVideo()
+		} else if r.id != was.id {
+			a.closeVideoPlayer()
+		}
+	}
 	a.route = r
 	if r.page == pageSearch {
 		a.query.Set(r.query)
@@ -278,6 +287,8 @@ func (a *app) load(r route) {
 		a.loadArtist(r.id)
 	case pageUser, pageMine:
 		a.loadUser(r.id)
+	case pageVideo:
+		a.enterVideo()
 	case pagePodcast:
 		a.loadPodcast(r.id)
 	case pagePodcasts:
@@ -671,6 +682,8 @@ func (a *app) contentPage(r route) {
 	case pageSettings:
 		// On a phone this is a tab, not the desktop's separate window.
 		a.settingsView()
+	case pageVideo:
+		a.videoPage()
 	}
 }
 
