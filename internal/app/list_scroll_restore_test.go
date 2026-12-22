@@ -42,13 +42,19 @@ func TestListPageKeepsItsScrollThroughNowPlaying(t *testing.T) {
 			}
 			tt.Frame()
 
+			// firstRow is the first row on screen. A virtual list may
+			// still hold rows that have scrolled out above the view;
+			// those are not what a reader sees.
 			firstRow := func() string {
 				for _, text := range tt.Texts() {
-					if strings.HasPrefix(text, "曲目") {
-						if _, ok := tt.Find(text); ok {
-							return text
-						}
+					if !strings.HasPrefix(text, "曲目") {
+						continue
 					}
+					r, ok := tt.Find(text)
+					if !ok || r.Y+r.H <= 0 || r.Y >= h {
+						continue
+					}
+					return text
 				}
 				return ""
 			}

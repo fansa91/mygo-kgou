@@ -32,6 +32,11 @@ jobs:
       # short and the overflow assertions fail. The runner image has none.
       - name: Install the fonts the layout tests measure with
         run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+      # The player tests decode an AAC file to prove M4A plays. On Linux
+      # mygo decodes AAC through GStreamer (avdec_aac lives in
+      # gstreamer1.0-libav), which the runner does not have by default.
+      - name: Install the GStreamer decoder the AAC tests use
+        run: sudo apt-get update && sudo apt-get install -y gstreamer1.0-libav gstreamer1.0-plugins-base
       # -short skips the golden image tests: their baselines are pixels of the
       # machine that wrote them, and a runner's fonts and rasterizer are never
       # that machine. Everything else — layout, interaction, the performance

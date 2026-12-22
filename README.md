@@ -65,11 +65,11 @@
 | --- | --- |
 | Windows | Windows 10 |
 | macOS | 13.0 |
-| Linux | GTK 3（原生界面，不依赖 WebKitGTK） |
+| Linux | GTK 3（原生界面，不依赖 WebKitGTK）；放 M4A/AAC 需要 GStreamer 的 AAC 解码器（gstreamer1.0-libav 或 gstreamer1.0-plugins-bad） |
 | iOS | 17.0 |
 | Android | 8.0（API 26） |
 
-客户端用原生界面，不显示网页，所以 Windows 不必装 WebView2 Runtime、Linux 只需 GTK 3。
+客户端用原生界面，不显示网页，所以 Windows 不必装 WebView2 Runtime、Linux 只需 GTK 3（加上放 M4A/AAC 的 GStreamer 解码器）。
 
 ## 构建
 
