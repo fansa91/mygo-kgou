@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"runtime"
 
 	"github.com/egoist/mygo"
@@ -12,9 +13,11 @@ import (
 )
 
 // This file gathers the device calls a listener can feel: the share sheet
-// and the haptics. Both are no-ops on a desktop (MyGo reports ErrUnsupported
-// there), so they are safe to call from code shared by both shells. Each is
-// a package variable so tests can replace it without a phone.
+// and the haptics. The share sheet opens on phones and on macOS and
+// Windows; Linux has none (MyGo reports ErrUnsupported), where sharing
+// falls back to the clipboard. The haptics are a no-op off a phone. Both
+// are safe to call from code shared by both shells. Each is a package
+// variable so tests can replace it without the system's sheet.
 
 // share opens the system share sheet. Tests replace it.
 var share = func(o mygo.ShareOptions) error { return mygo.Share(o) }
@@ -29,13 +32,31 @@ var (
 
 // shareTrack shares a song through the system sheet. The URL is the song's
 // page (a podcast program links to its album). A file of the listener's own
-// has no page to share, so it shares only the name.
+// has no page to share, so it shares only the name. Where the system has
+// no sheet — Linux — the link is copied instead, and said so.
 func (a *app) shareTrack(tr *netease.Track) {
 	o := mygo.ShareOptions{Text: tr.Name + " - " + tr.ArtistNames()}
 	if url := tr.URL(); url != "" {
 		o.URL = url
 	}
-	_ = share(o)
+	err := share(o)
+	if errors.Is(err, errors.ErrUnsupported) || errors.Is(err, mygo.ErrNoWindow) {
+		what, copied := "歌名和歌手", o.Text
+		if o.URL != "" {
+			what, copied = "链接", o.URL
+		}
+		if copyText(copied) == nil {
+			a.toast = "这个系统没有分享面板，已复制" + what
+		} else {
+			a.toast = "分享失败"
+		}
+		a.showToast()
+		return
+	}
+	if err != nil {
+		a.toast = "分享失败"
+		a.showToast()
+	}
 }
 
 // shareFile hands a file of the listener's own to another app through the

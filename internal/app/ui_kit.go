@@ -146,7 +146,9 @@ func playPause(b ui.Element, playing *ui.Signal[bool], size float32) {
 	})
 }
 
-// roundButton is the button of iconButton, without its icon.
+// roundButton is the button of iconButton, without its icon. Its slop
+// takes the pointer past the circle, so a small transport key is easy to
+// hit; a neighbour in the row still wins in its own box.
 func roundButton(size float32, color style.Color, label string) ui.Element {
 	// The hover and the press are styles of those states, so the button
 	// itself keeps nothing between frames.
@@ -157,6 +159,7 @@ func roundButton(size float32, color style.Color, label string) ui.Element {
 		style.Background(style.Transparent),
 		style.Hover(style.Background(style.RGBA(128, 128, 128, 0.14))),
 		style.Pressed(style.Scale(0.88)),
+		style.HitSlop(4),
 		ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}}),
 	).Label(label)
 }

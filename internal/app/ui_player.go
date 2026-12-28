@@ -40,7 +40,7 @@ func (a *app) scrubber(st *scrubState, track, fill style.Color, height float32, 
 		st.v, st.drag = ui.NewSignal(float64(0)), ui.NewSignal(false)
 	}
 	dur := func() float64 { return max(pl.Duration().Seconds(), 1) }
-	s := ui.SliderBase(st.v, 0, dur).Style(style.Height(height), style.Cursor(style.CursorPointer)).FocusRing(false).Label("播放进度")
+	s := ui.SliderBase(st.v, 0, dur).Style(style.Height(height), style.Cursor(style.CursorPointer), style.HitSlop(10, 4)).FocusRing(false).Label("播放进度")
 	// There, but not right at the end, which would end the song as it
 	// begins to play.
 	seek := func(v float64) { pl.Seek(secs(min(v, max(0, dur()-1)))) }
@@ -410,7 +410,7 @@ func (a *app) muteButton(color style.Color) {
 func (a *app) volumeSlider(color, track style.Color, width float32) {
 	ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
 		a.muteButton(color)
-		s := ui.SliderBase(a.volume, 0, 1).Key("volume").Style(style.Width(width), style.Height(16)).FocusRing(false).Label("音量")
+		s := ui.SliderBase(a.volume, 0, 1).Key("volume").Style(style.Width(width), style.Height(16), style.HitSlop(6)).FocusRing(false).Label("音量")
 		hovered, pressed := hoveredBy(s), pointerHolder(s)
 		thick := ui.AnimateTo(func() float32 {
 			if hovered.Get() || pressed.Get() {

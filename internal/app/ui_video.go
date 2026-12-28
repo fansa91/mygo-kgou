@@ -276,7 +276,7 @@ func (a *app) videoControls(p *ui.VideoPlayer) {
 func (a *app) videoScrubber(p *ui.VideoPlayer) ui.Element {
 	v, drag := ui.NewSignal(float64(0)), ui.NewSignal(false)
 	dur := func() float64 { return max(p.Duration().Seconds(), 1) }
-	s := ui.SliderBase(v, 0, dur).Style(style.Height(18), style.Cursor(style.CursorPointer)).FocusRing(false).Label("视频播放进度")
+	s := ui.SliderBase(v, 0, dur).Style(style.Height(18), style.Cursor(style.CursorPointer), style.HitSlop(10, 4)).FocusRing(false).Label("视频播放进度")
 	seek := func(at float64) { p.Seek(time.Duration(max(at, 0) * float64(time.Second))) }
 	s.OnPointer(func(ev ui.PointerEvent) {
 		switch ev.Kind {

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -109,6 +110,40 @@ func TestSongMenuShares(t *testing.T) {
 	}
 	if want := "https://www.kugou.com/song/#hash=0A69169202DE95AAF24A9944CCF0730D"; got.URL != want {
 		t.Errorf("shared URL %q, want %q", got.URL, want)
+	}
+}
+
+// Where the system has no share sheet, as on Linux, the song's link is
+// copied instead and the page says so, rather than the click doing nothing.
+func TestSongMenuShareFallsBackToClipboard(t *testing.T) {
+	realShare, realCopy := share, copyText
+	share = func(mygo.ShareOptions) error { return errors.ErrUnsupported }
+	var copied string
+	copyText = func(s string) error { copied = s; return nil }
+	defer func() { share, copyText = realShare, realCopy }()
+
+	a := newTestApp()
+	a.settings = defaultSettings()
+	a.playlists[42] = &netease.Playlist{ID: 42, Name: "飙升榜", Tracks: []netease.Track{
+		{ID: 2, Hash: "0a69169202de95aaf24a9944ccf0730d", Name: "宝船", Artists: []netease.Artist{{Name: "DOUDOU"}}, Duration: 200000},
+	}}
+	a.route = route{page: pagePlaylist, id: 42}
+	tt := ui.NewTester(a.view, 1200, 800)
+	a.touch()
+	tt.Frame()
+
+	if err := tt.RightClick("宝船"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("分享…"); err != nil {
+		t.Fatalf("%v; the menu shows %q", err, tt.Menu())
+	}
+	tt.Frame()
+	if want := "https://www.kugou.com/song/#hash=0A69169202DE95AAF24A9944CCF0730D"; copied != want {
+		t.Errorf("copied %q, want %q", copied, want)
+	}
+	if !tt.HasText("这个系统没有分享面板，已复制链接") {
+		t.Error("the page does not say the link was copied")
 	}
 }
 
