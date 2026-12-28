@@ -202,6 +202,12 @@ func (a *app) videoShell(v *netease.Video, p *ui.VideoPlayer, fail *videoFailure
 				ui.Show(func() bool { return p.Err() != nil }, func() {
 					a.videoPoster(v, "视频播放失败")
 				})
+				// A tap on the picture plays and pauses it, as the key does.
+				ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Cursor(style.CursorPointer)).Label("视频画面").OnPointer(func(ev ui.PointerEvent) {
+					if ev.Kind == ui.PointerPress && ev.Button == 0 && ev.Clicks == 1 {
+						a.togglePlay()
+					}
+				})
 			})
 		})
 		ui.Column().Style(style.Width(style.Fill), style.MaxWidth(1180), style.AlignSelf(style.Center), style.Padding(14, 20, 20, 20), style.Gap(8)).Children(func() {

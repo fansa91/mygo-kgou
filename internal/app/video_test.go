@@ -126,6 +126,22 @@ func TestArtistVideosOpenAndPlay(t *testing.T) {
 		t.Error("Space did not play the video again")
 	}
 
+	// A tap on the picture does the same, where there is no keyboard.
+	if err := tt.Click("视频画面"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if p.Playing() {
+		t.Error("tapping the picture did not pause the video")
+	}
+	if err := tt.Click("视频画面"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !p.Playing() {
+		t.Error("tapping the picture did not play the video again")
+	}
+
 	// Leaving stops the player.
 	tt.Key(0, ui.KeyBack)
 	tt.Frame()
