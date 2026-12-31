@@ -317,7 +317,7 @@ func (a *app) phoneStackPage() {
 }
 
 func (a *app) phoneTop() {
-	mobile.TopBar(mobile.TopBarOptions{
+	opts := mobile.TopBarOptions{
 		Title: a.phoneTitle(),
 		Leading: func() {
 			// Where the system shows a stack it draws its own back button,
@@ -360,7 +360,22 @@ func (a *app) phoneTop() {
 				a.phoneSelectTab(1)
 			})
 		},
-	})
+	}
+	// Over a video page the bar wears the page's black, with the dark
+	// theme's light title and icons, so the light theme's bar does not sit
+	// white over the black picture.
+	if a.route.page == pageVideo {
+		dark := a.themes[1]
+		if dark == nil {
+			dark = ui.DarkTheme()
+		}
+		opts.Background = videoBG
+		ui.Themed(dark).Style(s.Width(s.Fill), s.NoShrink(true), s.Background(videoBG)).Children(func() {
+			mobile.TopBar(opts)
+		})
+		return
+	}
+	mobile.TopBar(opts)
 }
 
 // phonePlayer is the small strip above the tab bar: what plays, its cover,

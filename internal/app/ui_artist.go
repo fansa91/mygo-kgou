@@ -316,6 +316,12 @@ func (a *app) artistPage() {
 	case artistVideos:
 		a.scrollPage(func() {
 			header()
+			if !d.videosPage.loaded && d.videosPage.err == "" {
+				// The first page is on its way: cards of the shape that is
+				// coming stand under the header rather than an empty grid.
+				a.videoGridSkeleton(a.pageShimmer())
+				return
+			}
 			a.videoGrid(d.videos)
 			a.pageFoot(&d.videosPage, func() { a.loadVideos(id) })
 			if d.videosPage.loaded && len(d.videos) == 0 {

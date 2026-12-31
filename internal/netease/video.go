@@ -11,10 +11,21 @@ type Video struct {
 	ID       int64
 	Name     string
 	Artist   string
+	ArtistID int64 // the artist whose page listed it, when one did
 	Cover    string
 	Duration int64 // milliseconds
 	Hash     string
 	URL      string
+	// Qualities are the streams the source listed for it, clearest first.
+	// Empty when the source named one stream alone.
+	Qualities []VideoQuality
+}
+
+// VideoQuality is one of a video's streams: a name for the listener and the
+// hash its stream is asked for by.
+type VideoQuality struct {
+	Label string
+	Hash  string
 }
 
 // ArtistVideos returns a page of a singer's videos, and whether more follow.
@@ -32,9 +43,13 @@ func ArtistVideos(id int64, limit, offset int) ([]Video, bool, error) {
 	}
 	out := make([]Video, 0, len(vs))
 	for _, v := range vs {
+		qs := make([]VideoQuality, 0, len(v.Qualities))
+		for _, q := range v.Qualities {
+			qs = append(qs, VideoQuality{Label: q.Label, Hash: q.Hash})
+		}
 		out = append(out, Video{
-			ID: v.ID, Name: v.Name, Artist: v.Artist, Cover: v.Cover,
-			Duration: v.Duration, Hash: v.Hash,
+			ID: v.ID, Name: v.Name, Artist: v.Artist, ArtistID: id, Cover: v.Cover,
+			Duration: v.Duration, Hash: v.Hash, Qualities: qs,
 		})
 	}
 	return out, more, nil

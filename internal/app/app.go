@@ -157,6 +157,22 @@ type app struct {
 	videoPlayer   *ui.VideoPlayer
 	videoPlayerAt string
 	videoPaused   bool
+	// videoCtrl says whether the video page shows its controls and words;
+	// videoNote is the note a double tap leaves over the picture for a
+	// moment.
+	videoCtrl    *ui.Signal[bool]
+	videoNote    *ui.Signal[string]
+	videoNoteSeq int
+	// videoHash is the quality chosen on the video page, empty for the one
+	// its list named; videoResumeAt and videoResumePlay carry the place and
+	// whether it played over a change of quality.
+	videoHash       string
+	videoResumeAt   time.Duration
+	videoResumePlay bool
+	// videoRel keeps the other videos an artist's list gave, by their ID,
+	// so showing or hiding the controls does not ask for them again.
+	videoRelMu sync.Mutex
+	videoRel   map[int64][]netease.Video
 	// videoFullSig is whether a phone plays a video full screen on its page:
 	// the shell's bars and the system's stand aside for the picture.
 	videoFullSig *ui.Signal[bool]
@@ -284,6 +300,13 @@ type app struct {
 	// its page: a phone has no menu to drop from that button, and the
 	// desktop's menu is the same list.
 	rankVolSheet playlistSheet
+	// videoSheet is a phone's action sheet for a video: its card's actions,
+	// and the qualities its page offers.
+	videoSheet struct {
+		open  *ui.Signal[bool]
+		title string
+		acts  []mobile.Action
+	}
 	// stageMenuOpen says the stage's choices are up, the style button's
 	// menu on a phone.
 	stageMenuOpen *ui.Signal[bool]
@@ -562,6 +585,8 @@ func (a *app) initSignals() {
 	a.volume = ui.NewSignal(float64(0))
 	a.volumeOpen = ui.NewSignal(false)
 	a.videoFullSig = ui.NewSignal(false)
+	a.videoCtrl = ui.NewSignal(true)
+	a.videoNote = ui.NewSignal("")
 	a.accountOpen = ui.NewSignal(false)
 	a.tick = ui.NewSignal(int64(0))
 }

@@ -52,6 +52,17 @@ func TestArtistVideosReadsTheList(t *testing.T) {
 	if vs[0].Hash != "HD" {
 		t.Errorf("first video hash %q, want the 720p one", vs[0].Hash)
 	}
+	// The list keeps every quality it offered, clearest first, named for
+	// the listener.
+	wantQ := []Quality{{"1080P", "FHD"}, {"720P", "HD"}, {"480P", "SD"}}
+	if len(vs[0].Qualities) != len(wantQ) {
+		t.Fatalf("first video qualities %+v, want %+v", vs[0].Qualities, wantQ)
+	}
+	for i, q := range wantQ {
+		if vs[0].Qualities[i] != q {
+			t.Errorf("quality %d is %+v, want %+v", i, vs[0].Qualities[i], q)
+		}
+	}
 	if vs[0].Cover != "https://imge.kugou.com/mvpic/a.jpg" {
 		t.Errorf("first video cover %q", vs[0].Cover)
 	}

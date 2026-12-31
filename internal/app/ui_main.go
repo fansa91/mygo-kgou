@@ -93,6 +93,7 @@ func (a *app) view() {
 		a.historySheetView()
 		a.playlistSheetView()
 		a.rankVolSheetView()
+		a.videoSheetView()
 		a.stageMenuView()
 		a.searchFilterDrawer()
 	})
@@ -193,8 +194,9 @@ func (a *app) shortcuts() {
 			return
 		}
 		// Android's system back is Escape: it pops the page, as the bar's
-		// back button does. Now Playing takes it while it is open.
-		if a.phone {
+		// back button does. On a desktop Escape leaves a video page too.
+		// Now Playing takes it while it is open.
+		if a.phone || a.route.page == pageVideo {
 			a.back()
 		}
 	})
@@ -560,31 +562,39 @@ func edgeShown(under *ui.Signal[bool]) *ui.Animated {
 // the back button once there is a page to go back to.
 func (a *app) pageTop() {
 	top, _ := a.insets()
-	edge := ui.Box().Key("top-edge").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(top)).DragWindow().
-		Material(glass.ScrollEdge{Hard: true, Background: a.pal.bg})
-	edge.Style(ui.LiveOpacity(edgeShown(a.edgeTop)))
-	// The marks are laid out with the frame that made them, and a page
-	// scrolled makes none: the edges read them here, each frame they paint.
-	edge.Draw(func(*ui.Painter, ui.Rect) { a.markEdges() })
-	// The buttons follow what there is to go back to, which changes as pages
-	// are opened: the view itself is made once.
-	ui.DynamicOn(func() navKey { return navKey{len(a.history), len(a.forward), a.pageSig.Get()} }, func(n navKey) {
-		if n.back == 0 && n.forward == 0 {
-			return
+	// The edge over a video page wears the page's black, so the light
+	// theme's frosted bar does not sit white over the black picture.
+	ui.DynamicOn(func() bool { return a.pageSig.Get().page == pageVideo }, func(video bool) {
+		bg, ink := a.pal.bg, a.pal.muted
+		if video {
+			bg, ink = videoBG, white.Alpha(0.72)
 		}
-		ui.Row().Style(s.Position(s.Absolute), s.Top(0), s.Left(20), s.Height(topBar()), s.Align(s.Center)).Children(func() {
-			back := iconButton(iconBack, 18, a.pal.muted, "返回").Disabled(len(a.history) == 0)
-			if len(a.history) == 0 {
-				back.Style(ui.LiveOpacity(0.35))
+		edge := ui.Box().Key("top-edge").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(top)).DragWindow().
+			Material(glass.ScrollEdge{Hard: true, Background: bg})
+		edge.Style(ui.LiveOpacity(edgeShown(a.edgeTop)))
+		// The marks are laid out with the frame that made them, and a page
+		// scrolled makes none: the edges read them here, each frame they paint.
+		edge.Draw(func(*ui.Painter, ui.Rect) { a.markEdges() })
+		// The buttons follow what there is to go back to, which changes as pages
+		// are opened: the view itself is made once.
+		ui.DynamicOn(func() navKey { return navKey{len(a.history), len(a.forward), a.pageSig.Get()} }, func(n navKey) {
+			if n.back == 0 && n.forward == 0 {
+				return
 			}
-			back.OnClick(func() {
-				a.back()
-			})
-			if len(a.forward) > 0 {
-				iconButton(iconForward, 18, a.pal.muted, "前进").OnClick(func() {
-					a.goForward()
+			ui.Row().Style(s.Position(s.Absolute), s.Top(0), s.Left(20), s.Height(topBar()), s.Align(s.Center)).Children(func() {
+				back := iconButton(iconBack, 18, ink, "返回").Disabled(len(a.history) == 0)
+				if len(a.history) == 0 {
+					back.Style(ui.LiveOpacity(0.35))
+				}
+				back.OnClick(func() {
+					a.back()
 				})
-			}
+				if len(a.forward) > 0 {
+					iconButton(iconForward, 18, ink, "前进").OnClick(func() {
+						a.goForward()
+					})
+				}
+			})
 		})
 	})
 }
