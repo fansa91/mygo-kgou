@@ -186,6 +186,12 @@ func (a *app) shortcuts() {
 			a.setNowPlaying(false)
 			return
 		}
+		// A video playing full screen gives the screen back first; the next
+		// press then leaves its page.
+		if a.videoIsFull() {
+			a.setVideoFull(false)
+			return
+		}
 		// Android's system back is Escape: it pops the page, as the bar's
 		// back button does. Now Playing takes it while it is open.
 		if a.phone {

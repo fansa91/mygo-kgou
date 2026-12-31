@@ -157,6 +157,9 @@ type app struct {
 	videoPlayer   *ui.VideoPlayer
 	videoPlayerAt string
 	videoPaused   bool
+	// videoFullSig is whether a phone plays a video full screen on its page:
+	// the shell's bars and the system's stand aside for the picture.
+	videoFullSig *ui.Signal[bool]
 
 	playlists map[int64]*netease.Playlist
 	loadingPl map[int64]bool
@@ -558,6 +561,7 @@ func (a *app) initSignals() {
 	a.playing = ui.NewSignal(false)
 	a.volume = ui.NewSignal(float64(0))
 	a.volumeOpen = ui.NewSignal(false)
+	a.videoFullSig = ui.NewSignal(false)
 	a.accountOpen = ui.NewSignal(false)
 	a.tick = ui.NewSignal(int64(0))
 }

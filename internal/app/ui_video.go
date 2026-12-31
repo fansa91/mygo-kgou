@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	myvideo "github.com/egoist/mygo/ui/video"
@@ -80,6 +81,7 @@ func (a *app) enterVideo() {
 // leaveVideo stops the video and lets the song that paused for it play
 // again, unless the listener started it while the video was open.
 func (a *app) leaveVideo() {
+	a.setVideoFull(false)
 	a.closeVideoPlayer()
 	if a.videoPaused {
 		a.videoPaused = false
@@ -175,63 +177,239 @@ func (a *app) videoPage() {
 	})
 }
 
-// videoShell is the video page's layout: the picture in a 16:9 frame over a
-// black page, with the title and the transport under it. A nil player is
-// the page before the video could be opened, when fail says why.
+// videoGeo is the room the video page has this frame, and how it lays the
+// picture in it: above the words on a tall screen, beside them on a wide one
+// (a phone or tablet held on its side), and across the whole screen while a
+// phone plays it full screen.
+type videoGeo struct {
+	w, h float32
+	side bool
+	full bool
+}
+
+// videoGeoKey reads the room the video page has. It is what the page's
+// layout follows, so that a phone turned on its side or a window resized
+// fits the picture and the words in the room there is.
+func (a *app) videoGeoKey() videoGeo {
+	c := ui.Current()
+	size := c.Size().Get()
+	safe := c.SafeArea().Get()
+	w, h := size.Width-safe.Left-safe.Right, size.Height-safe.Top-safe.Bottom
+	full := false
+	if a.videoFullSig != nil {
+		full = a.videoFullSig.Get()
+	}
+	if a.phone {
+		if !full {
+			// The shell's bars are in the column's flow on a phone, and the
+			// page sits between them. A native stack draws its own bar over
+			// the window instead, and the page already keeps clear of it.
+			if !(a.systemStackActive() && a.stack != nil && a.stack.InSystemStack()) {
+				h -= phoneTopBarHeight()
+			}
+			h -= phonePlayerHeight + phoneTabBarHeight()
+		}
+	} else {
+		w -= sidebarWidth
+		top, bottom := a.insets()
+		h -= top + bottom
+	}
+	g := videoGeo{w: max(w, 0), h: max(h, 0), full: full}
+	g.side = a.phone && !full && w > h && w >= tabletFrom
+	return g
+}
+
+// videoIsFull reports whether a phone is playing a video full screen. It
+// reads the state once, for the code that asks as it runs.
+func (a *app) videoIsFull() bool {
+	if a.videoFullSig == nil {
+		return false
+	}
+	return a.videoFullSig.Peek()
+}
+
+// videoFullscreen reads the video's full screen state as the shell's bars
+// do, so that they stand aside and come back as it changes.
+func (a *app) videoFullscreen() bool {
+	if a.videoFullSig == nil {
+		return false
+	}
+	return a.videoFullSig.Get()
+}
+
+// setVideoFull plays a video across the whole phone's screen: the shell's
+// bars and the system's go out of the way until it is asked back or the
+// page is left. A desktop window keeps its own frame.
+func (a *app) setVideoFull(on bool) {
+	if a.videoIsFull() == on {
+		return
+	}
+	if a.videoFullSig != nil {
+		a.videoFullSig.Set(on)
+	}
+	if !a.phone {
+		return
+	}
+	bar := mygo.BarStyleAuto
+	if on {
+		bar = mygo.BarStyleLight
+	}
+	// Asked once per change, as Now Playing asks: the bar lives in another
+	// process, and setting it every frame of a change is waste.
+	if bar != a.barStyle || on != a.barHidden {
+		a.barStyle, a.barHidden = bar, on
+		setSystemBars(bar, on)
+		setImmersive(on)
+	}
+}
+
+// videoShell is the video page's layout: the picture over a black page, with
+// the title and the transport beside or under it, and across the screen
+// while a phone plays it full screen. A nil player is the page before the
+// video could be opened, when fail says why.
 func (a *app) videoShell(v *netease.Video, p *ui.VideoPlayer, fail *videoFailure) {
-	white := style.RGB(255, 255, 255)
-	dim := style.RGBA(255, 255, 255, 0.55)
+	ui.DynamicOn(a.videoGeoKey, func(g videoGeo) {
+		switch {
+		case g.full:
+			a.videoShellFull(v, p, fail)
+		case g.side:
+			a.videoShellSide(v, p, fail, g)
+		default:
+			a.videoShellTall(v, p, fail, g)
+		}
+	})
+}
+
+// videoShellTall puts the picture over the words, the way a tall screen (a
+// desktop window, a phone held upright) has room for: the picture takes the
+// width it can have, up to 1180, and gives up width for height when the
+// window is too short for it at that width.
+func (a *app) videoShellTall(v *netease.Video, p *ui.VideoPlayer, fail *videoFailure, g videoGeo) {
 	top, bottom := a.insets()
+	frameW := min(g.w-32, 1180)
+	if avail := g.h - a.videoInfoHeight(v, p, fail) - 24; avail < frameW*9/16 {
+		frameW = avail * 16 / 9
+	}
+	frameW = max(frameW, 0)
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(10, 10, 12)), style.Padding(top, 0, bottom, 0)).Children(func() {
-		ui.Box().Style(style.Grow(1), style.Shrink(1), style.Width(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Padding(0, 16)).Children(func() {
-			ui.Box().Style(style.Width(style.Fill), style.MaxWidth(1180), style.AspectRatio(16.0/9.0), style.Background(style.RGB(0, 0, 0)), style.Radius(10), style.Overflow(style.Clip)).Children(func() {
-				if p == nil {
-					note := "正在加载视频…"
-					if fail != nil {
-						note = fail.text
-					}
-					a.videoPoster(v, note)
-					return
-				}
-				ui.Video(p).Fit(ui.Contain).Style(style.Width(style.Fill), style.Height(style.Fill))
-				// The first picture has not come yet, or the stream stopped:
-				// the still stands over the frame until it does.
-				ui.Show(func() bool { return !p.Ready() && p.Err() == nil }, func() {
-					a.videoPoster(v, "正在加载视频…")
-				})
-				ui.Show(func() bool { return p.Err() != nil }, func() {
-					a.videoPoster(v, "视频播放失败")
-				})
-				// A tap on the picture plays and pauses it, as the key does.
-				ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Cursor(style.CursorPointer)).Label("视频画面").OnPointer(func(ev ui.PointerEvent) {
-					if ev.Kind == ui.PointerPress && ev.Button == 0 && ev.Clicks == 1 {
-						a.togglePlay()
-					}
-				})
-			})
+		ui.Box().Style(style.Grow(1), style.Shrink(1), style.Width(style.Fill), style.MinHeight(0), style.Align(style.Center), style.Justify(style.Center), style.Padding(0, 16)).Children(func() {
+			a.videoFrame(v, p, fail, frameW, frameW*9/16, 10)
 		})
 		ui.Column().Style(style.Width(style.Fill), style.MaxWidth(1180), style.AlignSelf(style.Center), style.Padding(14, 20, 20, 20), style.Gap(8)).Children(func() {
-			ui.Text(v.Name).Style(style.FontSize(17), style.FontWeight(650), style.SingleLine(true), style.TextColor(white))
-			var meta []string
-			if v.Artist != "" {
-				meta = append(meta, v.Artist)
-			}
-			if v.Duration > 0 {
-				meta = append(meta, videoTime(time.Duration(v.Duration)*time.Millisecond))
-			}
-			if len(meta) > 0 {
-				ui.Text(strings.Join(meta, " · ")).Style(style.FontSize(12.5), style.TextColor(dim), style.SingleLine(true))
-			}
-			if p != nil {
-				a.videoControls(p)
-			} else if fail != nil && fail.retry != nil {
-				ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
-					ui.Text(fail.text).Style(style.FontSize(12.5), style.TextColor(dim))
-					ui.Button("重试").Key("video-retry").OnClick(fail.retry)
-				})
-			}
+			a.videoInfo(v, p, fail, false)
 		})
 	})
+}
+
+// videoShellSide puts the picture beside the words, for a phone or tablet
+// held on its side, where stacking them would run the transport off the
+// foot of the screen.
+func (a *app) videoShellSide(v *netease.Video, p *ui.VideoPlayer, fail *videoFailure, g videoGeo) {
+	top, bottom := a.insets()
+	pad, gap := float32(14), float32(20)
+	infoW := min(max(g.w*0.34, 240), 340)
+	availW, availH := g.w-2*pad-gap-infoW, max(g.h-2*pad, 0)
+	frameH, frameW := availH, availH*16/9
+	if frameW > availW {
+		frameW, frameH = max(availW, 0), max(availW, 0)*9/16
+	}
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(10, 10, 12)), style.Padding(top, 0, bottom, 0)).Children(func() {
+		ui.Row().Style(style.Grow(1), style.Shrink(1), style.Width(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Padding(0, pad), style.Gap(gap)).Children(func() {
+			a.videoFrame(v, p, fail, frameW, frameH, 10)
+			ui.Column().Style(style.Width(infoW), style.NoShrink(true), style.Gap(8), style.Justify(style.Center)).Children(func() {
+				a.videoInfo(v, p, fail, false)
+			})
+		})
+	})
+}
+
+// videoShellFull is a video across the whole screen on a phone: the picture
+// takes every pixel the page gives, and the title and transport lie over
+// its foot, where a thumb reaches them.
+func (a *app) videoShellFull(v *netease.Video, p *ui.VideoPlayer, fail *videoFailure) {
+	ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(0, 0, 0))).Children(func() {
+		a.videoPicture(v, p, fail)
+		ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Padding(12, 18, 14, 18), style.Gap(8), style.Background(style.RGBA(0, 0, 0, 0.55))).Children(func() {
+			a.videoInfo(v, p, fail, true)
+		})
+	})
+}
+
+// videoFrame is a video's picture in a box of w×h with rounded corners. Its
+// height never passes the room its parent has, so a page squeezed short
+// gives way rather than running off the window.
+func (a *app) videoFrame(v *netease.Video, p *ui.VideoPlayer, fail *videoFailure, w, h, radius float32) ui.Element {
+	box := ui.Box().Style(style.Width(w), style.Height(h), style.MaxHeight(style.Percent(100)), style.Background(style.RGB(0, 0, 0)), style.Radius(radius), style.Overflow(style.Clip))
+	box.Children(func() { a.videoPicture(v, p, fail) })
+	return box
+}
+
+// videoPicture is what shows inside a video's frame: the player's picture,
+// the still over it until the first picture comes or when playing failed,
+// and a tap that plays and pauses it, as the space bar does.
+func (a *app) videoPicture(v *netease.Video, p *ui.VideoPlayer, fail *videoFailure) {
+	if p == nil {
+		note := "正在加载视频…"
+		if fail != nil {
+			note = fail.text
+		}
+		a.videoPoster(v, note)
+		return
+	}
+	ui.Video(p).Fit(ui.Contain).Style(style.Width(style.Fill), style.Height(style.Fill))
+	ui.Show(func() bool { return !p.Ready() && p.Err() == nil }, func() {
+		a.videoPoster(v, "正在加载视频…")
+	})
+	ui.Show(func() bool { return p.Err() != nil }, func() {
+		a.videoPoster(v, "视频播放失败")
+	})
+	ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Cursor(style.CursorPointer)).Label("视频画面").OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress && ev.Button == 0 && ev.Clicks == 1 {
+			a.togglePlay()
+		}
+	})
+}
+
+// videoInfo puts the video's title, who made it and how long it runs into
+// the column being built, and under them the transport or what stopped it.
+func (a *app) videoInfo(v *netease.Video, p *ui.VideoPlayer, fail *videoFailure, full bool) {
+	white := style.RGB(255, 255, 255)
+	dim := style.RGBA(255, 255, 255, 0.55)
+	ui.Text(v.Name).Style(style.FontSize(17), style.FontWeight(650), style.SingleLine(true), style.TextColor(white))
+	var meta []string
+	if v.Artist != "" {
+		meta = append(meta, v.Artist)
+	}
+	if v.Duration > 0 {
+		meta = append(meta, videoTime(time.Duration(v.Duration)*time.Millisecond))
+	}
+	if len(meta) > 0 {
+		ui.Text(strings.Join(meta, " · ")).Style(style.FontSize(12.5), style.TextColor(dim), style.SingleLine(true))
+	}
+	if p != nil {
+		a.videoControls(p, full)
+	} else if fail != nil && fail.retry != nil {
+		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+			ui.Text(fail.text).Style(style.FontSize(12.5), style.TextColor(dim))
+			ui.Button("重试").Key("video-retry").OnClick(fail.retry)
+		})
+	}
+}
+
+// videoInfoHeight is the room the words take under the picture: the block's
+// padding, the title, the line under it and the transport, with the gaps
+// between them. A short window gives the picture what the words leave.
+func (a *app) videoInfoHeight(v *netease.Video, p *ui.VideoPlayer, fail *videoFailure) float32 {
+	h := float32(34 + 24) // the padding above and below, and the title
+	if v.Artist != "" || v.Duration > 0 {
+		h += 8 + 18
+	}
+	if p != nil {
+		h += 8 + 38
+	} else if fail != nil && fail.retry != nil {
+		h += 8 + 30
+	}
+	return h
 }
 
 // videoPoster is the still of a video under a note, which covers the frame
@@ -248,8 +426,9 @@ func (a *app) videoPoster(v *netease.Video, note string) {
 }
 
 // videoControls is the transport under a video: play and pause, the time
-// played and the bar to seek it by, and the time it runs.
-func (a *app) videoControls(p *ui.VideoPlayer) {
+// played and the bar to seek it by, the time it runs, and on a phone the key
+// that gives the picture the whole screen, or takes it back.
+func (a *app) videoControls(p *ui.VideoPlayer, full bool) {
 	white := style.RGB(255, 255, 255)
 	playing := ui.NewSignal(p.IsPlaying())
 	ui.Watch(p.IsPlaying, func(on, _ bool) { playing.Set(on) })
@@ -264,6 +443,13 @@ func (a *app) videoControls(p *ui.VideoPlayer) {
 		ui.Text(func() string { return videoTime(p.Position()) }).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(style.RGBA(255, 255, 255, 0.75)), style.Width(56))
 		a.videoScrubber(p).Style(style.Grow(1))
 		ui.Text(func() string { return videoTime(p.Duration()) }).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(style.RGBA(255, 255, 255, 0.55)), style.Width(56), style.TextAlign(style.End))
+		if a.phone {
+			if full {
+				iconButton(iconFullExit, 18, white, "退出全屏").Key("video-full").OnClick(func() { a.setVideoFull(false) })
+			} else {
+				iconButton(iconFull, 18, white, "全屏播放").Key("video-full").OnClick(func() { a.setVideoFull(true) })
+			}
+		}
 	})
 	ui.Show(func() bool { return p.Buffering() && p.Ready() && p.Err() == nil }, func() {
 		ui.Text("正在缓冲…").Style(style.FontSize(12), style.TextColor(style.RGBA(255, 255, 255, 0.55)))

@@ -21,6 +21,26 @@ var phoneTabRoot = [4]route{
 	{page: pageMine},
 }
 
+// phonePlayerHeight is the height of the strip above the tab bar. The bars
+// themselves are mobile.TopBar's and mobile.BottomBar's: 44 and 49 on
+// Cupertino, 56 and 80 on Material. The video page reads them to size its
+// picture to the room the bars leave.
+const phonePlayerHeight float32 = 58
+
+func phoneTopBarHeight() float32 {
+	if mobile.Current() == mobile.Cupertino {
+		return 44
+	}
+	return 56
+}
+
+func phoneTabBarHeight() float32 {
+	if mobile.Current() == mobile.Cupertino {
+		return 49
+	}
+	return 80
+}
+
 // phoneTabOf says which destination a page belongs to, so that a page
 // opened from anywhere and a system back still light the right tab. The four
 // tabs' own pages have a fixed home; every other page — an album, an artist,
@@ -165,16 +185,20 @@ func (a *app) phoneView() {
 				// foot already says which tab shows, and the page starts with
 				// its own heading (the day's greeting, 发现音乐, the songs, the
 				// account). Only a page opened from one keeps the bar, for its
-				// way back.
+				// way back. A video playing full screen takes both bars away,
+				// so the page reaches the screen's edges, and they come back
+				// after it.
 				ui.DynamicOn(a.pageSig.Get, func(r route) {
-					if !a.isPhoneTabRoot(r) {
+					ui.Show(func() bool { return !a.isPhoneTabRoot(r) && !a.videoFullscreen() }, func() {
 						a.phoneTop()
-					}
+					})
 				})
 				a.phonePages()
 				a.selectBarPhone()
-				a.phonePlayer()
-				mobile.BottomBar(barTab, phoneBarButtons...)
+				ui.Show(func() bool { return !a.videoFullscreen() }, func() {
+					a.phonePlayer()
+					mobile.BottomBar(barTab, phoneBarButtons...)
+				})
 				a.phoneBackToTop()
 			})
 		})
@@ -277,14 +301,16 @@ func (a *app) phoneStackPage() {
 		})
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			ui.DynamicOn(a.pageSig.Get, func(r route) {
-				if !a.stack.InSystemStack() && !a.isPhoneTabRoot(r) {
-					a.phoneTop()
-				}
+				ui.Show(func() bool {
+					return !a.stack.InSystemStack() && !a.isPhoneTabRoot(r) && !a.videoFullscreen()
+				}, func() { a.phoneTop() })
 			})
 			ui.Box().Style(s.Grow(1), s.Basis(0), s.Width(s.Fill), s.Overflow(s.Clip)).Children(func() { a.content() })
 			a.selectBarPhone()
-			a.phonePlayer()
-			mobile.BottomBar(barTab, phoneBarButtons...)
+			ui.Show(func() bool { return !a.videoFullscreen() }, func() {
+				a.phonePlayer()
+				mobile.BottomBar(barTab, phoneBarButtons...)
+			})
 			a.phoneBackToTop()
 		})
 	})
@@ -353,7 +379,7 @@ func (a *app) phonePlayer() {
 func (a *app) phonePlayerOf() {
 	p := a.pal
 	tr := a.pl.Current()
-	row := ui.ButtonBase().Key("phone-player").Style(s.Width(s.Fill), s.Height(58), s.Padding(0, 12), s.Gap(10), s.Align(s.Center), s.Background(p.sidebar)).FocusRing(false).
+	row := ui.ButtonBase().Key("phone-player").Style(s.Width(s.Fill), s.Height(phonePlayerHeight), s.Padding(0, 12), s.Gap(10), s.Align(s.Center), s.Background(p.sidebar)).FocusRing(false).
 		Label("打开正在播放")
 	row.Children(func() {
 		if tr == nil {
